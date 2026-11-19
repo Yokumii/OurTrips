@@ -1,0 +1,146 @@
+/* Cascade layers for trip-map and drawer components */
+@layer base, drawer, components;
+
+@import './reset.css' layer(base);
+@import './icons.css' layer(base);
+@import '../../vendor/trip-map/styles.css';
+@import './trip-chat.css';
+@import './checkin-entry.css';
+@import './map.css';
+@import './components.css';
+@import './calendar.css';
+@import './review.css';
+
+/* Sync page theme with the map's clock/lighting scheme attribute */
+:root:has([data-trip-map-scheme='dark']) {
+  color-scheme: dark;
+  --color-bg: #111110;
+  --color-surface: #181817;
+  --color-border: #2a2a28;
+  --color-inline: #191918;
+  --color-hover: #1d1d1b;
+  --color-tx: #eeeeec;
+  --color-tx-2: #b5b3ad;
+  --color-tx-3: #85837c;
+  --drawer-background: var(--color-bg);
+  --drawer-foreground: var(--color-tx);
+  --drawer-border: var(--color-border);
+  --drawer-handle: var(--color-border);
+}
+
+:root {
+  --calendar-drawer-width: 27rem;
+  --drawer-background: var(--color-bg);
+  --drawer-foreground: var(--color-tx);
+  --drawer-border: var(--color-border);
+  --drawer-handle: var(--color-border);
+}
+
+/* Position map utility buttons cleanly below the floating TopBar */
+.ourtrips-trip-map .ourtrips-map-subtoolbar {
+  top: calc(env(safe-area-inset-top) + 4.1rem);
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.ourtrips-trip-map .ourtrips-map-subtoolbar .trip-map-toolbar__actions {
+  pointer-events: auto;
+}
+
+/* Collaborative buttons & author badges inside server-rendered drawer fragments */
+.ourtrips-drawer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.9rem;
+}
+
+.ourtrips-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 1.85rem;
+  padding: 0 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-inline);
+  color: var(--color-tx);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ourtrips-pill-btn:hover {
+  background: var(--color-hover);
+}
+
+.ourtrips-pill-btn.is-primary {
+  background: var(--color-tx);
+  color: var(--color-bg);
+  border-color: var(--color-tx);
+}
+
+.ourtrips-pill-btn.is-danger {
+  color: var(--color-danger);
+}
+
+.ourtrips-frag-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-tx-2);
+  margin-bottom: 0.25rem;
+}
+
+.ourtrips-frag-dot {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ourtrips-frag-actions,
+.ourtrips-bubble-ops {
+  display: inline-flex;
+  gap: 0.55rem;
+  margin-left: auto;
+  font-size: 0.73rem;
+}
+
+.ourtrips-bubble-ops {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.3rem;
+}
+
+.ourtrips-frag-actions button,
+.ourtrips-bubble-ops button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-tx-3);
+  cursor: pointer;
+}
+
+.ourtrips-frag-actions button:hover,
+.ourtrips-bubble-ops button:hover {
+  color: var(--color-tx);
+}
+
+.ourtrips-frag-actions button.is-danger,
+.ourtrips-bubble-ops button.is-danger {
+  color: var(--color-danger);
+}
+
+.ourtrips-moment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
