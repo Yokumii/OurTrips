@@ -1,0 +1,5 @@
+# 本地开发环境变量（复制为 .dev.vars 后生效）
+# 可选：全局默认 Mapbox Access Token（也可在前端空间设置里单独填写）
+MAPBOX_TOKEN=
+# 是否允许自由注册（true / invite_only）
+ALLOW_REGISTRATION=true

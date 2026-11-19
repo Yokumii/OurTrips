@@ -1,0 +1,54 @@
+{
+  "name": "ourtrips",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OurTrips — 多人私密共享旅行地图与记录平台（参考 hyoban.cc）",
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm typecheck && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate:local": "wrangler d1 migrations apply ourtrips-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply ourtrips-db --remote",
+    "deploy": "pnpm build && wrangler deploy",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.worker.json --noEmit"
+  },
+  "dependencies": {
+    "@mapbox/mapbox-gl-language": "^1.0.1",
+    "@mapbox/tiny-sdf": "^2.3.0",
+    "drizzle-orm": "^0.45.4",
+    "exifr": "^7.1.3",
+    "hono": "^4.13.19",
+    "lucide-react": "^0.511.0",
+    "mapbox-gl": "^3.35.1",
+    "modern-screenshot": "^4.7.0",
+    "number-flow": "^0.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "supercluster": "^9.1.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.0",
+    "@cloudflare/workers-types": "^4.20260401.0",
+    "@types/geojson": "^7946.0.16",
+    "@types/mapbox-gl": "^3.4.1",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/supercluster": "^7.1.3",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^8.3.8",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.165.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
+  }
+}
