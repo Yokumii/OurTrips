@@ -171,6 +171,16 @@
         }
       }
     },
+    "%lld 城" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cities"
+          }
+        }
+      }
+    },
     "%lld 天" : {
       "localizations" : {
         "en" : {
@@ -307,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld stops"
+          }
+        }
+      }
+    },
+    "%lld 道" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dishes"
           }
         }
       }
@@ -511,6 +531,16 @@
         }
       }
     },
+    "个省" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "provinces"
+          }
+        }
+      }
+    },
     "中秋" : {
       "localizations" : {
         "en" : {
@@ -587,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Life"
+          }
+        }
+      }
+    },
+    "人生菜单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Life Menu"
           }
         }
       }
@@ -747,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lighting"
+          }
+        }
+      }
+    },
+    "全国" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Map"
           }
         }
       }
@@ -1471,6 +1521,16 @@
         }
       }
     },
+    "天在路上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days on the road"
+          }
+        }
+      }
+    },
     "天有记录" : {
       "localizations" : {
         "en" : {
@@ -1771,12 +1831,42 @@
         }
       }
     },
+    "年" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yrs"
+          }
+        }
+      }
+    },
+    "年度菜单" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annual Menu"
+          }
+        }
+      }
+    },
     "底图风格" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Map Style"
+          }
+        }
+      }
+    },
+    "座城市" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cities"
           }
         }
       }
@@ -2101,6 +2191,16 @@
         }
       }
     },
+    "旅程中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Trip"
+          }
+        }
+      }
+    },
     "旅程名称（如：国庆东北自驾、京都赏枫五日）" : {
       "localizations" : {
         "en" : {
@@ -2391,6 +2491,26 @@
         }
       }
     },
+    "有照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        }
+      }
+    },
+    "有记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        }
+      }
+    },
     "服务响应异常" : {
       "localizations" : {
         "en" : {
@@ -2547,6 +2667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode"
+          }
+        }
+      }
+    },
+    "次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trips"
           }
         }
       }
@@ -3347,6 +3477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Food & Drink"
+          }
+        }
+      }
+    },
+    "聚焦" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
           }
         }
       }

@@ -199,13 +199,15 @@ struct AuthenticatedImageView: View {
     let path: String
     var mimeTypeHint: String? = nil
     var contentMode: ContentMode = .fill
+    var placeholderColor: Color = OTTheme.inlineFill
+    var showsPlaceholderChrome: Bool = true
 
     @State private var loaded: LoadedMedia?
     @State private var failed = false
 
     var body: some View {
         ZStack {
-            OTTheme.inlineFill
+            placeholderColor
             switch loaded {
             case .image(let uiImage):
                 Image(uiImage: uiImage)
@@ -215,14 +217,16 @@ struct AuthenticatedImageView: View {
                 SVGCanvasWebView(svgMarkup: svgMarkup, contentMode: contentMode)
                     .allowsHitTesting(false)
             case nil:
-                if failed {
-                    Image(systemName: "photo")
-                        .font(.callout)
-                        .foregroundStyle(OTTheme.inkTertiary)
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(OTTheme.inkTertiary)
+                if showsPlaceholderChrome {
+                    if failed {
+                        Image(systemName: "photo")
+                            .font(.callout)
+                            .foregroundStyle(OTTheme.inkTertiary)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(OTTheme.inkTertiary)
+                    }
                 }
             }
         }
