@@ -13,11 +13,9 @@
 2. 选择任意 iPhone 模拟器或真机，直接 `Cmd + R` 运行。
 3. 默认连接生产域名 `https://trips.yokumi.cn`；如需连接本地开发的 Worker，可在登录页底部或「空间与设置」中一键切换为 `http://localhost:5173`（或自定义地址）。
 
-## 启用 Mapbox Maps SDK v11（3D 地图）
+## Mapbox Maps SDK v11（3D 地图）
 
-工程默认内置 **WGS-84 矢量足迹预览模式**（使用随包内置的 `cities.json` 370 个中国地级市边界），无需配置任何 Token 即可直接编译运行。
-
-如需启用完整的 **Mapbox Maps SDK v11 3D 地图**（已预置完整的 `MapboxTravelMapView.swift` 实现，通过 `#if canImport(MapboxMaps)` 自动激活）：
+工程已通过 Swift Package Manager 接入 **Mapbox Maps SDK v11**，依赖版本记录在 `OurTrips.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` 中。首次构建前配置下载凭据：
 
 1. 在本机 `~/.netrc` 配置 Mapbox Secret Downloads Token（`sk.xxx`，**切勿提交到仓库**）：
 
@@ -29,12 +27,36 @@
 
    并设置权限 `chmod 600 ~/.netrc`。
 
-2. 在 Xcode 中打开 `OurTrips.xcodeproj` → 选择项目 `OurTrips` → `Package Dependencies` → 点击 `+`：
-   - 仓库地址：`https://github.com/mapbox/mapbox-maps-ios.git`
-   - 版本规则：`Up to Next Major Version`（`11.10.0` 及以上）
-   - 勾选产品：`MapboxMaps`，添加到 `OurTrips` Target。
+2. 在 Web 端或 iOS 端「空间与设置」中填入空间 Mapbox Public Token（`pk.xxx`），或依赖服务端全局 `MAPBOX_TOKEN`。运行时未配置 Public Token 时，使用随包内置 `cities.json` 的 **WGS-84 矢量足迹预览模式**。
 
-3. 在 Web 端或 iOS 端「空间与设置」中填入空间 Mapbox Public Token（`pk.xxx`），或依赖服务端全局 `MAPBOX_TOKEN`。重新运行后地图页将自动切换为 Mapbox 3D 地图引擎。
+## GitHub Actions 构建与发布未签名 IPA
+
+仓库提供 [Build unsigned iOS IPA](../.github/workflows/ios-unsigned-ipa.yml) workflow，使用 `macos-26` 运行器自带的 Xcode、`Release` 配置和真机目标构建，关闭代码签名后将归档中的 App 打包为 `Payload/OurTrips.app` 结构的 `OurTrips-unsigned.ipa`。
+
+### 首次配置
+
+在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 中添加：
+
+- `MAPBOX_DOWNLOADS_TOKEN`：具有 **Downloads:Read** 权限的 Mapbox Secret Token（`sk.xxx`），用于下载 SDK 二进制依赖。缺少此 Secret 时构建会明确失败。
+
+无需 Apple 开发者证书、描述文件或 App Store Connect 凭据。发布使用 GitHub 自动提供的 `GITHUB_TOKEN`，仅发布 job 申请 `contents: write` 权限。
+
+### 手动构建
+
+将 workflow 提交到默认分支后，在 **Actions → Build unsigned iOS IPA → Run workflow** 中选择分支并运行。成功后下载该次运行的 **OurTrips-unsigned-ipa** artifact，解压即可获得 IPA；artifact 保留 30 天。手动运行只上传 artifact。
+
+### 发布到 GitHub Release
+
+推送以 `v` 开头的标签会自动构建，并创建对应 GitHub Release、上传 IPA：
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+标签必须指向包含 workflow 的提交。已有 Release 时会上传或替换同名 IPA；开启 Release 不可变策略后，已发布资产不能替换，需要使用新标签发布。标签只作为 Release 标识，应用内版本仍由 `Info.plist` 定义，发布前按需更新。
+
+未签名 IPA 最低支持 **iOS 26.0**；安装到普通 iOS 设备前，需要使用自己的证书和描述文件重新签名。
 
 ## 工程结构
 
