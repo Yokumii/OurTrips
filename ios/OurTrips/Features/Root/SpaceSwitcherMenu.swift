@@ -58,7 +58,7 @@ struct SpaceSwitcherMenu: View {
                         .frame(width: 22, height: 22)
                         .background(OTTheme.ink, in: Circle())
 
-                    Text(current?.name ?? "旅行空间")
+                    Text(current?.name ?? String(localized: "旅行空间"))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(OTTheme.ink)
                         .lineLimit(1)
@@ -75,7 +75,7 @@ struct SpaceSwitcherMenu: View {
                         .frame(width: 24, height: 24)
                         .background(OTTheme.ink, in: Circle())
 
-                    Text(current?.name ?? "旅行空间")
+                    Text(current?.name ?? String(localized: "旅行空间"))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(OTTheme.ink)
                         .lineLimit(1)
@@ -139,8 +139,8 @@ struct UserAvatarMenu: View {
             }
         } label: {
             if let user = appState.user {
-                AuthorAvatarView(name: user.name, hexColor: user.avatarColor, size: 36)
-                    .padding(1)
+                AuthorAvatarView(name: user.name, hexColor: user.avatarColor, size: 34, showBorder: false)
+                    .padding(2)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
         }

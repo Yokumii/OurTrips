@@ -4,20 +4,27 @@ import UIKit
 /// Warm editorial design system mirroring OurTrips Web (`design-system.css` & `global.css`)
 /// paired with iOS 26 native Liquid Glass surfaces.
 enum OTTheme {
-    // Adaptive warm paper / warm charcoal tokens
+    // Adaptive warm paper / warm charcoal tokens with clear dark-mode elevation hierarchy
     static let background = Color.adaptive(light: 0xFDFDFC, dark: 0x111110)
-    static let surface = Color.adaptive(light: 0xFFFFFF, dark: 0x181817)
-    static let inlineFill = Color.adaptive(light: 0xF7F7F5, dark: 0x1B1B19)
-    static let bubbleFill = Color.adaptive(light: 0xF2F1EF, dark: 0x222220)
-    static let border = Color.adaptive(light: 0xE9E9E7, dark: 0x2A2A28)
+    static let surface = Color.adaptive(light: 0xFFFFFF, dark: 0x1A1A18)
+    static let inlineFill = Color.adaptive(light: 0xF7F7F5, dark: 0x242422)
+    static let bubbleFill = Color.adaptive(light: 0xF2F1EF, dark: 0x2B2B28)
+    static let border = Color.adaptive(light: 0xE9E9E7, dark: 0x32322F)
 
-    static let ink = Color.adaptive(light: 0x21201C, dark: 0xEEEEEC)
-    static let inkSecondary = Color.adaptive(light: 0x63635E, dark: 0xB5B3AD)
-    static let inkTertiary = Color.adaptive(light: 0x83827A, dark: 0x85837C)
+    static let ink = Color.adaptive(light: 0x21201C, dark: 0xF2F2EF)
+    static let inkSecondary = Color.adaptive(light: 0x63635E, dark: 0xB8B6B0)
+    static let inkTertiary = Color.adaptive(light: 0x83827A, dark: 0x918F88)
 
-    static let good = Color(hex: 0x15803D)
-    static let warn = Color(hex: 0xD97706)
-    static let danger = Color(hex: 0xDC2626)
+    static let accent = Color.adaptive(light: 0x2563EB, dark: 0x3B82F6)
+
+    // Adaptive semantic colors for readable text & tinted badges in both light and dark modes
+    static let good = Color.adaptive(light: 0x15803D, dark: 0x4ADE80)
+    static let warn = Color.adaptive(light: 0xD97706, dark: 0xFBBF24)
+    static let danger = Color.adaptive(light: 0xDC2626, dark: 0xF87171)
+
+    // High-contrast solid badge fills intended for white foreground glyphs (e.g. calendar holiday badges)
+    static let goodFill = Color.adaptive(light: 0x15803D, dark: 0x16803C)
+    static let warnFill = Color.adaptive(light: 0xD97706, dark: 0xB45309)
 
     static let yearPaletteHex: [String] = [
         "#3b82f6",
@@ -102,14 +109,14 @@ enum OTTheme {
     static func colorForPlaceKind(_ rawKind: String) -> Color {
         switch BuiltInPlaceKind(rawValue: rawKind) {
         case .restaurant: Color(hex: 0xEA580C)
-        case .cafe: Color(hex: 0x92400E)
+        case .cafe: Color.adaptive(light: 0x92400E, dark: 0xB45309)
         case .hotel: Color(hex: 0x7C3AED)
         case .station, .airport: Color(hex: 0x2563EB)
         case .park: Color(hex: 0x15803D)
         case .museum: Color(hex: 0x0891B2)
         case .shop: Color(hex: 0xDB2777)
         case .city: Color(hex: 0x4F46E5)
-        case .spot, .none: Color(hex: 0x21201C)
+        case .spot, .none: Color.adaptive(light: 0x21201C, dark: 0x3F3F3C)
         }
     }
 }
@@ -173,6 +180,7 @@ struct AuthorAvatarView: View {
     let name: String
     let hexColor: String
     var size: CGFloat = 24
+    var showBorder: Bool = true
 
     var body: some View {
         let initial = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
@@ -181,7 +189,11 @@ struct AuthorAvatarView: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Color(hexString: hexColor, fallback: OTTheme.ink), in: Circle())
-            .overlay(Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1))
+            .overlay {
+                if showBorder {
+                    Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1)
+                }
+            }
     }
 }
 
@@ -191,7 +203,7 @@ struct AuthorAvatarView: View {
 struct YearFilterBar: View {
     let years: [Int]
     let selectedYear: Int?
-    var allTitle: String = "全部"
+    var allTitle: String = String(localized: "全部")
     var showYearDots: Bool = false
     var allowToggleOff: Bool = true
     let onSelect: (Int?) -> Void
@@ -243,8 +255,8 @@ struct YearFilterBar: View {
 /// Unified overflow menu for Moment & Bill cards across Trips, Place Details, and Calendar.
 /// Standardizes destructive action protection and provides a generous 44x36pt tap target.
 struct RecordActionMenu: View {
-    var editLabel: String = "编辑记录"
-    var deleteLabel: String = "删除记录"
+    var editLabel: String = String(localized: "编辑记录")
+    var deleteLabel: String = String(localized: "删除记录")
     var onEdit: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
 

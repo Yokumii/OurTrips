@@ -18,10 +18,10 @@ enum MapStyleOption: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .standard: "标准"
-        case .light: "淡雅"
-        case .dark: "夜幕"
-        case .satellite: "卫星"
+        case .standard: String(localized: "标准")
+        case .light: String(localized: "淡雅")
+        case .dark: String(localized: "夜幕")
+        case .satellite: String(localized: "卫星")
         }
     }
 }
@@ -34,8 +34,8 @@ enum MapProjectionOption: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .globe: "地球仪"
-        case .mercator: "平面"
+        case .globe: String(localized: "地球仪")
+        case .mercator: String(localized: "平面")
         }
     }
 }
@@ -342,7 +342,7 @@ final class AppState {
         guard user != nil, !isHandlingUnauthorized else { return }
         isHandlingUnauthorized = true
         defer { isHandlingUnauthorized = false }
-        showToast("登录状态已过期，请重新登录")
+        showToast(String(localized: "登录状态已过期，请重新登录"))
         await logout(skipServerRequest: true)
     }
 
@@ -497,7 +497,7 @@ final class AppState {
             if let refreshed = try? await api.listSpaces() {
                 self.spaces = refreshed.spaces
                 if let fallback = refreshed.spaces.first(where: { $0.slug != failedSpaceSlug }) ?? refreshed.spaces.first {
-                    showToast("已失去原空间访问权限，已切换至「\(fallback.name)」")
+                    showToast(String(localized: "已失去原空间访问权限，已切换至「\(fallback.name)」"))
                     await selectSpace(slug: fallback.slug)
                     return
                 }
@@ -518,9 +518,9 @@ final class AppState {
             let res = try await api.syncRoutes(slug: slug)
             await refreshSnapshot(slug: slug)
             if res.fetched > 0 {
-                showToast("已规划 \(res.fetched) 段真实路线")
+                showToast(String(localized: "已规划 \(res.fetched) 段真实路线"))
             } else {
-                showToast("所有路线已是最新")
+                showToast(String(localized: "所有路线已是最新"))
             }
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
@@ -536,7 +536,7 @@ final class AppState {
         do {
             _ = try await api.seedDemo(slug: slug)
             await refreshSnapshot(slug: slug)
-            showToast("已导入示例旅程")
+            showToast(String(localized: "已导入示例旅程"))
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
         } catch {
@@ -552,7 +552,7 @@ final class AppState {
                 mapSelection = nil
             }
             await refreshSnapshot(slug: slug)
-            showToast("已删除地点")
+            showToast(String(localized: "已删除地点"))
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
         } catch {
@@ -568,7 +568,7 @@ final class AppState {
                 mapSelection = nil
             }
             await refreshSnapshot(slug: slug)
-            showToast("已删除旅程")
+            showToast(String(localized: "已删除旅程"))
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
         } catch {
@@ -581,7 +581,7 @@ final class AppState {
         do {
             _ = try await api.deleteMoment(slug: slug, momentId: momentId)
             await refreshSnapshot(slug: slug)
-            showToast("已删除记录")
+            showToast(String(localized: "已删除记录"))
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
         } catch {
@@ -594,7 +594,7 @@ final class AppState {
         do {
             _ = try await api.deleteBill(slug: slug, billId: billId)
             await refreshSnapshot(slug: slug)
-            showToast("已删除账单")
+            showToast(String(localized: "已删除账单"))
         } catch let err as APIError {
             await handleAPIError(err, failedSpaceSlug: slug)
         } catch {

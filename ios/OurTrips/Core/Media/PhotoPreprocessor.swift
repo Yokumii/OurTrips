@@ -29,19 +29,19 @@ enum PhotoPreprocessor {
         let metadata = extractExif(from: rawData)
 
         guard let original = UIImage(data: rawData) else {
-            throw APIError.decoding("无法读取所选图片")
+            throw APIError.decoding(String(localized: "无法读取所选图片"))
         }
 
         // Normalize orientation & resize main photo to <= 2048px on longest edge
         let mainImage = renderResized(original, maxDimension: maxLongEdge)
         guard let mainJPEG = mainImage.jpegData(compressionQuality: 0.85) else {
-            throw APIError.decoding("JPEG 编码失败")
+            throw APIError.decoding(String(localized: "JPEG 编码失败"))
         }
 
         // Render 480x480 center-cropped thumbnail
         let thumbImage = renderSquareThumbnail(mainImage, side: thumbSize)
         guard let thumbJPEG = thumbImage.jpegData(compressionQuality: 0.82) else {
-            throw APIError.decoding("缩略图编码失败")
+            throw APIError.decoding(String(localized: "缩略图编码失败"))
         }
 
         return PreparedPhoto(
@@ -154,7 +154,7 @@ enum PhotoPreprocessor {
         guard let request = MKReverseGeocodingRequest(location: location) else {
             return ("", "", "")
         }
-        request.preferredLocale = Locale(identifier: "zh_CN")
+        request.preferredLocale = AppLocale.currentLocale
         guard let item = try? await request.mapItems.first,
               let rep = item.addressRepresentations else {
             return ("", "", "")

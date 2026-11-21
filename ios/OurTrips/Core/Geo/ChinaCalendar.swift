@@ -11,11 +11,28 @@ struct ChinaCalendarDay: Sendable, Hashable {
     let name: String
 
     var badgeText: String {
-        kind == .dayOff ? "休" : "班"
+        kind == .dayOff ? String(localized: "休") : String(localized: "班")
+    }
+
+    var localizedName: String {
+        switch name {
+        case "元旦": String(localized: "元旦")
+        case "新春": String(localized: "新春")
+        case "清明": String(localized: "清明")
+        case "五一": String(localized: "五一")
+        case "端午": String(localized: "端午")
+        case "中秋": String(localized: "中秋")
+        case "国庆": String(localized: "国庆")
+        case "中秋、国庆": String(localized: "中秋、国庆")
+        case "国庆、中秋": String(localized: "国庆、中秋")
+        default: name
+        }
     }
 
     var descriptionText: String {
-        kind == .dayOff ? "\(name)假期" : "\(name)调休上班"
+        kind == .dayOff
+            ? String(localized: "\(localizedName)假期")
+            : String(localized: "\(localizedName)调休上班")
     }
 }
 

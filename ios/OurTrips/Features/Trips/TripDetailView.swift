@@ -193,7 +193,7 @@ struct TripDetailView: View {
         .background(OTTheme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if !isEmbeddedInMapSheet {
                         Button {
@@ -224,15 +224,19 @@ struct TripDetailView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                 }
+                .accessibilityLabel("更多操作")
+            }
 
-                if isEmbeddedInMapSheet {
+            if isEmbeddedInMapSheet {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         appState.mapSelection = nil
                     } label: {
                         Image(systemName: "xmark")
                     }
+                    .accessibilityLabel("关闭")
                 }
             }
         }
@@ -254,21 +258,23 @@ struct TripDetailView: View {
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
             metricTile(
                 value: "\(liveTrip.dayCount)",
-                unit: "天",
-                note: "\(liveTrip.placeIds.count) 个地点"
+                unit: String(localized: "天"),
+                note: String(localized: "\(liveTrip.placeIds.count) 个地点")
             )
 
             metricTile(
                 value: "\(tripMoments.count)",
-                unit: "条",
-                note: "\(liveTrip.photoCount) 张照片"
+                unit: String(localized: "条"),
+                note: String(localized: "\(liveTrip.photoCount) 张照片")
             )
 
             if liveTrip.totalKm > 0 {
                 metricTile(
                     value: Int(liveTrip.totalKm.rounded()).formatted(),
                     unit: "km",
-                    note: liveTrip.drivingKm > 0 ? "驾车 \(Int(liveTrip.drivingKm.rounded())) km" : "总里程"
+                    note: liveTrip.drivingKm > 0
+                        ? String(localized: "驾车 \(Int(liveTrip.drivingKm.rounded())) km")
+                        : String(localized: "总里程")
                 )
             }
 
@@ -276,7 +282,9 @@ struct TripDetailView: View {
                 metricTile(
                     value: GeoMath.formatCurrency(primarySpend.total, currency: primarySpend.currency),
                     unit: "",
-                    note: spendingTotals.count > 1 ? "含 \(spendingTotals.count) 种币种" : "累计花销"
+                    note: spendingTotals.count > 1
+                        ? String(localized: "含 \(spendingTotals.count) 种币种")
+                        : String(localized: "累计花销")
                 )
             }
         }
@@ -351,7 +359,7 @@ struct TripDetailView: View {
                         } else {
                             Image(systemName: "arrow.triangle.2.circlepath")
                         }
-                        Text(appState.isSyncingRoutes ? "规划中…" : "规划真实路线")
+                        Text(appState.isSyncingRoutes ? String(localized: "规划中…") : String(localized: "规划真实路线"))
                     }
                     .font(.caption.weight(.medium))
                     .frame(maxWidth: .infinity)

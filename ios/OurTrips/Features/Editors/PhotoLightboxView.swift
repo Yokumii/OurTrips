@@ -68,6 +68,8 @@ struct PhotoLightboxView: View {
         .onAppear {
             currentIndex = initialIndex
         }
+        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
     }
 }
 

@@ -57,10 +57,10 @@ enum SpaceRole: String, Codable, Sendable, Hashable {
 
     var displayName: String {
         switch self {
-        case .owner: "创建者"
-        case .admin: "管理员"
-        case .member: "成员"
-        case .unknown: "成员"
+        case .owner: String(localized: "创建者")
+        case .admin: String(localized: "管理员")
+        case .member: String(localized: "成员")
+        case .unknown: String(localized: "成员")
         }
     }
 }
@@ -98,12 +98,12 @@ enum CostVerdict: String, Codable, Sendable, Hashable {
 
     func label(for kind: CostKind) -> String {
         switch (kind, self) {
-        case (.food, .good): "好吃"
-        case (.food, .ok): "还行"
-        case (.food, .bad): "踩雷"
-        case (.general, .good): "值"
-        case (.general, .ok): "还行"
-        case (.general, .bad): "不值"
+        case (.food, .good): String(localized: "好吃")
+        case (.food, .ok): String(localized: "还行")
+        case (.food, .bad): String(localized: "踩雷")
+        case (.general, .good): String(localized: "值")
+        case (.general, .ok): String(localized: "还行")
+        case (.general, .bad): String(localized: "不值")
         }
     }
 }
@@ -131,10 +131,10 @@ enum RouteMode: String, Codable, Sendable, Hashable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .car: "自驾"
-        case .train: "铁路"
-        case .plane: "飞机"
-        case .ferry: "轮渡"
+        case .car: String(localized: "自驾")
+        case .train: String(localized: "铁路")
+        case .plane: String(localized: "飞机")
+        case .ferry: String(localized: "轮渡")
         }
     }
 
@@ -164,16 +164,16 @@ enum BuiltInPlaceKind: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .spot: "景点"
-        case .restaurant: "餐厅"
-        case .cafe: "咖啡"
-        case .hotel: "住宿"
-        case .station: "车站"
-        case .airport: "机场"
-        case .park: "公园/自然"
-        case .museum: "博物馆/展馆"
-        case .shop: "购物"
-        case .city: "城市"
+        case .spot: String(localized: "景点")
+        case .restaurant: String(localized: "餐厅")
+        case .cafe: String(localized: "咖啡")
+        case .hotel: String(localized: "住宿")
+        case .station: String(localized: "车站")
+        case .airport: String(localized: "机场")
+        case .park: String(localized: "公园/自然")
+        case .museum: String(localized: "博物馆/展馆")
+        case .shop: String(localized: "购物")
+        case .city: String(localized: "城市")
         }
     }
 
@@ -193,7 +193,7 @@ enum BuiltInPlaceKind: String, CaseIterable, Identifiable, Sendable {
     }
 
     static func label(for rawKind: String) -> String {
-        BuiltInPlaceKind(rawValue: rawKind)?.label ?? (rawKind.isEmpty ? "地点" : rawKind)
+        BuiltInPlaceKind(rawValue: rawKind)?.label ?? (rawKind.isEmpty ? String(localized: "地点") : rawKind)
     }
 
     static func sfSymbol(for rawKind: String) -> String {
@@ -202,7 +202,21 @@ enum BuiltInPlaceKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum BillCategories {
+    /// Canonical category values persisted to the backend API.
     static let builtIn: [String] = ["餐饮", "交通", "住宿", "门票", "购物", "体验", "其他"]
+
+    static func displayName(for category: String) -> String {
+        switch category {
+        case "餐饮": String(localized: "餐饮")
+        case "交通": String(localized: "交通")
+        case "住宿": String(localized: "住宿")
+        case "门票": String(localized: "门票")
+        case "购物": String(localized: "购物")
+        case "体验": String(localized: "体验")
+        case "其他": String(localized: "其他")
+        default: category
+        }
+    }
 
     static func sfSymbol(for category: String) -> String {
         switch category {

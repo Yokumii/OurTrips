@@ -57,8 +57,12 @@ struct PlacePinView: View {
                     .lineLimit(1)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(OTTheme.background.opacity(0.88), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                    .background(OTTheme.background.opacity(0.9), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .strokeBorder(OTTheme.border.opacity(0.7), lineWidth: 0.5)
+                    )
+                    .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
                     .frame(maxWidth: 118)
             }
         }

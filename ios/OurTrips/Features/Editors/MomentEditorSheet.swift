@@ -171,18 +171,18 @@ final class MomentDraftSession {
                 break
             } catch {
                 if lifecycleState != .abandoned {
-                    errorMessage = "部分照片上传失败：\(error.localizedDescription)"
+                    errorMessage = String(localized: "部分照片上传失败：\(error.localizedDescription)")
                 }
             }
         }
 
         guard lifecycleState != .abandoned else { return }
         if detectedTime && detectedGPS {
-            exifHint = "已从照片 EXIF 自动读取拍摄时间与 GPS 坐标（上传图片已剥离敏感位置信息）"
+            exifHint = String(localized: "已从照片 EXIF 自动读取拍摄时间与 GPS 坐标（上传图片已剥离敏感位置信息）")
         } else if detectedTime {
-            exifHint = "已从照片 EXIF 自动读取拍摄时间"
+            exifHint = String(localized: "已从照片 EXIF 自动读取拍摄时间")
         } else if detectedGPS {
-            exifHint = "已从照片 EXIF 自动读取 GPS 坐标（上传图片已剥离敏感位置信息）"
+            exifHint = String(localized: "已从照片 EXIF 自动读取 GPS 坐标（上传图片已剥离敏感位置信息）")
         }
     }
 
@@ -260,7 +260,7 @@ final class MomentDraftSession {
                       let lat = Double(newPlaceLat.trimmingCharacters(in: .whitespaces)),
                       let lng = Double(newPlaceLng.trimmingCharacters(in: .whitespaces)),
                       (-90...90).contains(lat), (-180...180).contains(lng) else {
-                    errorMessage = "新建地点请填写名称及有效的经纬度（或点击地图选点）"
+                    errorMessage = String(localized: "新建地点请填写名称及有效的经纬度（或点击地图选点）")
                     isSaving = false
                     lifecycleState = .editing
                     return false
@@ -325,7 +325,7 @@ final class MomentDraftSession {
             lifecycleState = .committed
             isSaving = false
             await appState.refreshSnapshot(slug: spaceSlug)
-            appState.showToast(isEditing ? "记录已更新" : "已保存旅行记录")
+            appState.showToast(isEditing ? String(localized: "记录已更新") : String(localized: "已保存旅行记录"))
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -424,7 +424,7 @@ struct MomentEditorSheet: View {
                                         Image(systemName: "photo.badge.plus")
                                             .font(.title3)
                                     }
-                                    Text(uploadingNow ? "上传中…" : "选图")
+                                    Text(uploadingNow ? String(localized: "上传中…") : String(localized: "选图"))
                                         .font(.caption2.weight(.medium))
                                 }
                                 .foregroundStyle(OTTheme.inkSecondary)
@@ -533,7 +533,7 @@ struct MomentEditorSheet: View {
                             appState.beginPickCoordinate()
                         } label: {
                             Label(
-                                draft.isUploading ? "照片上传完成后可在地图选点" : "在地图上点选坐标",
+                                draft.isUploading ? String(localized: "照片上传完成后可在地图选点") : String(localized: "在地图上点选坐标"),
                                 systemImage: "scope"
                             )
                         }
@@ -570,7 +570,7 @@ struct MomentEditorSheet: View {
                         }
                         .pickerStyle(.segmented)
 
-                        TextField(draft.costKind == .food ? "菜品 / 关键词（顿号分隔）" : "项目 / 关键词（顿号分隔）", text: $draft.costItems)
+                        TextField(draft.costKind == .food ? String(localized: "菜品 / 关键词（顿号分隔）") : String(localized: "项目 / 关键词（顿号分隔）"), text: $draft.costItems)
 
                         HStack(spacing: 8) {
                             Picker("币种", selection: $draft.costCurrency) {
@@ -596,7 +596,7 @@ struct MomentEditorSheet: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? "编辑旅行记录" : "记一笔")
+            .navigationTitle(isEditing ? String(localized: "编辑旅行记录") : String(localized: "记一笔"))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(draft.isSaving || draft.isUploading)
             .toolbar {
@@ -608,7 +608,7 @@ struct MomentEditorSheet: View {
                     .accessibilityIdentifier("momentEditor.cancelButton")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(draft.isSaving ? "保存中…" : "保存") {
+                    Button(draft.isSaving ? String(localized: "保存中…") : String(localized: "保存")) {
                         Task {
                             if await draft.save(appState: appState) {
                                 dismiss()

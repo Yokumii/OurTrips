@@ -86,19 +86,22 @@ struct ReviewTabView: View {
 
     private var heroStats: [(value: String, label: String)] {
         var list: [(value: String, label: String)] = [
-            (filteredMoments.count.formatted(), "个时刻"),
-            (allMedia.count.formatted(), "张照片"),
-            (totalDays.formatted(), "天有记录"),
-            (cityCount.formatted(), "个城市"),
+            (filteredMoments.count.formatted(), String(localized: "个时刻")),
+            (allMedia.count.formatted(), String(localized: "张照片")),
+            (totalDays.formatted(), String(localized: "天有记录")),
+            (cityCount.formatted(), String(localized: "个城市")),
         ]
         if totalKm > 0 {
-            list.append(((drivingKm > 0 ? drivingKm : totalKm).formatted(), drivingKm > 0 ? "公里自驾" : "公里旅程"))
+            list.append((
+                (drivingKm > 0 ? drivingKm : totalKm).formatted(),
+                drivingKm > 0 ? String(localized: "公里自驾") : String(localized: "公里旅程")
+            ))
         }
         for item in positiveSpendingTotals {
             if item.currency == "CNY" {
-                list.append((Int(item.total.rounded()).formatted(), "元累计花销"))
+                list.append((Int(item.total.rounded()).formatted(), String(localized: "元累计花销")))
             } else {
-                list.append((GeoMath.formatCurrency(item.total, currency: item.currency), "\(item.currency) 花销"))
+                list.append((GeoMath.formatCurrency(item.total, currency: item.currency), String(localized: "\(item.currency) 花销")))
             }
         }
         return list
@@ -125,8 +128,8 @@ struct ReviewTabView: View {
         var items: [HighlightItem] = [
             HighlightItem(
                 id: "first",
-                kicker: "第一条",
-                title: first.text.isEmpty ? (first.placeId.flatMap { appState.placesById[$0]?.name } ?? "一张照片") : String(first.text.prefix(18)),
+                kicker: String(localized: "第一条"),
+                title: first.text.isEmpty ? (first.placeId.flatMap { appState.placesById[$0]?.name } ?? String(localized: "一张照片")) : String(first.text.prefix(18)),
                 date: GeoMath.formatDateZh(first.dateKey),
                 thumb: first.media.first,
                 dateKey: first.dateKey
@@ -136,8 +139,8 @@ struct ReviewTabView: View {
         if let busiest, busiest.value.count > 1 {
             items.append(HighlightItem(
                 id: "busiest",
-                kicker: "最满的一天",
-                title: "记了 \(busiest.value.count) 条",
+                kicker: String(localized: "最满的一天"),
+                title: String(localized: "记了 \(busiest.value.count) 条"),
                 date: GeoMath.formatDateZh(busiest.key),
                 thumb: busiest.value.flatMap(\.media).first,
                 dateKey: busiest.key
@@ -147,9 +150,9 @@ struct ReviewTabView: View {
         if streak.length > 1 {
             items.append(HighlightItem(
                 id: "streak",
-                kicker: "最长连续记录",
-                title: "连续 \(streak.length) 天",
-                date: "\(GeoMath.formatDateZh(streak.startKey))起",
+                kicker: String(localized: "最长连续记录"),
+                title: String(localized: "连续 \(streak.length) 天"),
+                date: String(localized: "\(GeoMath.formatDateZh(streak.startKey))起"),
                 thumb: byDay[streak.startKey]?.flatMap(\.media).first,
                 dateKey: streak.startKey
             ))
@@ -158,8 +161,8 @@ struct ReviewTabView: View {
         if last.id != first.id {
             items.append(HighlightItem(
                 id: "last",
-                kicker: "最近一条",
-                title: last.text.isEmpty ? (last.placeId.flatMap { appState.placesById[$0]?.name } ?? "一张照片") : String(last.text.prefix(18)),
+                kicker: String(localized: "最近一条"),
+                title: last.text.isEmpty ? (last.placeId.flatMap { appState.placesById[$0]?.name } ?? String(localized: "一张照片")) : String(last.text.prefix(18)),
                 date: GeoMath.formatDateZh(last.dateKey),
                 thumb: last.media.first,
                 dateKey: last.dateKey
@@ -172,6 +175,7 @@ struct ReviewTabView: View {
     fileprivate struct FoodCourse: Identifiable {
         let title: String
         let color: Color
+        let exportColor: Color
         let items: [MomentDTO]
         var id: String { title }
     }
@@ -185,9 +189,9 @@ struct ReviewTabView: View {
         let daily = foodMoments.filter { $0.cost?.verdict == .ok || $0.cost?.verdict == nil }
         let avoid = foodMoments.filter { $0.cost?.verdict == .bad }
         let courses = [
-            FoodCourse(title: "招牌", color: OTTheme.good, items: signature),
-            FoodCourse(title: "家常", color: OTTheme.warn, items: daily),
-            FoodCourse(title: "避雷", color: OTTheme.danger, items: avoid),
+            FoodCourse(title: String(localized: "招牌"), color: OTTheme.good, exportColor: Color(hex: 0x15803D), items: signature),
+            FoodCourse(title: String(localized: "家常"), color: OTTheme.warn, exportColor: Color(hex: 0xD97706), items: daily),
+            FoodCourse(title: String(localized: "避雷"), color: OTTheme.danger, exportColor: Color(hex: 0xDC2626), items: avoid),
         ].filter { !$0.items.isEmpty }
         return (foodMoments.count, courses)
     }
@@ -242,7 +246,7 @@ struct ReviewTabView: View {
                             YearFilterBar(
                                 years: appState.availableYears,
                                 selectedYear: selectedYear,
-                                allTitle: "人生",
+                                allTitle: String(localized: "人生"),
                                 showYearDots: false,
                                 allowToggleOff: false
                             ) { yr in
@@ -282,7 +286,7 @@ struct ReviewTabView: View {
                     }
                 } else {
                     SpaceLoadingPlaceholderView(
-                        loadingMessage: "正在加载回顾…",
+                        loadingMessage: String(localized: "正在加载回顾…"),
                         errorMessage: appState.snapshotLoadError
                     ) {
                         Task { await appState.refreshSnapshot() }
@@ -350,8 +354,11 @@ struct ReviewTabView: View {
 
     private var reviewHeroSection: some View {
         let space = appState.currentSpace
-        let subtitle = "\(space?.name ?? "OurTrips") · \((space?.isOrganization ?? false) ? "\(appState.snapshot?.members.count ?? 0) 人共建" : "个人旅行档案")"
-        let heroText = isLife ? "人生" : String(selectedYear ?? 0)
+        let roleSuffix = (space?.isOrganization ?? false)
+            ? String(localized: "\(appState.snapshot?.members.count ?? 0) 人共建")
+            : String(localized: "个人旅行档案")
+        let subtitle = "\(space?.name ?? "OurTrips") · \(roleSuffix)"
+        let heroText = isLife ? String(localized: "人生") : String(selectedYear ?? 0)
         let collagePicks = Array(allMedia.prefix(8))
         let stats = heroStats
 
@@ -415,7 +422,7 @@ struct ReviewTabView: View {
         let rows = lifeYearRows
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                sectionHeading("每一年", detail: "\(rows.count) 年")
+                sectionHeading(String(localized: "每一年"), detail: String(localized: "\(rows.count) 年"))
 
                 VStack(spacing: 8) {
                     ForEach(rows) { row in
@@ -430,7 +437,9 @@ struct ReviewTabView: View {
                                     .font(.title3.monospaced().weight(.bold))
                                     .foregroundStyle(OTTheme.ink)
                                 Spacer()
-                                Text("\(row.moments) 时刻 · \(row.days) 天 · \(row.cities) 城\(row.trips == 0 ? "" : " · \(row.trips) 旅程")")
+                                let baseSummary = String(localized: "\(row.moments) 时刻 · \(row.days) 天 · \(row.cities) 城")
+                                let tripsSuffix = row.trips == 0 ? "" : " · " + String(localized: "\(row.trips) 旅程")
+                                Text(baseSummary + tripsSuffix)
                                     .font(.caption.monospaced())
                                     .foregroundStyle(OTTheme.inkSecondary)
                                 Image(systemName: "chevron.right")
@@ -454,7 +463,7 @@ struct ReviewTabView: View {
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
 
         return VStack(alignment: .leading, spacing: 10) {
-            sectionHeading("每一天", detail: "\(totalDays) 天有迹可循")
+            sectionHeading(String(localized: "每一天"), detail: String(localized: "\(totalDays) 天有迹可循"))
 
             VStack(spacing: 5) {
                 ForEach(1...12, id: \.self) { m in
@@ -464,10 +473,10 @@ struct ReviewTabView: View {
                     }
 
                     HStack(spacing: 6) {
-                        Text("\(m)月")
+                        Text(GeoMath.formatMonthCompact(month: m))
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(OTTheme.inkTertiary)
-                            .frame(width: 26, alignment: .trailing)
+                            .frame(width: 28, alignment: .trailing)
 
                         HStack(spacing: 2) {
                             ForEach(1...daysCount, id: \.self) { d in
@@ -478,9 +487,9 @@ struct ReviewTabView: View {
 
                                 RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                                     .fill(
-                                        hasPhoto ? Color(hex: 0x3B82F6)
+                                        hasPhoto ? OTTheme.accent
                                         : !list.isEmpty ? OTTheme.ink
-                                        : isTripDay ? Color(hex: 0x3B82F6, alpha: 0.22)
+                                        : isTripDay ? OTTheme.accent.opacity(0.26)
                                         : OTTheme.border.opacity(0.65)
                                     )
                                     .frame(maxWidth: .infinity)
@@ -511,7 +520,7 @@ struct ReviewTabView: View {
         let items = highlightItems
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                sectionHeading("高光时刻", detail: nil)
+                sectionHeading(String(localized: "高光时刻"), detail: nil)
                 let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
                 LazyVGrid(columns: cols, spacing: 10) {
                     ForEach(items) { item in
@@ -528,8 +537,11 @@ struct ReviewTabView: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 if let thumb = item.thumb {
-                    AuthenticatedImageView(path: thumb.thumbUrl, mimeTypeHint: thumb.mimeType, contentMode: .fill)
+                    Color.clear
                         .frame(height: 88)
+                        .overlay {
+                            AuthenticatedImageView(path: thumb.thumbUrl, mimeTypeHint: thumb.mimeType, contentMode: .fill)
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 Text(item.kicker)
@@ -578,8 +590,8 @@ struct ReviewTabView: View {
         let fog = fogResult
         return VStack(alignment: .leading, spacing: 10) {
             sectionHeading(
-                "足迹版图",
-                detail: fog.citiesCount > 0 ? "\(fog.provincesCount) 省 · \(fog.citiesCount) 城" : nil
+                String(localized: "足迹版图"),
+                detail: fog.citiesCount > 0 ? String(localized: "\(fog.provincesCount) 省 · \(fog.citiesCount) 城") : nil
             )
 
             VStack(spacing: 12) {
@@ -607,13 +619,13 @@ struct ReviewTabView: View {
                                 HStack(spacing: 10) {
                                     Text(city.name)
                                         .font(.subheadline.weight(isHighlighted ? .bold : .medium))
-                                        .foregroundStyle(isHighlighted ? Color(hex: 0x3B82F6) : OTTheme.ink)
+                                        .foregroundStyle(isHighlighted ? OTTheme.accent : OTTheme.ink)
                                         .frame(width: 68, alignment: .leading)
 
                                     GeometryReader { g in
                                         let ratio = CGFloat(city.count) / CGFloat(maxCount)
                                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(isHighlighted ? Color(hex: 0x3B82F6) : OTTheme.ink.opacity(0.75))
+                                            .fill(isHighlighted ? OTTheme.accent : OTTheme.ink.opacity(0.75))
                                             .frame(width: max(8, g.size.width * ratio), height: 8)
                                             .frame(maxHeight: .infinity, alignment: .center)
                                     }
@@ -637,7 +649,7 @@ struct ReviewTabView: View {
 
     private var tripRouteCardsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeading("旅程轨迹", detail: "\(filteredTrips.count) 段旅程")
+            sectionHeading(String(localized: "旅程轨迹"), detail: String(localized: "\(filteredTrips.count) 段旅程"))
 
             VStack(spacing: 10) {
                 ForEach(filteredTrips) { trip in
@@ -659,7 +671,9 @@ struct ReviewTabView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(OTTheme.ink)
                                     .lineLimit(1)
-                                Text("\(GeoMath.formatDateRangeZh(startDate: trip.startDate, endDate: trip.endDate)) · \(trip.dayCount) 天\(trip.totalKm > 0 ? " · \(Int(trip.totalKm.rounded())) km" : "")")
+                                let daysPart = String(localized: "\(trip.dayCount) 天")
+                                let kmPart = trip.totalKm > 0 ? " · \(Int(trip.totalKm.rounded())) km" : ""
+                                Text("\(GeoMath.formatDateRangeZh(startDate: trip.startDate, endDate: trip.endDate)) · \(daysPart)\(kmPart)")
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(OTTheme.inkSecondary)
                                     .lineLimit(1)
@@ -690,7 +704,7 @@ struct ReviewTabView: View {
 
         if !menu.courses.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                sectionHeading("旅途风味菜单", detail: "\(menu.total) 餐")
+                sectionHeading(String(localized: "旅途风味菜单"), detail: String(localized: "\(menu.total) 餐"))
 
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(menu.courses) { course in
@@ -700,12 +714,12 @@ struct ReviewTabView: View {
                                 .foregroundStyle(course.color)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(course.color.opacity(0.12), in: Capsule())
+                                .background(course.color.opacity(0.15), in: Capsule())
 
                             ForEach(course.items) { m in
                                 let place = m.placeId.flatMap { placesById[$0] }
                                 let c = m.cost!
-                                let title = !c.items.isEmpty ? c.items.joined(separator: "、") : (place?.name ?? "旅途美食")
+                                let title = !c.items.isEmpty ? c.items.joined(separator: "、") : (place?.name ?? String(localized: "旅途美食"))
                                 let city = place.map { GeoMath.stripCitySuffix($0.city) } ?? ""
 
                                 Button {
@@ -734,7 +748,8 @@ struct ReviewTabView: View {
                                         if let amt = c.amount, amt > 0 {
                                             let ppl = max(1, c.people ?? 1)
                                             let perPerson = amt / Double(ppl)
-                                            Text("\(GeoMath.formatCurrency(perPerson, currency: c.currency))\(ppl > 1 ? "/人" : "")")
+                                            let formatted = GeoMath.formatCurrency(perPerson, currency: c.currency)
+                                            Text(ppl > 1 ? String(localized: "\(formatted)/人") : formatted)
                                                 .font(.caption.monospaced().weight(.medium))
                                                 .foregroundStyle(OTTheme.inkSecondary)
                                         }
@@ -776,7 +791,7 @@ struct ReviewTabView: View {
         let rows = memberContributionRows
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                sectionHeading("同行贡献", detail: "\(rows.count) 位成员")
+                sectionHeading(String(localized: "同行贡献"), detail: String(localized: "\(rows.count) 位成员"))
 
                 VStack(spacing: 10) {
                     ForEach(rows) { row in
@@ -829,7 +844,10 @@ struct ReviewTabView: View {
         defer { isExporting = false }
 
         let space = appState.currentSpace
-        let subtitle = "\(space?.name ?? "OurTrips") · \((space?.isOrganization ?? false) ? "\(appState.snapshot?.members.count ?? 0) 人共建" : "个人旅行档案")"
+        let roleSuffix = (space?.isOrganization ?? false)
+            ? String(localized: "\(appState.snapshot?.members.count ?? 0) 人共建")
+            : String(localized: "个人旅行档案")
+        let subtitle = "\(space?.name ?? "OurTrips") · \(roleSuffix)"
         let collageMedia = Array(allMedia.prefix(8))
         let highlights = isLife ? [] : highlightItems
         let trips = filteredTrips
@@ -884,7 +902,7 @@ struct ReviewTabView: View {
         if let uiImg = renderer.uiImage {
             sharePayload = ExportedSharePayload(image: uiImg)
         } else {
-            appState.showToast("生成回顾长图失败")
+            appState.showToast(String(localized: "生成回顾长图失败"))
         }
     }
 
@@ -916,10 +934,16 @@ struct ReviewFootprintCanvas: View {
     let trips: [TripDTO]
     let availableYears: [Int]
     let highlightedCityId: String?
+    var forceLightStyle: Bool = false
 
     var body: some View {
+        let canvasBg = forceLightStyle ? Color(hex: 0xF7F7F5) : OTTheme.inlineFill
+        let canvasInk = forceLightStyle ? Color(hex: 0x21201C) : OTTheme.ink
+        let canvasBorder = forceLightStyle ? Color(hex: 0xE9E9E7) : OTTheme.border
+        let canvasAccent = forceLightStyle ? Color(hex: 0x2563EB) : OTTheme.accent
+
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(OTTheme.inlineFill))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(canvasBg))
 
             let litCities = cities.filter { weights[$0.id] != nil }
             var west = 73.5, east = 135.0, south = 18.0, north = 53.5
@@ -959,9 +983,9 @@ struct ReviewFootprintCanvas: View {
                 if let w = weights[city.id] {
                     let isHi = highlightedCityId == city.id
                     let alpha = isHi ? 0.92 : (0.28 + 0.55 * sqrt(Double(w) / maxW))
-                    context.fill(path, with: .color(isHi ? Color(hex: 0x3B82F6, alpha: alpha) : OTTheme.ink.opacity(alpha)))
+                    context.fill(path, with: .color(isHi ? canvasAccent.opacity(alpha) : canvasInk.opacity(alpha)))
                 } else {
-                    context.stroke(path, with: .color(OTTheme.border), lineWidth: 0.45)
+                    context.stroke(path, with: .color(canvasBorder), lineWidth: 0.45)
                 }
             }
 
@@ -1066,7 +1090,7 @@ private struct ReviewLongImageExportView: View {
     private let ink3 = Color(hex: 0x83827A)
 
     var body: some View {
-        let heroText = isLife ? "人生" : String(selectedYear ?? 0)
+        let heroText = isLife ? String(localized: "人生") : String(selectedYear ?? 0)
         let collageImgs = collageThumbPaths.compactMap { preloadedImages[$0] }
 
         VStack(alignment: .leading, spacing: 22) {
@@ -1144,7 +1168,7 @@ private struct ReviewLongImageExportView: View {
             // Life mode: Every Year rows
             if isLife && !lifeYearRows.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    exportHeading("每一年", detail: "\(lifeYearRows.count) 年")
+                    exportHeading(String(localized: "每一年"), detail: String(localized: "\(lifeYearRows.count) 年"))
                     VStack(spacing: 6) {
                         ForEach(lifeYearRows) { row in
                             HStack {
@@ -1152,7 +1176,9 @@ private struct ReviewLongImageExportView: View {
                                     .font(.subheadline.monospaced().weight(.bold))
                                     .foregroundStyle(ink)
                                 Spacer()
-                                Text("\(row.moments) 时刻 · \(row.days) 天 · \(row.cities) 城\(row.trips == 0 ? "" : " · \(row.trips) 旅程")")
+                                let baseSummary = String(localized: "\(row.moments) 时刻 · \(row.days) 天 · \(row.cities) 城")
+                                let tripsSuffix = row.trips == 0 ? "" : " · " + String(localized: "\(row.trips) 旅程")
+                                Text(baseSummary + tripsSuffix)
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(ink2)
                             }
@@ -1171,7 +1197,7 @@ private struct ReviewLongImageExportView: View {
 
                 if !highlights.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        exportHeading("高光时刻", detail: nil)
+                        exportHeading(String(localized: "高光时刻"), detail: nil)
                         let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
                         LazyVGrid(columns: cols, spacing: 8) {
                             ForEach(highlights) { item in
@@ -1209,8 +1235,8 @@ private struct ReviewLongImageExportView: View {
             // Footprint Map & Top Cities
             VStack(alignment: .leading, spacing: 8) {
                 exportHeading(
-                    "足迹版图",
-                    detail: fogResult.citiesCount > 0 ? "\(fogResult.provincesCount) 省 · \(fogResult.citiesCount) 城" : nil
+                    String(localized: "足迹版图"),
+                    detail: fogResult.citiesCount > 0 ? String(localized: "\(fogResult.provincesCount) 省 · \(fogResult.citiesCount) 城") : nil
                 )
                 VStack(spacing: 10) {
                     ReviewFootprintCanvas(
@@ -1218,7 +1244,8 @@ private struct ReviewLongImageExportView: View {
                         weights: fogResult.weights,
                         trips: filteredTrips,
                         availableYears: availableYears,
-                        highlightedCityId: nil
+                        highlightedCityId: nil,
+                        forceLightStyle: true
                     )
                     .frame(width: 344, height: 205)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1257,7 +1284,7 @@ private struct ReviewLongImageExportView: View {
             // Trip Route Cards
             if !filteredTrips.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    exportHeading("旅程轨迹", detail: "\(filteredTrips.count) 段旅程")
+                    exportHeading(String(localized: "旅程轨迹"), detail: String(localized: "\(filteredTrips.count) 段旅程"))
                     VStack(spacing: 8) {
                         ForEach(filteredTrips) { trip in
                             let coverPath = trip.momentIds.compactMap { momentsById[$0] }.flatMap(\.media).first?.thumbUrl
@@ -1275,7 +1302,9 @@ private struct ReviewLongImageExportView: View {
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(ink)
                                         .lineLimit(1)
-                                    Text("\(GeoMath.formatDateRangeZh(startDate: trip.startDate, endDate: trip.endDate)) · \(trip.dayCount) 天\(trip.totalKm > 0 ? " · \(Int(trip.totalKm.rounded())) km" : "")")
+                                    let daysPart = String(localized: "\(trip.dayCount) 天")
+                                    let kmPart = trip.totalKm > 0 ? " · \(Int(trip.totalKm.rounded())) km" : ""
+                                    Text("\(GeoMath.formatDateRangeZh(startDate: trip.startDate, endDate: trip.endDate)) · \(daysPart)\(kmPart)")
                                         .font(.caption2.monospaced())
                                         .foregroundStyle(ink2)
                                         .lineLimit(1)
@@ -1300,21 +1329,21 @@ private struct ReviewLongImageExportView: View {
             // Food Menu
             if !foodCourses.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    exportHeading("旅途风味菜单", detail: "\(foodTotal) 餐")
+                    exportHeading(String(localized: "旅途风味菜单"), detail: String(localized: "\(foodTotal) 餐"))
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(foodCourses) { course in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(course.title)
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(course.color)
+                                    .foregroundStyle(course.exportColor)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(course.color.opacity(0.12), in: Capsule())
+                                    .background(course.exportColor.opacity(0.12), in: Capsule())
 
                                 ForEach(course.items) { m in
                                     let place = m.placeId.flatMap { placesById[$0] }
                                     let c = m.cost!
-                                    let title = !c.items.isEmpty ? c.items.joined(separator: "、") : (place?.name ?? "旅途美食")
+                                    let title = !c.items.isEmpty ? c.items.joined(separator: "、") : (place?.name ?? String(localized: "旅途美食"))
                                     let city = place.map { GeoMath.stripCitySuffix($0.city) } ?? ""
 
                                     HStack(spacing: 8) {
@@ -1338,7 +1367,8 @@ private struct ReviewLongImageExportView: View {
                                         if let amt = c.amount, amt > 0 {
                                             let ppl = max(1, c.people ?? 1)
                                             let perPerson = amt / Double(ppl)
-                                            Text("\(GeoMath.formatCurrency(perPerson, currency: c.currency))\(ppl > 1 ? "/人" : "")")
+                                            let formatted = GeoMath.formatCurrency(perPerson, currency: c.currency)
+                                            Text(ppl > 1 ? String(localized: "\(formatted)/人") : formatted)
                                                 .font(.caption2.monospaced().weight(.medium))
                                                 .foregroundStyle(ink2)
                                         }
@@ -1356,7 +1386,7 @@ private struct ReviewLongImageExportView: View {
             // Organization Member Contributions
             if !memberRows.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    exportHeading("同行贡献", detail: "\(memberRows.count) 位成员")
+                    exportHeading(String(localized: "同行贡献"), detail: String(localized: "\(memberRows.count) 位成员"))
                     VStack(spacing: 8) {
                         ForEach(memberRows) { row in
                             HStack(spacing: 8) {
@@ -1394,7 +1424,9 @@ private struct ReviewLongImageExportView: View {
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(ink3)
                 Spacer()
-                Text(isLife ? "OurTrips · 人生旅行档案" : "OurTrips · \(String(selectedYear ?? 0)) 年度回顾")
+                Text(isLife
+                     ? String(localized: "OurTrips · 人生旅行档案")
+                     : String(localized: "OurTrips · \(String(selectedYear ?? 0)) 年度回顾"))
                     .font(.caption2.monospaced())
                     .foregroundStyle(ink3)
             }
@@ -1427,7 +1459,7 @@ private struct ReviewLongImageExportView: View {
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
 
         return VStack(alignment: .leading, spacing: 8) {
-            exportHeading("每一天", detail: "\(activeDays) 天有迹可循")
+            exportHeading(String(localized: "每一天"), detail: String(localized: "\(activeDays) 天有迹可循"))
             VStack(spacing: 4) {
                 ForEach(1...12, id: \.self) { m in
                     let daysCount = cal.range(of: .day, in: .month, for: cal.date(from: DateComponents(year: year, month: m, day: 1))!)?.count ?? 30
@@ -1435,10 +1467,10 @@ private struct ReviewLongImageExportView: View {
                         sum + (byDay[String(format: "%04d-%02d-%02d", year, m, d)]?.count ?? 0)
                     }
                     HStack(spacing: 5) {
-                        Text("\(m)月")
+                        Text(GeoMath.formatMonthCompact(month: m))
                             .font(.system(size: 9, weight: .medium, design: .monospaced))
                             .foregroundStyle(ink3)
-                            .frame(width: 22, alignment: .trailing)
+                            .frame(width: 24, alignment: .trailing)
 
                         HStack(spacing: 1.5) {
                             ForEach(1...daysCount, id: \.self) { d in

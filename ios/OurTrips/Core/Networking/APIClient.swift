@@ -17,13 +17,13 @@ enum APIError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            return "服务器地址无效"
+            return String(localized: "服务器地址无效")
         case .network(let msg):
-            return "网络连接失败：\(msg)"
+            return String(localized: "网络连接失败：\(msg)")
         case .http(_, let msg):
             return msg
         case .decoding(let msg):
-            return "数据解析失败：\(msg)"
+            return String(localized: "数据解析失败：\(msg)")
         }
     }
 }
@@ -125,7 +125,7 @@ actor APIClient {
         }
 
         guard let http = response as? HTTPURLResponse else {
-            throw APIError.network("无效的服务器响应")
+            throw APIError.network(String(localized: "无效的服务器响应"))
         }
 
         guard (200...299).contains(http.statusCode) else {
@@ -140,11 +140,11 @@ actor APIClient {
             }
             let serverMsg = (try? decoder.decode(APIErrorBody.self, from: data))?.error
             let fallback: String = switch http.statusCode {
-            case 401: "登录已失效，请重新登录"
-            case 403: "没有权限执行此操作"
-            case 404: "请求的资源不存在"
-            case 409: "数据冲突，请检查输入"
-            default: "请求失败（HTTP \(http.statusCode)）"
+            case 401: String(localized: "登录已失效，请重新登录")
+            case 403: String(localized: "没有权限执行此操作")
+            case 404: String(localized: "请求的资源不存在")
+            case 409: String(localized: "数据冲突，请检查输入")
+            default: String(localized: "请求失败（HTTP \(http.statusCode)）")
             }
             throw APIError.http(status: http.statusCode, message: serverMsg ?? fallback)
         }

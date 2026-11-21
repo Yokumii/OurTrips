@@ -4,8 +4,15 @@ struct AuthGateView: View {
     @Environment(AppState.self) private var appState
 
     enum Mode: String, CaseIterable {
-        case login = "登录"
-        case register = "注册"
+        case login
+        case register
+
+        var label: String {
+            switch self {
+            case .login: String(localized: "登录")
+            case .register: String(localized: "注册")
+            }
+        }
     }
 
     @State private var mode: Mode = .login
@@ -70,7 +77,7 @@ struct AuthGateView: View {
                     if appState.allowRegistration || !inviteCode.isEmpty {
                         Picker("模式", selection: $mode) {
                             ForEach(Mode.allCases, id: \.self) { m in
-                                Text(m.rawValue).tag(m)
+                                Text(m.label).tag(m)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -84,7 +91,7 @@ struct AuthGateView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(OTTheme.ink)
                             Text(invitePreview.spaceDescription.isEmpty
-                                 ? "登录或注册后将自动加入该组织空间，共同查看与编辑旅程。"
+                                 ? String(localized: "登录或注册后将自动加入该组织空间，共同查看与编辑旅程。")
                                  : invitePreview.spaceDescription)
                                 .font(.caption)
                                 .foregroundStyle(OTTheme.inkSecondary)
@@ -123,14 +130,14 @@ struct AuthGateView: View {
                         }
 
                         if mode == .register {
-                            LabeledField(title: "昵称") {
+                            LabeledField(title: String(localized: "昵称")) {
                                 TextField("例如：阿明", text: $name)
                                     .textContentType(.nickname)
                                     .textInputAutocapitalization(.never)
                             }
                         }
 
-                        LabeledField(title: "邮箱") {
+                        LabeledField(title: String(localized: "邮箱")) {
                             TextField(text: $email, prompt: Text(verbatim: "you@example.com")) {
                                 EmptyView()
                             }
@@ -141,13 +148,13 @@ struct AuthGateView: View {
                             .accessibilityIdentifier("auth.emailField")
                         }
 
-                        LabeledField(title: "密码") {
-                            SecureField(mode == .register ? "至少 6 位密码" : "输入密码", text: $password)
+                        LabeledField(title: String(localized: "密码")) {
+                            SecureField(mode == .register ? String(localized: "至少 6 位密码") : String(localized: "输入密码"), text: $password)
                                 .textContentType(mode == .register ? .newPassword : .password)
                                 .accessibilityIdentifier("auth.passwordField")
                         }
 
-                        LabeledField(title: mode == .register ? "组织邀请码（可选）" : "组织邀请码（登录后自动加入，可选）") {
+                        LabeledField(title: mode == .register ? String(localized: "组织邀请码（可选）") : String(localized: "组织邀请码（登录后自动加入，可选）")) {
                             TextField("例如：ABCD1234", text: $inviteCode)
                                 .font(.body.monospaced())
                                 .textInputAutocapitalization(.characters)
@@ -167,7 +174,7 @@ struct AuthGateView: View {
                                     Image(systemName: "lock.fill")
                                         .font(.caption.weight(.semibold))
                                 }
-                                Text(isSubmitting ? "处理中…" : (mode == .register ? "注册并进入空间" : "登录"))
+                                Text(isSubmitting ? String(localized: "处理中…") : (mode == .register ? String(localized: "注册并进入空间") : String(localized: "登录")))
                                     .font(.subheadline.weight(.semibold))
                             }
                             .frame(maxWidth: .infinity)
@@ -197,7 +204,7 @@ struct AuthGateView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "server.rack")
-                                Text(verbatim: "服务器：\(appState.serverOrigin)")
+                                Text("服务器：\(appState.serverOrigin)")
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                 Image(systemName: showServerConfig ? "chevron.up" : "chevron.down")
@@ -242,7 +249,7 @@ struct AuthGateView: View {
 
                                     Spacer()
 
-                                    Button(testingHealth ? "检测中…" : "测试并应用") {
+                                    Button(testingHealth ? String(localized: "检测中…") : String(localized: "测试并应用")) {
                                         Task { await applyOrigin() }
                                     }
                                     .buttonStyle(.glassProminent)
@@ -295,7 +302,7 @@ struct AuthGateView: View {
 
     private func applyOrigin() async {
         guard let normalized = ServerConfig.normalizeOrigin(originDraft) else {
-            healthStatus = "请输入有效的 http:// 或 https:// 地址"
+            healthStatus = String(localized: "请输入有效的 http:// 或 https:// 地址")
             return
         }
         testingHealth = true
@@ -304,13 +311,13 @@ struct AuthGateView: View {
         do {
             let res = try await appState.api.checkHealth(at: normalized)
             if res.ok {
-                healthStatus = "连接成功，已切换服务器"
+                healthStatus = String(localized: "连接成功，已切换服务器")
                 await appState.switchServerOrigin(normalized)
             } else {
-                healthStatus = "服务响应异常"
+                healthStatus = String(localized: "服务响应异常")
             }
         } catch {
-            healthStatus = "连接失败：\(error.localizedDescription)"
+            healthStatus = String(localized: "连接失败：\(error.localizedDescription)")
         }
     }
 

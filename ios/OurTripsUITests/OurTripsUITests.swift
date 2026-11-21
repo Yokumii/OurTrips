@@ -8,7 +8,7 @@ final class OurTripsUITests: XCTestCase {
 
     private func launchApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-UITesting"] + extraArguments
+        app.launchArguments = ["-UITesting", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] + extraArguments
         app.launch()
         return app
     }
@@ -365,5 +365,38 @@ final class OurTripsUITests: XCTestCase {
 
         // 401 from BillEditorSheet must automatically log out and return to AuthGateView
         XCTAssertTrue(app.textFields["auth.emailField"].waitForExistence(timeout: 10), "401 from BillEditorSheet should dismiss sheet and return to AuthGateView")
+    }
+
+    // MARK: - 10. English System Language Adaptation & Calendar Toolbar Verification
+
+    func testEnglishLocalizationAdaptsTabsAndCalendar() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Map"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Trips"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Calendar"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Review"].exists)
+
+        app.tabBars.buttons["Calendar"].tap()
+        XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Month"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Feed"].exists)
+
+        let calShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        calShot.name = "calendar_en"
+        calShot.lifetime = .keepAlways
+        add(calShot)
+
+        app.tabBars.buttons["Review"].tap()
+        XCTAssertTrue(app.navigationBars["Review"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["yearFilter.Life"].waitForExistence(timeout: 5))
+
+        let revShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        revShot.name = "review_en"
+        revShot.lifetime = .keepAlways
+        add(revShot)
     }
 }

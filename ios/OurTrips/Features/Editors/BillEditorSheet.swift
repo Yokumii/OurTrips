@@ -57,7 +57,7 @@ struct BillEditorSheet: View {
                 Section("分类与详情") {
                     Picker("分类", selection: $category) {
                         ForEach(BillCategories.builtIn, id: \.self) { cat in
-                            Label(cat, systemImage: BillCategories.sfSymbol(for: cat)).tag(cat)
+                            Label(BillCategories.displayName(for: cat), systemImage: BillCategories.sfSymbol(for: cat)).tag(cat)
                         }
                     }
 
@@ -82,7 +82,7 @@ struct BillEditorSheet: View {
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "保存中…" : "保存") {
+                    Button(isSaving ? String(localized: "保存中…") : String(localized: "保存")) {
                         Task { await save() }
                     }
                     .fontWeight(.semibold)
@@ -99,7 +99,7 @@ struct BillEditorSheet: View {
     private func save() async {
         guard let slug = appState.activeSpaceSlug else { return }
         guard let amount = Double(amountText.trimmingCharacters(in: .whitespaces)), amount > 0 else {
-            errorMessage = "请输入大于 0 的有效金额"
+            errorMessage = String(localized: "请输入大于 0 的有效金额")
             return
         }
 
@@ -120,7 +120,7 @@ struct BillEditorSheet: View {
             )
             _ = try await appState.api.createBill(slug: slug, payload: payload)
             await appState.refreshSnapshot(slug: slug)
-            appState.showToast("账单已保存")
+            appState.showToast(String(localized: "账单已保存"))
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -114,7 +114,7 @@ struct TripEditorSheet: View {
                     }
                 }
             }
-            .navigationTitle(editingTrip == nil ? "创建新旅程" : "编辑旅程")
+            .navigationTitle(editingTrip == nil ? String(localized: "创建新旅程") : String(localized: "编辑旅程"))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(isSaving)
             .toolbar {
@@ -123,7 +123,7 @@ struct TripEditorSheet: View {
                         .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSaving ? "保存中…" : "保存") {
+                    Button(isSaving ? String(localized: "保存中…") : String(localized: "保存")) {
                         Task { await save() }
                     }
                     .fontWeight(.semibold)
@@ -151,7 +151,7 @@ struct TripEditorSheet: View {
         let sKey = GeoMath.dateKey(from: startDate)
         let eKey = GeoMath.dateKey(from: endDate)
         guard eKey >= sKey else {
-            errorMessage = "结束日期不能早于开始日期"
+            errorMessage = String(localized: "结束日期不能早于开始日期")
             return
         }
 
@@ -183,7 +183,7 @@ struct TripEditorSheet: View {
                 _ = try await appState.api.createTrip(slug: slug, payload: payload)
             }
             await appState.refreshSnapshot(slug: slug)
-            appState.showToast(editingTrip == nil ? "旅程已创建" : "旅程已更新")
+            appState.showToast(editingTrip == nil ? String(localized: "旅程已创建") : String(localized: "旅程已更新"))
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

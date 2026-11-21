@@ -75,7 +75,7 @@ struct TripsTabView: View {
                     }
                 } else {
                     SpaceLoadingPlaceholderView(
-                        loadingMessage: "正在加载旅程…",
+                        loadingMessage: String(localized: "正在加载旅程…"),
                         errorMessage: appState.snapshotLoadError
                     ) {
                         Task { await appState.refreshSnapshot() }
@@ -133,7 +133,8 @@ struct TripsTabView: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Text("\(trips.count) 段旅程 · \(totalDays) 天\(totalKm > 0 ? " · \(totalKm.formatted()) km" : "")")
+                let kmSuffix = totalKm > 0 ? " · \(totalKm.formatted()) km" : ""
+                Text(String(localized: "\(trips.count) 段旅程 · \(totalDays) 天\(kmSuffix)"))
                     .font(.caption.monospaced())
                     .foregroundStyle(OTTheme.inkSecondary)
                 Spacer()
@@ -143,7 +144,7 @@ struct TripsTabView: View {
                 YearFilterBar(
                     years: appState.availableYears,
                     selectedYear: selectedYear,
-                    allTitle: "全部",
+                    allTitle: String(localized: "全部"),
                     showYearDots: false,
                     allowToggleOff: true
                 ) { yr in
@@ -214,10 +215,10 @@ struct TripsTabView: View {
     private func metaLine(for trip: TripDTO) -> String {
         var parts = [
             GeoMath.formatDateRangeZh(startDate: trip.startDate, endDate: trip.endDate),
-            "\(trip.dayCount) 天",
+            String(localized: "\(trip.dayCount) 天"),
         ]
         if !trip.placeIds.isEmpty {
-            parts.append("\(trip.placeIds.count) 站")
+            parts.append(String(localized: "\(trip.placeIds.count) 站"))
         }
         if trip.totalKm > 0 {
             parts.append("\(Int(trip.totalKm.rounded())) km")

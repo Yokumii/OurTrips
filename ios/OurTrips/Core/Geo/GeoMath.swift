@@ -135,35 +135,91 @@ enum GeoMath {
         return String(afterT.prefix(5))
     }
 
+    static let englishShortMonths = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    static var weekdayColumnHeaders: [String] {
+        AppLocale.isChinese
+            ? ["一", "二", "三", "四", "五", "六", "日"]
+            : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    }
+
+    static func formatMonthYear(year: Int, month: Int) -> String {
+        if AppLocale.isChinese {
+            return "\(year) 年 \(month) 月"
+        }
+        let mName = (1...12).contains(month) ? englishShortMonths[month] : "\(month)"
+        return "\(mName) \(year)"
+    }
+
+    static func formatMonthLabel(month: Int) -> String {
+        if AppLocale.isChinese {
+            return "\(month) 月"
+        }
+        return (1...12).contains(month) ? englishShortMonths[month] : "\(month)"
+    }
+
+    static func formatMonthCompact(month: Int) -> String {
+        if AppLocale.isChinese {
+            return "\(month)月"
+        }
+        return (1...12).contains(month) ? englishShortMonths[month] : "\(month)"
+    }
+
     static func formatDateZh(_ dateKey: String, includeYear: Bool = false) -> String {
         let parts = dateKey.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return dateKey }
+        if AppLocale.isChinese {
+            return includeYear
+                ? "\(parts[0]) 年 \(parts[1]) 月 \(parts[2]) 日"
+                : "\(parts[1]) 月 \(parts[2]) 日"
+        }
+        let mName = (1...12).contains(parts[1]) ? englishShortMonths[parts[1]] : "\(parts[1])"
         return includeYear
-            ? "\(parts[0]) 年 \(parts[1]) 月 \(parts[2]) 日"
-            : "\(parts[1]) 月 \(parts[2]) 日"
+            ? "\(mName) \(parts[2]), \(parts[0])"
+            : "\(mName) \(parts[2])"
     }
 
     static func formatDateRangeZh(startDate: String, endDate: String) -> String {
         let s = startDate.split(separator: "-").compactMap { Int($0) }
         let e = endDate.split(separator: "-").compactMap { Int($0) }
         guard s.count == 3 else { return startDate }
+        if AppLocale.isChinese {
+            if startDate == endDate {
+                return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日"
+            }
+            guard e.count == 3 else { return startDate }
+            if s[0] == e[0] && s[1] == e[1] {
+                return "\(s[0]) 年 \(s[1]) 月 \(s[2])–\(e[2]) 日"
+            }
+            if s[0] == e[0] {
+                return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日 – \(e[1]) 月 \(e[2]) 日"
+            }
+            return "\(s[0]).\(s[1]).\(s[2]) – \(e[0]).\(e[1]).\(e[2])"
+        }
+        let sm = (1...12).contains(s[1]) ? englishShortMonths[s[1]] : "\(s[1])"
         if startDate == endDate {
-            return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日"
+            return "\(sm) \(s[2]), \(s[0])"
         }
         guard e.count == 3 else { return startDate }
+        let em = (1...12).contains(e[1]) ? englishShortMonths[e[1]] : "\(e[1])"
         if s[0] == e[0] && s[1] == e[1] {
-            return "\(s[0]) 年 \(s[1]) 月 \(s[2])–\(e[2]) 日"
+            return "\(sm) \(s[2])–\(e[2]), \(s[0])"
         }
         if s[0] == e[0] {
-            return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日 – \(e[1]) 月 \(e[2]) 日"
+            return "\(sm) \(s[2]) – \(em) \(e[2]), \(s[0])"
         }
-        return "\(s[0]).\(s[1]).\(s[2]) – \(e[0]).\(e[1]).\(e[2])"
+        return "\(sm) \(s[2]), \(s[0]) – \(em) \(e[2]), \(e[0])"
     }
 
     static func weekdayShortZh(_ dateKey: String) -> String {
-        guard let date = parseDateKey(dateKey) else { return "" }
-        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
-        let labels = ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        let gmt = TimeZone(secondsFromGMT: 0)!
+        guard let date = parseDateKey(dateKey, in: gmt) else { return "" }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = gmt
+        let weekday = cal.component(.weekday, from: date)
+        let labels = AppLocale.isChinese
+            ? ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+            : ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
         return (1...7).contains(weekday) ? labels[weekday] : ""
     }
 
@@ -192,7 +248,7 @@ enum GeoMath {
         let sym = symbols[normalized] ?? "\(normalized) "
         let nf = NumberFormatter()
         nf.numberStyle = .decimal
-        nf.locale = Locale(identifier: "zh_CN")
+        nf.locale = AppLocale.currentLocale
         let isInt = abs(amount.rounded() - amount) < 0.001
         nf.minimumFractionDigits = isInt ? 0 : 1
         nf.maximumFractionDigits = isInt ? 0 : 2

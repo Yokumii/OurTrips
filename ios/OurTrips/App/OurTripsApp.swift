@@ -12,7 +12,7 @@ struct OurTripsApp: App {
         WindowGroup {
             RootContainerView()
                 .environment(appState)
-                .tint(OTTheme.ink)
+                .tint(OTTheme.accent)
                 .task {
                     await appState.boot()
                 }

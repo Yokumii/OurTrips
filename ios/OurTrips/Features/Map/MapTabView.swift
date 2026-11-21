@@ -81,7 +81,7 @@ struct MapTabView: View {
             } else {
                 OTTheme.background.ignoresSafeArea()
                 SpaceLoadingPlaceholderView(
-                    loadingMessage: "加载空间地图…",
+                    loadingMessage: String(localized: "加载空间地图…"),
                     errorMessage: appState.snapshotLoadError
                 ) {
                     Task { await appState.refreshSnapshot() }
@@ -135,11 +135,10 @@ struct MapTabView: View {
                 } label: {
                     Label("记一笔", systemImage: "square.and.pencil")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(OTTheme.background)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 13)
                         .frame(height: 38)
-                        .background(OTTheme.ink, in: Capsule())
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .glassEffect(.regular.tint(OTTheme.accent).interactive(), in: .capsule)
                 }
                 .buttonStyle(.plain)
                 .disabled(!appState.isActiveSpaceReady)
@@ -157,7 +156,7 @@ struct MapTabView: View {
         HStack(spacing: 10) {
             Image(systemName: "scope")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(hex: 0x3B82F6))
+                .foregroundStyle(OTTheme.accent)
             Text("轻点地图任意位置选取坐标")
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(OTTheme.ink)
@@ -213,7 +212,7 @@ struct MapTabView: View {
                 YearFilterBar(
                     years: appState.availableYears,
                     selectedYear: appState.mapSelectedYear,
-                    allTitle: "全部",
+                    allTitle: String(localized: "全部"),
                     showYearDots: true,
                     allowToggleOff: true
                 ) { yr in

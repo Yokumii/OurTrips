@@ -6,8 +6,15 @@ struct CalendarTabView: View {
     @Environment(AppState.self) private var appState
 
     enum DisplayMode: String, CaseIterable {
-        case grid = "月历"
-        case agenda = "时间流"
+        case grid
+        case agenda
+
+        var label: String {
+            switch self {
+            case .grid: String(localized: "月历")
+            case .agenda: String(localized: "时间流")
+            }
+        }
     }
 
     @State private var year: Int = Calendar.current.component(.year, from: Date())
@@ -17,7 +24,7 @@ struct CalendarTabView: View {
     @State private var showMonthPicker = false
     @State private var hasInitializedCursor = false
 
-    private let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
+    private var weekdays: [String] { GeoMath.weekdayColumnHeaders }
 
     private var monthPrefix: String {
         String(format: "%04d-%02d", year, month)
@@ -123,7 +130,7 @@ struct CalendarTabView: View {
                     }
                 } else {
                     SpaceLoadingPlaceholderView(
-                        loadingMessage: "正在加载日历…",
+                        loadingMessage: String(localized: "正在加载日历…"),
                         errorMessage: appState.snapshotLoadError
                     ) {
                         Task { await appState.refreshSnapshot() }
@@ -136,15 +143,18 @@ struct CalendarTabView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     SpaceSwitcherMenu(isInToolbar: true)
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Picker("视图", selection: $displayMode) {
                         ForEach(DisplayMode.allCases, id: \.self) { m in
-                            Text(m.rawValue).tag(m)
+                            Text(m.label).tag(m)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 118)
+                    .fixedSize()
+                }
+                .sharedBackgroundVisibility(.hidden)
 
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         appState.openNewMoment(defaultDateKey: selectedDateKey)
                     } label: {
@@ -226,12 +236,13 @@ struct CalendarTabView: View {
     private var monthNavigationHeader: some View {
         HStack(spacing: 8) {
             GlassEffectContainer(spacing: 6) {
-                HStack(spacing: 4) {
+                HStack(spacing: 6) {
                     Button {
                         stepMonth(-1)
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(OTTheme.ink)
                             .frame(width: 32, height: 32)
                             .glassEffect(.regular.interactive(), in: .circle)
                     }
@@ -241,9 +252,11 @@ struct CalendarTabView: View {
                         showMonthPicker = true
                     } label: {
                         HStack(spacing: 4) {
-                            Text("\(String(year)) 年 \(month) 月")
+                            Text(GeoMath.formatMonthYear(year: year, month: month))
                                 .font(.subheadline.monospacedDigit().weight(.semibold))
                                 .foregroundStyle(OTTheme.ink)
+                                .lineLimit(1)
+                                .fixedSize()
                             Image(systemName: "chevron.down")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(OTTheme.inkSecondary)
@@ -260,6 +273,7 @@ struct CalendarTabView: View {
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(OTTheme.ink)
                             .frame(width: 32, height: 32)
                             .glassEffect(.regular.interactive(), in: .circle)
                     }
@@ -267,7 +281,7 @@ struct CalendarTabView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Button {
                 appState.openYearReview(year)
@@ -275,6 +289,8 @@ struct CalendarTabView: View {
                 Label("\(String(year)) 回顾", systemImage: "sparkles")
                     .font(.caption.monospacedDigit().weight(.medium))
                     .foregroundStyle(OTTheme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 11)
                     .frame(height: 32)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -321,75 +337,77 @@ struct CalendarTabView: View {
                 selectedDateKey = (selectedDateKey == dateKey) ? nil : dateKey
             }
         } label: {
-            ZStack {
-                if let thumb = cell.thumbMedia {
-                    AuthenticatedImageView(path: thumb.thumbUrl, mimeTypeHint: thumb.mimeType, contentMode: .fill)
-                        .overlay(
-                            LinearGradient(
-                                colors: [.black.opacity(0.45), .clear, .black.opacity(0.35)],
-                                startPoint: .top,
-                                endPoint: .bottom
+            Color.clear
+                .aspectRatio(0.88, contentMode: .fit)
+                .overlay {
+                    if let thumb = cell.thumbMedia {
+                        AuthenticatedImageView(path: thumb.thumbUrl, mimeTypeHint: thumb.mimeType, contentMode: .fill)
+                            .overlay(
+                                LinearGradient(
+                                    colors: [.black.opacity(0.45), .clear, .black.opacity(0.35)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
                             )
-                        )
-                } else {
-                    hasActivity ? OTTheme.bubbleFill : OTTheme.inlineFill.opacity(0.55)
+                    } else {
+                        hasActivity ? OTTheme.bubbleFill : OTTheme.inlineFill.opacity(0.75)
+                    }
                 }
+                .overlay {
+                    VStack(spacing: 0) {
+                        HStack(alignment: .top, spacing: 2) {
+                            Text("\(dayNumber)")
+                                .font(.caption.monospacedDigit().weight(isToday || hasActivity ? .bold : .medium))
+                                .foregroundStyle(cell.thumbMedia != nil ? .white : (hasActivity ? OTTheme.ink : OTTheme.inkSecondary))
 
-                VStack(spacing: 0) {
-                    HStack(alignment: .top, spacing: 2) {
-                        Text("\(dayNumber)")
-                            .font(.caption.monospacedDigit().weight(isToday || hasActivity ? .bold : .medium))
-                            .foregroundStyle(cell.thumbMedia != nil ? .white : (hasActivity ? OTTheme.ink : OTTheme.inkSecondary))
+                            Spacer(minLength: 0)
+
+                            if let chinaDay = cell.chinaDay {
+                                Text(chinaDay.badgeText)
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 3)
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        chinaDay.kind == .dayOff ? OTTheme.goodFill : OTTheme.warnFill,
+                                        in: RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    )
+                            }
+                        }
 
                         Spacer(minLength: 0)
 
-                        if let chinaDay = cell.chinaDay {
-                            Text(chinaDay.badgeText)
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 3)
-                                .padding(.vertical, 1)
-                                .background(
-                                    chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn,
-                                    in: RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                )
-                        }
-                    }
-
-                    Spacer(minLength: 0)
-
-                    if hasActivity {
-                        HStack(spacing: 3) {
-                            if !cell.moments.isEmpty {
-                                Circle()
-                                    .fill(cell.thumbMedia != nil ? .white : OTTheme.ink)
-                                    .frame(width: 4.5, height: 4.5)
-                            }
-                            if !cell.bills.isEmpty {
-                                Circle()
-                                    .fill(OTTheme.warn)
-                                    .frame(width: 4.5, height: 4.5)
-                            }
-                            Spacer(minLength: 0)
-                            if cell.moments.count > 1 {
-                                Text("\(cell.moments.count)")
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(cell.thumbMedia != nil ? .white : OTTheme.inkSecondary)
+                        if hasActivity {
+                            HStack(spacing: 3) {
+                                if !cell.moments.isEmpty {
+                                    Circle()
+                                        .fill(cell.thumbMedia != nil ? .white : OTTheme.ink)
+                                        .frame(width: 4.5, height: 4.5)
+                                }
+                                if !cell.bills.isEmpty {
+                                    Circle()
+                                        .fill(OTTheme.warn)
+                                        .frame(width: 4.5, height: 4.5)
+                                }
+                                Spacer(minLength: 0)
+                                if cell.moments.count > 1 {
+                                    Text("\(cell.moments.count)")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(cell.thumbMedia != nil ? .white : OTTheme.inkSecondary)
+                                }
                             }
                         }
                     }
+                    .padding(5)
                 }
-                .padding(5)
-            }
-            .aspectRatio(0.88, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? OTTheme.ink : (isToday ? Color(hex: 0x3B82F6) : .clear),
-                        lineWidth: isSelected ? 2.2 : (isToday ? 1.5 : 0)
-                    )
-            )
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? OTTheme.ink : (isToday ? OTTheme.accent : .clear),
+                            lineWidth: isSelected ? 2.2 : (isToday ? 1.5 : 0)
+                        )
+                )
         }
         .buttonStyle(.plain)
     }
@@ -417,7 +435,7 @@ struct CalendarTabView: View {
                                     .foregroundStyle(chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background((chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn).opacity(0.12), in: Capsule())
+                                    .background((chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn).opacity(0.16), in: Capsule())
                             }
                         }
                         if let dayTrip {
@@ -426,7 +444,7 @@ struct CalendarTabView: View {
                             } label: {
                                 Label("属于旅程：\(dayTrip.title)", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color(hex: 0x3B82F6))
+                                    .foregroundStyle(OTTheme.accent)
                             }
                             .buttonStyle(.plain)
                         }
@@ -466,7 +484,7 @@ struct CalendarTabView: View {
     private var monthAgendaList: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("\(month) 月动态")
+                Text("\(GeoMath.formatMonthLabel(month: month)) 动态")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(OTTheme.inkSecondary)
                 Spacer()
@@ -480,7 +498,7 @@ struct CalendarTabView: View {
                     Image(systemName: "calendar.badge.plus")
                         .font(.title2)
                         .foregroundStyle(OTTheme.inkTertiary)
-                    Text("\(String(year)) 年 \(month) 月暂无旅行记录")
+                    Text("\(GeoMath.formatMonthYear(year: year, month: month))暂无旅行记录")
                         .font(.subheadline)
                         .foregroundStyle(OTTheme.inkSecondary)
                     Button("为本月记一笔") {
@@ -502,7 +520,7 @@ struct CalendarTabView: View {
                                         .font(.caption.monospaced().weight(.semibold))
                                         .foregroundStyle(OTTheme.inkSecondary)
                                     if let china = day.chinaDay {
-                                        Text(china.name)
+                                        Text(china.localizedName)
                                             .font(.caption2)
                                             .foregroundStyle(china.kind == .dayOff ? OTTheme.good : OTTheme.warn)
                                     }
@@ -576,11 +594,11 @@ struct CalendarTabView: View {
                                         showMonthPicker = false
                                     } label: {
                                         HStack(spacing: 4) {
-                                            Text("\(m) 月")
+                                            Text(GeoMath.formatMonthLabel(month: m))
                                                 .font(.subheadline.monospacedDigit().weight(isCurrent ? .bold : .medium))
                                             if hasData {
                                                 Circle()
-                                                    .fill(isCurrent ? OTTheme.background : Color(hex: 0x3B82F6))
+                                                    .fill(isCurrent ? OTTheme.background : OTTheme.accent)
                                                     .frame(width: 5, height: 5)
                                             }
                                         }

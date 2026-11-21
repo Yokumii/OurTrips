@@ -86,7 +86,7 @@ struct CostChipsView: View {
                     .foregroundStyle(color)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(color.opacity(0.12), in: Capsule())
+                    .background(color.opacity(0.15), in: Capsule())
             }
 
             if !cost.items.isEmpty {
@@ -105,8 +105,11 @@ struct CostChipsView: View {
             }
 
             if let amount = cost.amount, amount > 0 {
-                let peopleSuffix = (cost.people ?? 1) > 1 ? " / \(cost.people!)人" : ""
-                Text("\(GeoMath.formatCurrency(amount, currency: cost.currency))\(peopleSuffix)")
+                let formattedAmount = GeoMath.formatCurrency(amount, currency: cost.currency)
+                let label = (cost.people ?? 1) > 1
+                    ? String(localized: "\(formattedAmount) / \(cost.people!)人")
+                    : formattedAmount
+                Text(label)
                     .font(.caption2.monospaced().weight(.medium))
                     .foregroundStyle(OTTheme.ink)
                     .padding(.horizontal, 8)
@@ -206,8 +209,8 @@ struct TripChatMomentBubble: View {
 
                         if canModify {
                             RecordActionMenu(
-                                editLabel: "编辑记录",
-                                deleteLabel: "删除记录",
+                                editLabel: String(localized: "编辑记录"),
+                                deleteLabel: String(localized: "删除记录"),
                                 onEdit: { appState.openEditMoment(moment) },
                                 onDelete: { confirmDelete = true }
                             )
@@ -251,7 +254,7 @@ struct BillContentBody: View {
                 Image(systemName: BillCategories.sfSymbol(for: bill.category))
                     .font(.caption)
                     .foregroundStyle(OTTheme.inkSecondary)
-                Text(bill.category)
+                Text(BillCategories.displayName(for: bill.category))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(OTTheme.ink)
                 if !bill.note.isEmpty {
@@ -279,7 +282,7 @@ struct BillContentBody: View {
                 Spacer()
                 if canDelete {
                     RecordActionMenu(
-                        deleteLabel: "删除账单",
+                        deleteLabel: String(localized: "删除账单"),
                         onEdit: nil,
                         onDelete: onRequestDelete
                     )
@@ -406,8 +409,8 @@ struct EditorialMomentCard: View {
 
                 if canModify {
                     RecordActionMenu(
-                        editLabel: "编辑记录",
-                        deleteLabel: "删除记录",
+                        editLabel: String(localized: "编辑记录"),
+                        deleteLabel: String(localized: "删除记录"),
                         onEdit: { appState.openEditMoment(moment) },
                         onDelete: { confirmDelete = true }
                     )

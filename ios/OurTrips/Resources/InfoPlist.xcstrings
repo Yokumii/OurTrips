@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to show your current location on the travel map and fill in coordinates when creating a place."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在旅行地图中定位当前位置，以及在新建地点时快速填入当前坐标。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to select travel photos and read capture time & location to assist logging (GPS privacy metadata is stripped before upload)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于选择旅行照片，并自动读取拍摄时间与地理位置辅助记录（上传前会自动剥离照片中的 GPS 隐私信息）。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

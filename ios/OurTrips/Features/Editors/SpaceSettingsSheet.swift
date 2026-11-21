@@ -68,12 +68,12 @@ struct SpaceSettingsSheet: View {
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                             }
-                            Button(savingGeneral ? "保存中…" : "保存空间设置") {
+                            Button(savingGeneral ? String(localized: "保存中…") : String(localized: "保存空间设置")) {
                                 Task { await saveSpaceSettings(slug: space.slug) }
                             }
                             .disabled(savingGeneral || spaceName.trimmingCharacters(in: .whitespaces).isEmpty)
                         } else {
-                            LabeledContent("空间类型", value: space.isOrganization ? "组织空间" : "个人空间")
+                            LabeledContent("空间类型", value: space.isOrganization ? String(localized: "组织空间") : String(localized: "个人空间"))
                             LabeledContent("你的角色", value: space.role.displayName)
                             if !space.description.isEmpty {
                                 Text(space.description)
@@ -88,7 +88,7 @@ struct SpaceSettingsSheet: View {
                                 dismiss()
                             }
                         } label: {
-                            Label(appState.isSeedingDemo ? "正在导入演示旅程…" : "一键导入演示旅程", systemImage: "sparkles")
+                            Label(appState.isSeedingDemo ? String(localized: "正在导入演示旅程…") : String(localized: "一键导入演示旅程"), systemImage: "sparkles")
                         }
                         .disabled(appState.isSeedingDemo)
                     }
@@ -158,14 +158,15 @@ struct SpaceSettingsSheet: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(inv.code)
                                             .font(.subheadline.monospaced().weight(.bold))
-                                        Text("\(inv.role.displayName) · 已用 \(inv.usedCount)\(inv.maxUses.map { "/\($0)" } ?? "") 次")
+                                        let limitSuffix = inv.maxUses.map { "/\($0)" } ?? ""
+                                        Text("\(inv.role.displayName) · 已用 \(inv.usedCount)\(limitSuffix) 次")
                                             .font(.caption2.monospaced())
                                             .foregroundStyle(OTTheme.inkSecondary)
                                     }
                                     Spacer()
                                     Button {
                                         UIPasteboard.general.string = "\(appState.serverOrigin)/invite/\(inv.code)"
-                                        feedbackMessage = "已复制邀请链接（邀请码：\(inv.code)）"
+                                        feedbackMessage = String(localized: "已复制邀请链接（邀请码：\(inv.code)）")
                                     } label: {
                                         Image(systemName: "doc.on.doc")
                                     }
@@ -187,7 +188,7 @@ struct SpaceSettingsSheet: View {
                 Section("新建组织空间（家庭 / 情侣 / 好友）") {
                     TextField("组织名称", text: $newOrgName)
                     TextField("组织简介（可选）", text: $newOrgDesc)
-                    Button(creatingOrg ? "创建中…" : "创建组织空间") {
+                    Button(creatingOrg ? String(localized: "创建中…") : String(localized: "创建组织空间")) {
                         Task { await createOrganization() }
                     }
                     .disabled(creatingOrg || newOrgName.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -200,7 +201,7 @@ struct SpaceSettingsSheet: View {
                             .font(.body.monospaced())
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
-                        Button(joiningOrg ? "加入中…" : "加入") {
+                        Button(joiningOrg ? String(localized: "加入中…") : String(localized: "加入")) {
                             Task { await joinByCode() }
                         }
                         .disabled(joiningOrg || joinCode.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -276,7 +277,7 @@ struct SpaceSettingsSheet: View {
             let res = try await appState.api.updateSpace(slug: slug, payload: patch)
             appState.spaces = res.spaces
             await appState.refreshSnapshot(slug: slug)
-            feedbackMessage = "空间设置已保存"
+            feedbackMessage = String(localized: "空间设置已保存")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -303,7 +304,7 @@ struct SpaceSettingsSheet: View {
                 expiresInDays: (days != nil && days! > 0) ? days : nil
             )
             invites.insert(res.invite, at: 0)
-            feedbackMessage = "已生成邀请码：\(res.invite.code)"
+            feedbackMessage = String(localized: "已生成邀请码：\(res.invite.code)")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -323,7 +324,7 @@ struct SpaceSettingsSheet: View {
         do {
             _ = try await appState.api.removeMember(slug: slug, userId: userId)
             await appState.refreshSnapshot(slug: slug)
-            feedbackMessage = "已移除成员"
+            feedbackMessage = String(localized: "已移除成员")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -340,7 +341,7 @@ struct SpaceSettingsSheet: View {
             )
             appState.spaces = res.spaces
             await appState.selectSpace(slug: res.space.slug)
-            appState.showToast("已创建组织空间「\(res.space.name)」")
+            appState.showToast(String(localized: "已创建组织空间「\(res.space.name)」"))
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
@@ -355,7 +356,7 @@ struct SpaceSettingsSheet: View {
             let res = try await appState.api.acceptInvite(code: joinCode)
             appState.spaces = res.spaces
             await appState.selectSpace(slug: res.spaceSlug)
-            appState.showToast("已加入组织空间")
+            appState.showToast(String(localized: "已加入组织空间"))
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -144,6 +144,7 @@ struct PlaceDetailView: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
+                    .accessibilityLabel("关闭")
                 }
             }
         }

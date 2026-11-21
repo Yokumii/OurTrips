@@ -23,22 +23,28 @@ struct MapboxTravelMapView: View {
     @MainActor
     private static var hasConfiguredLocalization = false
 
-    /// Configures Mapbox Standard / Standard Satellite basemap language (`zh-Hans`) and worldview (`CN`)
-    /// globally via `MapboxCommon`'s `SettingsService` before the map initializes.
+    /// Configures Mapbox Standard / Standard Satellite basemap language and worldview
+    /// globally via `MapboxCommon`'s `SettingsService` matching the system / app language.
     @MainActor
     static func configureLocalizationIfNeeded() {
         guard !hasConfiguredLocalization else { return }
         hasConfiguredLocalization = true
+        let language = AppLocale.mapboxLanguageCode
+        let worldview = AppLocale.mapboxWorldview
         for storageType: SettingsServiceStorageType in [.persistent, .nonPersistent] {
             let settings = SettingsServiceFactory.getInstanceFor(storageType)
-            _ = settings.set(key: MapboxCommonSettings.language, value: "zh-Hans")
-            _ = settings.set(key: MapboxCommonSettings.worldview, value: "CN")
+            _ = settings.set(key: MapboxCommonSettings.language, value: language)
+            if let worldview {
+                _ = settings.set(key: MapboxCommonSettings.worldview, value: worldview)
+            }
         }
     }
     #else
     @MainActor
     static func configureLocalizationIfNeeded() {}
     #endif
+
+    @Environment(\.colorScheme) private var colorScheme
 
     let spaceKey: String
     let mapboxToken: String
@@ -91,13 +97,17 @@ struct MapboxTravelMapView: View {
     private var resolvedMapStyle: MapStyle {
         switch mapStyle {
         case .standard:
-            return .standard(lightPreset: .day, showPointOfInterestLabels: true, show3dObjects: show3DBuildings)
+            return .standard(
+                lightPreset: colorScheme == .dark ? .night : .day,
+                showPointOfInterestLabels: true,
+                show3dObjects: show3DBuildings
+            )
         case .light:
             return .light
         case .dark:
             return .dark
         case .satellite:
-            return .standardSatellite(lightPreset: .day)
+            return .standardSatellite(lightPreset: colorScheme == .dark ? .dusk : .day)
         }
     }
 
@@ -193,9 +203,10 @@ struct MapboxTravelMapView: View {
 
     /// Classic Mapbox styles (`light-v11` / `dark-v11`) hardcode `name_en` in symbol layer `text-field`
     /// expressions instead of reading `MapboxCommonSettings.language`. Rewrite those symbol expressions
-    /// on style load to prefer `name_zh-Hans` (Mapbox Streets v8 BCP-47 field) with local `name` fallback.
+    /// on style load to prefer the active `AppLocale.mapboxLanguageCode` field (e.g. `name_zh-Hans`).
     private func localizeClassicStyleLabelsIfNeeded(on map: MapboxMap?) {
-        guard (mapStyle == .light || mapStyle == .dark), let map else { return }
+        let lang = AppLocale.mapboxLanguageCode
+        guard (mapStyle == .light || mapStyle == .dark), lang != "en", let map else { return }
         guard let nameRegex = try? NSRegularExpression(
             pattern: "\\[\"get\",\\s*\"name_(?:en|ar|de|es|fr|it|ja|ko|pt|ru|vi|zh|zh-Hans|zh-Hant)\"\\]",
             options: .caseInsensitive
@@ -206,7 +217,7 @@ struct MapboxTravelMapView: View {
         ) else {
             return
         }
-        let replacement = "[\"get\",\"name_zh-Hans\"]"
+        let replacement = "[\"get\",\"name_\(lang)\"]"
 
         for layer in map.allLayerIdentifiers where layer.type == .symbol {
             let prop = map.layerProperty(for: layer.id, property: "text-field")
