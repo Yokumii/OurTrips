@@ -4,7 +4,7 @@ import { AVATAR_COLORS, slugify } from '../../shared/geo.ts'
 import { loginSchema, registerSchema } from '../../shared/types.ts'
 import { spaceInvites, spaceMembers, spaces, users } from '../db/schema.ts'
 import type { AppEnv } from '../env.ts'
-import { clearSession, createSession, requireAuth } from '../middleware/auth.ts'
+import { clearSession, createSession, requireAuth, wantsBearerAuth } from '../middleware/auth.ts'
 import { generateId, hashPassword, verifyPassword } from '../services/crypto.ts'
 
 export const authRoutes = new Hono<AppEnv>()
@@ -179,13 +179,14 @@ authRoutes.post('/register', async (c) => {
     joinedSpaceSlug = inviteTarget.spaceSlug
   }
 
-  await createSession(c, userId)
+  const session = await createSession(c, userId)
   const userSpaces = await listUserSpaces(db, userId)
   return c.json(
     {
       user: { id: userId, email, name: parsed.data.name, avatarColor, createdAt: now },
       spaces: userSpaces,
       defaultSpaceSlug: joinedSpaceSlug,
+      ...(wantsBearerAuth(c) && { token: session.token, expiresAt: session.expiresAt }),
     },
     201,
   )
@@ -211,7 +212,7 @@ authRoutes.post('/login', async (c) => {
     return c.json({ error: '邮箱或密码不正确' }, 401)
   }
 
-  await createSession(c, user.id)
+  const session = await createSession(c, user.id)
   const userSpaces = await listUserSpaces(db, user.id)
   return c.json({
     user: {
@@ -222,6 +223,7 @@ authRoutes.post('/login', async (c) => {
       createdAt: user.createdAt,
     },
     spaces: userSpaces,
+    ...(wantsBearerAuth(c) && { token: session.token, expiresAt: session.expiresAt }),
   })
 })
 

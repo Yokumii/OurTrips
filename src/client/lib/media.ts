@@ -90,8 +90,8 @@ export async function preparePhotoForUpload(file: File): Promise<ExtractedPhotoM
   const targetMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
   const cleanFile = await canvasToFile(mainCanvas, 'photo.jpg', targetMime, 0.86)
 
-  // Square 192px cover thumbnail for map photo pins
-  const thumbSize = 192
+  // Square 480px cover thumbnail (sharp on mobile @3x grids & map photo pins)
+  const thumbSize = 480
   const thumbCanvas = document.createElement('canvas')
   thumbCanvas.width = thumbSize
   thumbCanvas.height = thumbSize

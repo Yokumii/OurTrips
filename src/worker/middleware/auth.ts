@@ -8,24 +8,28 @@ import { generateToken, sha256Hex } from '../services/crypto.ts'
 
 export const SESSION_COOKIE = 'ourtrips_session'
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
+const SESSION_RENEW_THRESHOLD_MS = 15 * 24 * 60 * 60 * 1000 // renew when < 15 days left
 
-export async function createSession(
-  c: Context<AppEnv>,
-  userId: string,
-): Promise<void> {
-  const db = c.get('db')
-  const rawToken = generateToken()
-  const tokenHash = await sha256Hex(rawToken)
-  const now = new Date()
-  const expires = new Date(now.getTime() + SESSION_TTL_MS)
+export function wantsBearerAuth(c: Context<AppEnv>): boolean {
+  return (c.req.header('x-auth-mode') ?? '').trim().toLowerCase() === 'bearer'
+}
 
-  await db.insert(sessions).values({
-    tokenHash,
-    userId,
-    createdAt: now.toISOString(),
-    expiresAt: expires.toISOString(),
-  })
+function extractSessionToken(c: Context<AppEnv>): { token: string; source: 'bearer' | 'cookie' } | null {
+  const authHeader = c.req.header('authorization')
+  if (authHeader) {
+    const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim())
+    if (match?.[1]) {
+      return { token: match[1], source: 'bearer' }
+    }
+  }
+  const cookieToken = getCookie(c, SESSION_COOKIE)
+  if (cookieToken) {
+    return { token: cookieToken, source: 'cookie' }
+  }
+  return null
+}
 
+function setSessionCookie(c: Context<AppEnv>, rawToken: string): void {
   const isSecure = new URL(c.req.url).protocol === 'https:'
   setCookie(c, SESSION_COOKIE, rawToken, {
     httpOnly: true,
@@ -36,25 +40,52 @@ export async function createSession(
   })
 }
 
+export async function createSession(
+  c: Context<AppEnv>,
+  userId: string,
+): Promise<{ token: string; expiresAt: string }> {
+  const db = c.get('db')
+  const rawToken = generateToken()
+  const tokenHash = await sha256Hex(rawToken)
+  const now = new Date()
+  const expires = new Date(now.getTime() + SESSION_TTL_MS)
+  const expiresAt = expires.toISOString()
+
+  await db.insert(sessions).values({
+    tokenHash,
+    userId,
+    createdAt: now.toISOString(),
+    expiresAt,
+  })
+
+  if (!wantsBearerAuth(c)) {
+    setSessionCookie(c, rawToken)
+  }
+
+  return { token: rawToken, expiresAt }
+}
+
 export async function clearSession(c: Context<AppEnv>): Promise<void> {
-  const rawToken = getCookie(c, SESSION_COOKIE)
-  if (rawToken) {
+  const extracted = extractSessionToken(c)
+  if (extracted) {
     const db = c.get('db')
-    const tokenHash = await sha256Hex(rawToken)
+    const tokenHash = await sha256Hex(extracted.token)
     await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash))
   }
-  deleteCookie(c, SESSION_COOKIE, { path: '/' })
+  if (getCookie(c, SESSION_COOKIE)) {
+    deleteCookie(c, SESSION_COOKIE, { path: '/' })
+  }
 }
 
 export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
-  const rawToken = getCookie(c, SESSION_COOKIE)
-  if (!rawToken) {
+  const extracted = extractSessionToken(c)
+  if (!extracted) {
     c.set('user', null)
     return next()
   }
 
   const db = c.get('db')
-  const tokenHash = await sha256Hex(rawToken)
+  const tokenHash = await sha256Hex(extracted.token)
   const rows = await db
     .select({
       expiresAt: sessions.expiresAt,
@@ -70,12 +101,26 @@ export const attachUser = createMiddleware<AppEnv>(async (c, next) => {
     .limit(1)
 
   const row = rows[0]
-  if (!row || Date.parse(row.expiresAt) < Date.now()) {
+  const nowMs = Date.now()
+  const expiresMs = row ? Date.parse(row.expiresAt) : 0
+  if (!row || expiresMs < nowMs) {
     if (row) {
       await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash))
     }
     c.set('user', null)
     return next()
+  }
+
+  // Sliding renewal: extend session when less than half TTL remains
+  if (expiresMs - nowMs < SESSION_RENEW_THRESHOLD_MS) {
+    const newExpiresAt = new Date(nowMs + SESSION_TTL_MS).toISOString()
+    await db
+      .update(sessions)
+      .set({ expiresAt: newExpiresAt })
+      .where(eq(sessions.tokenHash, tokenHash))
+    if (extracted.source === 'cookie') {
+      setSessionCookie(c, extracted.token)
+    }
   }
 
   c.set('user', {

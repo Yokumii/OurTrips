@@ -362,4 +362,279 @@ describe('OurTrips private multi-user & organization API', () => {
     const unauthFrag = await req(`/api/spaces/${orgSlug}/fragments/trip/${tripId}`)
     expect(unauthFrag.status).toBe(401)
   })
+
+  it('supports Bearer token auth, safe partial PATCH, media ownership checks, and unbound media deletion', async () => {
+    const app = createApp()
+    const env: WorkerEnv = {
+      DB: createTestD1(),
+      BUCKET: createTestR2(),
+      ALLOW_REGISTRATION: 'true',
+    }
+
+    const req = (path: string, init?: RequestInit) =>
+      app.request(`http://localhost${path}`, init, env)
+
+    // 1. Register Alice with Bearer mode (no Set-Cookie, returns token + expiresAt)
+    const regAlice = await req('/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Auth-Mode': 'bearer',
+      },
+      body: JSON.stringify({
+        email: 'alice-mobile@example.com',
+        name: 'AliceMobile',
+        password: 'password123',
+      }),
+    })
+    expect(regAlice.status).toBe(201)
+    expect(regAlice.headers.get('set-cookie')).toBeNull()
+    const aliceReg = (await regAlice.json()) as {
+      token: string
+      expiresAt: string
+      spaces: Array<{ slug: string }>
+    }
+    expect(aliceReg.token).toBeTruthy()
+    expect(Date.parse(aliceReg.expiresAt)).toBeGreaterThan(Date.now())
+    const aliceAuth = { Authorization: `Bearer ${aliceReg.token}` }
+    const alicePersonalSlug = aliceReg.spaces[0]!.slug
+
+    // Bearer works on /api/auth/me
+    const meRes = await req('/api/auth/me', { headers: aliceAuth })
+    expect(meRes.status).toBe(200)
+    const meData = (await meRes.json()) as { user: { email: string } | null }
+    expect(meData.user?.email).toBe('alice-mobile@example.com')
+
+    // Create an org space and invite Bob
+    const orgRes = await req('/api/spaces', {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '原生端测试团' }),
+    })
+    expect(orgRes.status).toBe(201)
+    const orgSlug = ((await orgRes.json()) as { space: { slug: string } }).space.slug
+
+    const invRes = await req(`/api/spaces/${orgSlug}/invites`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'member' }),
+    })
+    const inviteCode = ((await invRes.json()) as { invite: { code: string } }).invite.code
+
+    const regBob = await req('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Mode': 'bearer' },
+      body: JSON.stringify({
+        email: 'bob-mobile@example.com',
+        name: 'BobMobile',
+        password: 'password123',
+        inviteCode,
+      }),
+    })
+    expect(regBob.status).toBe(201)
+    const bobToken = ((await regBob.json()) as { token: string }).token
+    const bobAuth = { Authorization: `Bearer ${bobToken}` }
+
+    // 2. Upload two JPEG files as Alice via Bearer auth
+    const uploadJpeg = async (authHeaders: Record<string, string>) => {
+      const form = new FormData()
+      form.append('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'p.jpg', { type: 'image/jpeg' }))
+      form.append('thumb', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 't.jpg', { type: 'image/jpeg' }))
+      form.append('width', '1200')
+      form.append('height', '900')
+      const res = await req(`/api/spaces/${orgSlug}/media`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: form,
+      })
+      expect(res.status).toBe(201)
+      return ((await res.json()) as { media: { id: string; url: string; thumbUrl: string } }).media
+    }
+
+    const media1 = await uploadJpeg(aliceAuth)
+    const media2 = await uploadJpeg(aliceAuth)
+
+    // Bearer works for reading private media + thumb
+    const mediaGet = await req(media1.thumbUrl, { headers: aliceAuth })
+    expect(mediaGet.status).toBe(200)
+    expect(mediaGet.headers.get('content-type')).toBe('image/jpeg')
+
+    // Bob (regular member) cannot delete or bind Alice's unbound media
+    const bobDelUnbound = await req(`/api/spaces/${orgSlug}/media/${media2.id}`, {
+      method: 'DELETE',
+      headers: bobAuth,
+    })
+    expect(bobDelUnbound.status).toBe(403)
+
+    const bobStealUnbound = await req(`/api/spaces/${orgSlug}/moments`, {
+      method: 'POST',
+      headers: { ...bobAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        occurredAt: '2026-05-01T10:00:00+08:00',
+        text: 'steal attempt',
+        mediaIds: [media2.id],
+      }),
+    })
+    expect(bobStealUnbound.status).toBe(403)
+
+    // Alice deletes her own unbound media2 -> succeeds, then 404 on GET
+    const aliceDelUnbound = await req(`/api/spaces/${orgSlug}/media/${media2.id}`, {
+      method: 'DELETE',
+      headers: aliceAuth,
+    })
+    expect(aliceDelUnbound.status).toBe(200)
+    expect((await req(media2.url, { headers: aliceAuth })).status).toBe(404)
+
+    // 3. Create place, trip, and checkin moment with media1
+    const placeRes = await req(`/api/spaces/${orgSlug}/places`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: '老门东',
+        latitude: 32.012,
+        longitude: 118.786,
+        kind: 'restaurant',
+        province: '江苏省',
+        city: '南京市',
+        note: '晚饭很好吃',
+      }),
+    })
+    const placeId = ((await placeRes.json()) as { place: { id: string } }).place.id
+
+    // Cross-space place reference must be rejected (400)
+    const personalPlaceRes = await req(`/api/spaces/${alicePersonalSlug}/places`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '私密地点', latitude: 31.2, longitude: 121.4 }),
+    })
+    const personalPlaceId = ((await personalPlaceRes.json()) as { place: { id: string } }).place.id
+    const crossSpaceMoment = await req(`/api/spaces/${orgSlug}/moments`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        placeId: personalPlaceId,
+        occurredAt: '2026-05-01T11:00:00+08:00',
+      }),
+    })
+    expect(crossSpaceMoment.status).toBe(400)
+
+    const tripRes = await req(`/api/spaces/${orgSlug}/trips`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: '南京两日',
+        startDate: '2026-05-01',
+        endDate: '2026-05-02',
+        description: '五一出行',
+        waypoints: [placeId],
+      }),
+    })
+    const tripId = ((await tripRes.json()) as { id: string }).id
+
+    const momentRes = await req(`/api/spaces/${orgSlug}/moments`, {
+      method: 'POST',
+      headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tripId,
+        placeId,
+        kind: 'checkin',
+        occurredAt: '2026-05-01T18:00:00+08:00',
+        text: '初始文案',
+        mediaIds: [media1.id],
+      }),
+    })
+    expect(momentRes.status).toBe(201)
+    const momentId = ((await momentRes.json()) as { id: string }).id
+
+    // Cannot DELETE bound media directly
+    const delBoundRes = await req(`/api/spaces/${orgSlug}/media/${media1.id}`, {
+      method: 'DELETE',
+      headers: aliceAuth,
+    })
+    expect(delBoundRes.status).toBe(400)
+
+    // Bob cannot steal already-bound media1 into his own moment
+    const bobStealBound = await req(`/api/spaces/${orgSlug}/moments`, {
+      method: 'POST',
+      headers: { ...bobAuth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        occurredAt: '2026-05-01T19:00:00+08:00',
+        mediaIds: [media1.id],
+      }),
+    })
+    expect(bobStealBound.status).toBe(400)
+
+    // 4. Partial PATCH must preserve omitted fields (especially mediaIds, kind, note, waypoints!)
+    expect(
+      (
+        await req(`/api/spaces/${orgSlug}/moments/${momentId}`, {
+          method: 'PATCH',
+          headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: '修改后的文案' }),
+        })
+      ).status,
+    ).toBe(200)
+
+    expect(
+      (
+        await req(`/api/spaces/${orgSlug}/places/${placeId}`, {
+          method: 'PATCH',
+          headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: '老门东历史街区' }),
+        })
+      ).status,
+    ).toBe(200)
+
+    expect(
+      (
+        await req(`/api/spaces/${orgSlug}/trips/${tripId}`, {
+          method: 'PATCH',
+          headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: '南京五一' }),
+        })
+      ).status,
+    ).toBe(200)
+
+    const snapAfterPatch = (await (
+      await req(`/api/spaces/${orgSlug}/snapshot`, { headers: aliceAuth })
+    ).json()) as {
+      places: Array<{ id: string; name: string; kind: string; province: string; note: string }>
+      trips: Array<{ id: string; title: string; description: string; waypoints: string[] }>
+      moments: Array<{ id: string; kind: string; text: string; media: Array<{ id: string }> }>
+    }
+
+    const patchedMoment = snapAfterPatch.moments.find((m) => m.id === momentId)!
+    expect(patchedMoment.text).toBe('修改后的文案')
+    expect(patchedMoment.kind).toBe('checkin')
+    expect(patchedMoment.media.map((m) => m.id)).toEqual([media1.id])
+
+    const patchedPlace = snapAfterPatch.places.find((p) => p.id === placeId)!
+    expect(patchedPlace.name).toBe('老门东历史街区')
+    expect(patchedPlace.kind).toBe('restaurant')
+    expect(patchedPlace.province).toBe('江苏省')
+    expect(patchedPlace.note).toBe('晚饭很好吃')
+
+    const patchedTrip = snapAfterPatch.trips.find((t) => t.id === tripId)!
+    expect(patchedTrip.title).toBe('南京五一')
+    expect(patchedTrip.description).toBe('五一出行')
+    expect(patchedTrip.waypoints).toEqual([placeId])
+
+    // Explicit mediaIds: [] deletes media from DB & R2
+    expect(
+      (
+        await req(`/api/spaces/${orgSlug}/moments/${momentId}`, {
+          method: 'PATCH',
+          headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mediaIds: [] }),
+        })
+      ).status,
+    ).toBe(200)
+    expect((await req(media1.url, { headers: aliceAuth })).status).toBe(404)
+
+    // 5. Logout revokes Bearer token
+    const logoutRes = await req('/api/auth/logout', { method: 'POST', headers: aliceAuth })
+    expect(logoutRes.status).toBe(200)
+    const afterLogout = await req('/api/spaces', { headers: aliceAuth })
+    expect(afterLogout.status).toBe(401)
+  })
 })

@@ -82,6 +82,18 @@ export const placeInputSchema = z.object({
   station: stationPointSchema.nullable().optional(),
 })
 
+export const placeUpdateSchema = z.object({
+  name: z.string().trim().min(1, '请输入地点名称').max(80).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  kind: z.string().min(1).optional(),
+  province: z.string().trim().max(40).optional(),
+  city: z.string().trim().max(40).optional(),
+  district: z.string().trim().max(40).optional(),
+  note: z.string().trim().max(300).optional(),
+  station: stationPointSchema.nullable().optional(),
+})
+
 export const tripInputSchema = z.object({
   title: z.string().trim().min(1, '请输入旅程标题').max(80),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式需为 YYYY-MM-DD'),
@@ -92,6 +104,16 @@ export const tripInputSchema = z.object({
   waypoints: z.array(z.string()).optional().default([]),
 })
 
+export const tripUpdateSchema = z.object({
+  title: z.string().trim().min(1, '请输入旅程标题').max(80).optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式需为 YYYY-MM-DD').optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式需为 YYYY-MM-DD').optional(),
+  description: z.string().trim().max(500).optional(),
+  color: z.string().trim().max(20).nullable().optional(),
+  straightLegs: z.array(straightLegSchema).optional(),
+  waypoints: z.array(z.string()).optional(),
+})
+
 export const momentInputSchema = z.object({
   tripId: z.string().nullable().optional(),
   placeId: z.string().nullable().optional(),
@@ -100,6 +122,16 @@ export const momentInputSchema = z.object({
   text: z.string().max(4000).optional().default(''),
   cost: costInfoSchema.nullable().optional(),
   mediaIds: z.array(z.string()).optional().default([]),
+})
+
+export const momentUpdateSchema = z.object({
+  tripId: z.string().nullable().optional(),
+  placeId: z.string().nullable().optional(),
+  kind: z.enum(['moment', 'checkin']).optional(),
+  occurredAt: z.string().min(10).optional(),
+  text: z.string().max(4000).optional(),
+  cost: costInfoSchema.nullable().optional(),
+  mediaIds: z.array(z.string()).optional(),
 })
 
 export const billInputSchema = z.object({
