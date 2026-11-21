@@ -1,0 +1,310 @@
+import SwiftUI
+import UIKit
+
+/// Warm editorial design system mirroring OurTrips Web (`design-system.css` & `global.css`)
+/// paired with iOS 26 native Liquid Glass surfaces.
+enum OTTheme {
+    // Adaptive warm paper / warm charcoal tokens
+    static let background = Color.adaptive(light: 0xFDFDFC, dark: 0x111110)
+    static let surface = Color.adaptive(light: 0xFFFFFF, dark: 0x181817)
+    static let inlineFill = Color.adaptive(light: 0xF7F7F5, dark: 0x1B1B19)
+    static let bubbleFill = Color.adaptive(light: 0xF2F1EF, dark: 0x222220)
+    static let border = Color.adaptive(light: 0xE9E9E7, dark: 0x2A2A28)
+
+    static let ink = Color.adaptive(light: 0x21201C, dark: 0xEEEEEC)
+    static let inkSecondary = Color.adaptive(light: 0x63635E, dark: 0xB5B3AD)
+    static let inkTertiary = Color.adaptive(light: 0x83827A, dark: 0x85837C)
+
+    static let good = Color(hex: 0x15803D)
+    static let warn = Color(hex: 0xD97706)
+    static let danger = Color(hex: 0xDC2626)
+
+    static let yearPaletteHex: [String] = [
+        "#3b82f6",
+        "#8b5cf6",
+        "#f59e0b",
+        "#10b981",
+        "#ef4444",
+        "#06b6d4",
+    ]
+
+    static func hexForYear(_ year: Int, allYears: [Int]) -> String {
+        let sorted = Array(Set(allYears)).sorted()
+        let idx = sorted.firstIndex(of: year) ?? 0
+        return yearPaletteHex[idx % yearPaletteHex.count]
+    }
+
+    static func colorForYear(_ year: Int, allYears: [Int]) -> Color {
+        Color(hexString: hexForYear(year, allYears: allYears))
+    }
+
+    /// Unified trip accent color hex matching Web's `trip.color || yearColor(startYear)`.
+    static func tripColorHex(for trip: TripDTO, allYears: [Int]) -> String {
+        if let hex = trip.color?.trimmingCharacters(in: .whitespacesAndNewlines), !hex.isEmpty {
+            return hex
+        }
+        return hexForYear(trip.startYear, allYears: allYears)
+    }
+
+    static func tripColor(for trip: TripDTO, allYears: [Int]) -> Color {
+        Color(hexString: tripColorHex(for: trip, allYears: allYears))
+    }
+
+    /// Unified place pin accent color based on visit year (matching Web `MapStage` and the map year legend).
+    static func placeYearColor(
+        for placeId: String,
+        moments: [MomentDTO],
+        trips: [TripDTO],
+        allYears: [Int],
+        selectedYear: Int? = nil
+    ) -> Color {
+        let placeMoments = moments
+            .filter { $0.placeId == placeId }
+            .sorted { $0.occurredAt > $1.occurredAt }
+        let momentYears = placeMoments.compactMap { Int($0.dateKey.prefix(4)) }
+
+        if let selectedYear {
+            if momentYears.contains(selectedYear) {
+                return colorForYear(selectedYear, allYears: allYears)
+            }
+            if trips.contains(where: { t in
+                guard t.placeIds.contains(placeId) else { return false }
+                let sy = Int(t.startDate.prefix(4)) ?? 0
+                let ey = Int(t.endDate.prefix(4)) ?? 0
+                return sy <= selectedYear && ey >= selectedYear
+            }) {
+                return colorForYear(selectedYear, allYears: allYears)
+            }
+        }
+
+        if let latestMomentYear = momentYears.first {
+            return colorForYear(latestMomentYear, allYears: allYears)
+        }
+        if let tripYear = trips
+            .filter({ $0.placeIds.contains(placeId) })
+            .map(\.startYear)
+            .filter({ $0 > 0 })
+            .max() {
+            return colorForYear(tripYear, allYears: allYears)
+        }
+        let fallbackYear = allYears.max() ?? Calendar.current.component(.year, from: Date())
+        return colorForYear(fallbackYear, allYears: allYears)
+    }
+
+    static func colorForVerdict(_ verdict: CostVerdict) -> Color {
+        switch verdict {
+        case .good: good
+        case .ok: warn
+        case .bad: danger
+        }
+    }
+
+    static func colorForPlaceKind(_ rawKind: String) -> Color {
+        switch BuiltInPlaceKind(rawValue: rawKind) {
+        case .restaurant: Color(hex: 0xEA580C)
+        case .cafe: Color(hex: 0x92400E)
+        case .hotel: Color(hex: 0x7C3AED)
+        case .station, .airport: Color(hex: 0x2563EB)
+        case .park: Color(hex: 0x15803D)
+        case .museum: Color(hex: 0x0891B2)
+        case .shop: Color(hex: 0xDB2777)
+        case .city: Color(hex: 0x4F46E5)
+        case .spot, .none: Color(hex: 0x21201C)
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32, alpha: Double = 1.0) {
+        let r = Double((hex >> 16) & 0xFF) / 255.0
+        let g = Double((hex >> 8) & 0xFF) / 255.0
+        let b = Double(hex & 0xFF) / 255.0
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
+    }
+
+    init(hexString: String, fallback: Color = OTTheme.ink) {
+        var cleaned = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.hasPrefix("#") {
+            cleaned.removeFirst()
+        }
+        guard cleaned.count == 6, let value = UInt32(cleaned, radix: 16) else {
+            self = fallback
+            return
+        }
+        self.init(hex: value)
+    }
+
+    static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+            let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+            let b = CGFloat(hex & 0xFF) / 255.0
+            return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+        })
+    }
+}
+
+// MARK: - Editorial Card & Badge Modifiers
+
+struct OTCardStyle: ViewModifier {
+    var padding: CGFloat = 14
+    var cornerRadius: CGFloat = 18
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background(OTTheme.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(OTTheme.border, lineWidth: 1)
+            )
+    }
+}
+
+extension View {
+    func otCard(padding: CGFloat = 14, cornerRadius: CGFloat = 18) -> some View {
+        modifier(OTCardStyle(padding: padding, cornerRadius: cornerRadius))
+    }
+}
+
+/// Reusable circular author avatar with initial character and warm border.
+struct AuthorAvatarView: View {
+    let name: String
+    let hexColor: String
+    var size: CGFloat = 24
+
+    var body: some View {
+        let initial = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+        Text(initial.isEmpty ? "?" : initial)
+            .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Color(hexString: hexColor, fallback: OTTheme.ink), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1))
+    }
+}
+
+/// Unified year filter pill bar shared across Map, Trips, and Review tabs.
+/// Keeps consistent height (30pt), padding, typography, and Liquid Glass capsule container
+/// while preserving page-specific labels and optional year color dots.
+struct YearFilterBar: View {
+    let years: [Int]
+    let selectedYear: Int?
+    var allTitle: String = "全部"
+    var showYearDots: Bool = false
+    var allowToggleOff: Bool = true
+    let onSelect: (Int?) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                chip(title: allTitle, color: nil, isActive: selectedYear == nil) {
+                    onSelect(nil)
+                }
+                ForEach(years, id: \.self) { yr in
+                    let dotColor = showYearDots ? OTTheme.colorForYear(yr, allYears: years) : nil
+                    let active = selectedYear == yr
+                    chip(title: "\(yr)", color: dotColor, isActive: active) {
+                        if allowToggleOff && active {
+                            onSelect(nil)
+                        } else {
+                            onSelect(yr)
+                        }
+                    }
+                }
+            }
+            .padding(4)
+        }
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private func chip(title: String, color: Color?, isActive: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let color {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 7, height: 7)
+                }
+                Text(title)
+                    .font(.caption.monospaced().weight(isActive ? .semibold : .medium))
+            }
+            .foregroundStyle(isActive ? OTTheme.background : OTTheme.inkSecondary)
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(isActive ? OTTheme.ink : .clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("yearFilter.\(title)")
+    }
+}
+
+/// Unified overflow menu for Moment & Bill cards across Trips, Place Details, and Calendar.
+/// Standardizes destructive action protection and provides a generous 44x36pt tap target.
+struct RecordActionMenu: View {
+    var editLabel: String = "编辑记录"
+    var deleteLabel: String = "删除记录"
+    var onEdit: (() -> Void)? = nil
+    var onDelete: (() -> Void)? = nil
+
+    var body: some View {
+        Menu {
+            if let onEdit {
+                Button {
+                    onEdit()
+                } label: {
+                    Label(editLabel, systemImage: "pencil")
+                }
+            }
+            if let onDelete {
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    Label(deleteLabel, systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(OTTheme.inkTertiary)
+                .frame(minWidth: 44, minHeight: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, -10)
+        .padding(.vertical, -6)
+        .accessibilityLabel("更多操作")
+        .accessibilityIdentifier("recordAction.menu")
+    }
+}
+
+/// Unified loading / error-with-retry placeholder shown while a space snapshot is loading or failed.
+struct SpaceLoadingPlaceholderView: View {
+    let loadingMessage: String
+    let errorMessage: String?
+    let onRetry: () -> Void
+
+    var body: some View {
+        if let errorMessage {
+            VStack(spacing: 14) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 32))
+                    .foregroundStyle(OTTheme.warn)
+                Text("空间数据加载失败")
+                    .font(.headline)
+                    .foregroundStyle(OTTheme.ink)
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(OTTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                Button("重试", action: onRetry)
+                    .buttonStyle(.glassProminent)
+            }
+            .padding(24)
+        } else {
+            ProgressView(loadingMessage)
+        }
+    }
+}

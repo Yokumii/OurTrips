@@ -6,3 +6,8 @@ dist/
 .env.local
 .DS_Store
 *.log
+ios/DerivedData/
+ios/build/
+ios/**/xcuserdata/
+ios/**/*.xcworkspace/xcuserdata/
+

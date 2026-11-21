@@ -1,0 +1,369 @@
+import XCTest
+
+@MainActor
+final class OurTripsUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func launchApp(extraArguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting"] + extraArguments
+        app.launch()
+        return app
+    }
+
+    @discardableResult
+    private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "exists == true AND hittable == true")
+        let exp = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter.wait(for: [exp], timeout: timeout) == .completed
+    }
+
+    // MARK: - 1. Auth Login Flow
+
+    func testAuthLoginFlow() {
+        let app = launchApp(extraArguments: ["-UITestLoggedOut"])
+
+        let emailField = app.textFields["auth.emailField"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 8), "Expected AuthGate email field when logged out")
+        emailField.tap()
+        emailField.typeText("aming@example.com")
+
+        let passwordField = app.secureTextFields["auth.passwordField"]
+        XCTAssertTrue(passwordField.exists)
+        passwordField.tap()
+        passwordField.typeText("password123")
+
+        let submitButton = app.buttons["auth.submitButton"]
+        XCTAssertTrue(submitButton.isEnabled)
+        submitButton.tap()
+
+        // After login, Map tab and space switcher should appear
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["spaceSwitcher.menu"].waitForExistence(timeout: 5))
+    }
+
+    // MARK: - 2. Map Detail Sheet -> Nested Lightbox (Zoom/Pan/Swipe) & Nested Moment Editor
+
+    func testMapDetailSheetNestedLightboxAndEditor() {
+        let app = launchApp()
+
+        let pin = app.buttons["map.pin.p-westlake"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "Expected 西湖断桥 pin on map")
+        pin.tap()
+
+        // Place detail sheet should open
+        XCTAssertTrue(app.staticTexts["西湖断桥"].waitForExistence(timeout: 6))
+
+        // Open nested MomentEditorSheet directly from PlaceDetailView inside Map detail sheet
+        let recordHereButton = app.buttons["在此记一笔"]
+        XCTAssertTrue(waitUntilHittable(recordHereButton, timeout: 6))
+        recordHereButton.tap()
+
+        XCTAssertTrue(app.navigationBars["记一笔"].waitForExistence(timeout: 6), "Expected MomentEditorSheet to present over Map detail sheet")
+        app.buttons["momentEditor.cancelButton"].tap()
+        XCTAssertTrue(app.staticTexts["西湖断桥"].waitForExistence(timeout: 5))
+
+        // Open nested full-screen Photo Lightbox directly from the Map detail sheet
+        let firstPhoto = app.buttons["momentPhoto.med-1"]
+        XCTAssertTrue(firstPhoto.waitForExistence(timeout: 6), "Expected photo thumbnail in PlaceDetailView")
+        firstPhoto.tap()
+
+        let counter = app.staticTexts["lightbox.counter"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 6), "Expected Lightbox to present over Map detail sheet")
+        XCTAssertEqual(counter.label, "1 / 2")
+
+        // Swipe to second photo and verify page changes
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 4))
+
+        // Double-tap to zoom in and drag to pan, then double-tap to reset
+        let centerCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        centerCoord.doubleTap()
+        let leftCoord = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        centerCoord.press(forDuration: 0.05, thenDragTo: leftCoord)
+        centerCoord.doubleTap()
+
+        // Close Lightbox and verify PlaceDetailView is still intact underneath
+        let closeLightbox = app.buttons["lightbox.closeButton"]
+        XCTAssertTrue(closeLightbox.waitForExistence(timeout: 4))
+        closeLightbox.tap()
+        XCTAssertTrue(app.staticTexts["西湖断桥"].waitForExistence(timeout: 5))
+    }
+
+    // MARK: - 3. Cross-Timezone & Foreign-Currency Cost Preservation on Edit
+
+    func testEditCrossTimezoneAndForeignCurrencyMomentPreservesDateAndCost() {
+        let app = launchApp()
+
+        // Open 京都鸭川 pin which contains the 2024-11-20T23:30:00-07:00 JPY moment (verdict=nil, people=nil)
+        let kyotoPin = app.buttons["map.pin.p-kyoto"]
+        XCTAssertTrue(kyotoPin.waitForExistence(timeout: 10), "Expected 京都鸭川 pin on map")
+        kyotoPin.tap()
+
+        XCTAssertTrue(app.staticTexts["深夜拉面店打卡"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["2024 年 11 月 20 日"].exists)
+
+        // Open unified overflow RecordActionMenu -> 编辑记录
+        let menuBtn = app.buttons["recordAction.menu"].firstMatch
+        XCTAssertTrue(menuBtn.waitForExistence(timeout: 5))
+        menuBtn.tap()
+
+        let editAction = app.buttons["编辑记录"]
+        XCTAssertTrue(editAction.waitForExistence(timeout: 4))
+        editAction.tap()
+
+        XCTAssertTrue(app.navigationBars["编辑旅行记录"].waitForExistence(timeout: 6))
+
+        // Verify original people field is empty (NOT defaulted to "2")
+        let peopleField = app.textFields["momentEditor.costPeopleField"]
+        if !peopleField.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(peopleField.waitForExistence(timeout: 4))
+        let peopleValue = (peopleField.value as? String) ?? ""
+        XCTAssertNotEqual(peopleValue, "2", "Editing moment with nil people must not fabricate '2'")
+
+        // Scroll back up to edit ONLY text
+        app.swipeDown()
+        let textEditor = app.textViews["momentEditor.textEditor"]
+        XCTAssertTrue(waitUntilHittable(textEditor, timeout: 5))
+        textEditor.tap()
+        textEditor.typeText("EDITED")
+
+        app.buttons["momentEditor.saveButton"].tap()
+
+        // After save, verify text updated, dateKey remained 2024-11-20, and cost stayed ¥1,800 without fabricated verdict or "/ 2人"
+        let updatedText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'EDITED'")).firstMatch
+        XCTAssertTrue(updatedText.waitForExistence(timeout: 8), "Expected edited moment text to appear after saving")
+        XCTAssertTrue(app.staticTexts["2024 年 11 月 20 日"].exists, "Original cross-timezone dateKey must not shift!")
+        XCTAssertTrue(app.staticTexts["¥1,800"].exists, "Original JPY amount must remain intact")
+        XCTAssertFalse(app.staticTexts["好吃"].exists, "Nil verdict must not be fabricated as '好吃'")
+        XCTAssertFalse(app.staticTexts["¥1,800 / 2人"].exists, "Nil people must not be fabricated as '/ 2人'")
+    }
+
+    // MARK: - 4. Map Coordinate Picking Draft Restoration
+
+    func testCreateMomentWithMapCoordinatePicking() {
+        let app = launchApp()
+
+        let newMomentBtn = app.buttons["map.newMomentButton"]
+        XCTAssertTrue(newMomentBtn.waitForExistence(timeout: 10))
+        newMomentBtn.tap()
+
+        XCTAssertTrue(app.navigationBars["记一笔"].waitForExistence(timeout: 6))
+
+        let textEditor = app.textViews["momentEditor.textEditor"]
+        XCTAssertTrue(textEditor.waitForExistence(timeout: 4))
+        textEditor.tap()
+        textEditor.typeText("地图选点记录测试")
+
+        // Enable inline new place creation
+        let createPlaceToggle = app.switches["momentEditor.createPlaceToggle"]
+        if !createPlaceToggle.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(createPlaceToggle.waitForExistence(timeout: 4))
+        createPlaceToggle.switches.firstMatch.tap()
+
+        let placeNameField = app.textFields["momentEditor.newPlaceNameField"]
+        XCTAssertTrue(placeNameField.waitForExistence(timeout: 4))
+        placeNameField.tap()
+        placeNameField.typeText("测试观景台")
+
+        // Suspend draft to pick coordinate on map
+        let pickBtn = app.buttons["momentEditor.pickCoordinateButton"]
+        if !pickBtn.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(pickBtn.waitForExistence(timeout: 4))
+        pickBtn.tap()
+
+        // Coordinate pick banner should appear on Map
+        XCTAssertTrue(app.staticTexts["轻点地图任意位置选取坐标"].waitForExistence(timeout: 6))
+
+        // Tap center of map to pick a coordinate
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        // MomentEditorSheet should restore with draft text & populated coordinates
+        XCTAssertTrue(app.navigationBars["记一笔"].waitForExistence(timeout: 6))
+        let latField = app.textFields["momentEditor.newPlaceLatField"]
+        if !latField.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(latField.waitForExistence(timeout: 4))
+        let latValue = (latField.value as? String) ?? ""
+        XCTAssertTrue(Double(latValue) != nil, "Picked latitude should be populated, got: \(latValue)")
+
+        // Save the created moment + place
+        app.buttons["momentEditor.saveButton"].tap()
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 8))
+    }
+
+    // MARK: - 5. Space Switch Resets Tab Filters & Shows Multi-Currency Org Contributions
+
+    func testSpaceSwitchResetsTabFiltersAndShowsPerCurrencyContributions() {
+        let app = launchApp()
+
+        // Switch to Trips tab and filter by 2024
+        app.tabBars.buttons["旅程"].tap()
+        XCTAssertTrue(app.staticTexts["杭州春游"].waitForExistence(timeout: 6))
+
+        let filter2024 = app.buttons["yearFilter.2024"]
+        XCTAssertTrue(filter2024.waitForExistence(timeout: 5))
+        filter2024.tap()
+        XCTAssertTrue(app.staticTexts["京都赏枫"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["杭州春游"].exists)
+
+        // Switch space to 一家人的旅途 (which only has 2026 data)
+        let switcher = app.buttons["spaceSwitcher.menu"]
+        XCTAssertTrue(switcher.waitForExistence(timeout: 5))
+        switcher.tap()
+
+        let familySpaceBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '一家人的旅途'")).firstMatch
+        XCTAssertTrue(familySpaceBtn.waitForExistence(timeout: 5))
+        familySpaceBtn.tap()
+
+        // Trips tab must reset 2024 filter and display 2026 trip 厦门五一 (NOT empty state!)
+        XCTAssertTrue(app.staticTexts["厦门五一"].waitForExistence(timeout: 8))
+
+        // Switch to Review tab and verify organization member contributions keep CNY and USD separate
+        app.tabBars.buttons["回顾"].tap()
+        XCTAssertTrue(app.staticTexts["一家人的旅途 · 2 人共建"].waitForExistence(timeout: 6))
+
+        // Scroll down to 同行贡献
+        for _ in 0..<4 {
+            if app.staticTexts["同行贡献"].exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.staticTexts["同行贡献"].waitForExistence(timeout: 5))
+        // 阿明 has 200 CNY + 100 USD -> must display ¥200 and $100 separately, never ¥300!
+        XCTAssertTrue(app.staticTexts["¥200"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["$100"].exists)
+        XCTAssertFalse(app.staticTexts["¥300"].exists)
+    }
+
+    // MARK: - 6. Space Switch Failure Isolates Old Snapshot & Disables Writes
+
+    func testFailedSpaceSwitchClearsOldSnapshotAndShowsRetry() {
+        let app = launchApp(extraArguments: ["-UITestFailSpaceB"])
+
+        XCTAssertTrue(app.buttons["map.pin.p-westlake"].waitForExistence(timeout: 10))
+
+        // Switch to Space B which is configured to fail HTTP 500
+        app.buttons["spaceSwitcher.menu"].tap()
+        let familySpaceBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '一家人的旅途'")).firstMatch
+        XCTAssertTrue(familySpaceBtn.waitForExistence(timeout: 5))
+        familySpaceBtn.tap()
+
+        // Space A pin must be gone immediately, error placeholder must show, and write button disabled
+        XCTAssertTrue(app.staticTexts["空间数据加载失败"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["map.pin.p-westlake"].exists, "Stale Space A pins must not remain visible under Space B")
+        XCTAssertFalse(app.buttons["map.newMomentButton"].isEnabled, "Write button must be disabled when active space failed to load")
+    }
+
+    // MARK: - 7. Calendar Bill-Only Year Picker & Editorial Bill Card
+
+    func testCalendarIncludesBillOnlyYearInMonthPicker() {
+        let app = launchApp()
+
+        app.tabBars.buttons["日历"].tap()
+        XCTAssertTrue(app.buttons["calendar.monthPickerButton"].waitForExistence(timeout: 8))
+
+        // Current latest month (2026-04) shows full-width EditorialBillCard for 高铁二等座
+        for _ in 0..<2 {
+            if app.staticTexts["高铁二等座"].exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.staticTexts["高铁二等座"].waitForExistence(timeout: 5))
+        app.swipeDown()
+
+        // Open month picker and verify bill-only year 2022 is selectable
+        app.buttons["calendar.monthPickerButton"].tap()
+        XCTAssertTrue(app.navigationBars["选择月份"].waitForExistence(timeout: 5))
+
+        let pickerScroll = app.scrollViews["calendar.monthPickerScroll"]
+        XCTAssertTrue(pickerScroll.waitForExistence(timeout: 4))
+        for _ in 0..<4 {
+            if app.staticTexts["2022 年"].exists { break }
+            pickerScroll.swipeUp()
+        }
+        XCTAssertTrue(app.staticTexts["2022 年"].waitForExistence(timeout: 5), "Bill-only year 2022 must appear in Calendar month picker")
+    }
+
+    // MARK: - 8. Review CNY+RMB Aggregation, Interactive Food Menu & Long-Image Export
+
+    func testReviewSpendingAggregationFoodMenuAndLongImageExport() {
+        let app = launchApp()
+
+        app.tabBars.buttons["回顾"].tap()
+
+        // 268 CNY + 100 RMB + 88 CNY (2022) = 456 CNY; 50 USD separate; 1800 JPY separate
+        XCTAssertTrue(app.staticTexts["456"].waitForExistence(timeout: 8), "Expected CNY + RMB merged total (456)")
+        XCTAssertTrue(app.staticTexts["$50"].exists, "Expected USD total preserved separately")
+
+        // Trigger full long-image export while toolbar is cleanly visible & hittable
+        let exportBtn = app.navigationBars.buttons["review.exportButton"].firstMatch
+        XCTAssertTrue(waitUntilHittable(exportBtn, timeout: 6), "Expected export button in Review navigation bar")
+        exportBtn.tap()
+
+        // UIActivityViewController presents a system share sheet (verify navigation bar / close / activity list appears)
+        let shareClose = app.buttons["Close"].firstMatch
+        let shareDone = app.buttons["关闭"].firstMatch
+        let shareCancel = app.buttons["取消"].firstMatch
+        let activityList = app.otherElements["ActivityListView"].firstMatch
+        let shareAppeared = shareClose.waitForExistence(timeout: 10)
+            || shareDone.waitForExistence(timeout: 2)
+            || shareCancel.waitForExistence(timeout: 2)
+            || activityList.waitForExistence(timeout: 2)
+        XCTAssertTrue(shareAppeared, "Expected share sheet after exporting full review long image")
+
+        if shareClose.exists {
+            shareClose.tap()
+        } else if shareDone.exists {
+            shareDone.tap()
+        } else if shareCancel.exists {
+            shareCancel.tap()
+        } else {
+            app.swipeDown()
+        }
+
+        // Scroll to food menu and tap an item with photos -> opens Lightbox
+        let foodRow = app.buttons["review.foodItem.m-westlake"]
+        for _ in 0..<8 {
+            if foodRow.exists && foodRow.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(waitUntilHittable(foodRow, timeout: 5), "Expected interactive food menu row")
+        foodRow.tap()
+
+        XCTAssertTrue(app.buttons["lightbox.closeButton"].waitForExistence(timeout: 6), "Tapping photo food menu item should open Lightbox")
+        app.buttons["lightbox.closeButton"].tap()
+    }
+
+    // MARK: - 9. Unified 401 Session Expiry Handling from Bill Editor
+
+    func testUnauthorized401FromBillEditorLogsOutGlobally() {
+        let app = launchApp(extraArguments: ["-UITestExpireOnSave"])
+
+        app.tabBars.buttons["旅程"].tap()
+        let tripCard = app.staticTexts["杭州春游"]
+        XCTAssertTrue(tripCard.waitForExistence(timeout: 8))
+        tripCard.tap()
+
+        let addBillBtn = app.buttons["记花销"]
+        XCTAssertTrue(addBillBtn.waitForExistence(timeout: 6))
+        addBillBtn.tap()
+
+        let amountField = app.textFields["billEditor.amountField"]
+        XCTAssertTrue(amountField.waitForExistence(timeout: 5))
+        amountField.tap()
+        amountField.typeText("66")
+
+        app.buttons["billEditor.saveButton"].tap()
+
+        // 401 from BillEditorSheet must automatically log out and return to AuthGateView
+        XCTAssertTrue(app.textFields["auth.emailField"].waitForExistence(timeout: 10), "401 from BillEditorSheet should dismiss sheet and return to AuthGateView")
+    }
+}

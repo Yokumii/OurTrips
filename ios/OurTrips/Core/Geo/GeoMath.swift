@@ -1,0 +1,242 @@
+import CoreLocation
+import Foundation
+
+/// Geo math, route arcs, spending aggregation, and timezone-preserving date/currency formatting
+/// aligned with `src/shared/geo.ts` and `docs/api.md`.
+enum GeoMath {
+    static let earthRadiusKm = 6371.0
+
+    static func distanceKm(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> Double {
+        let toRad = { (deg: Double) in deg * .pi / 180.0 }
+        let dLat = toRad(to.latitude - from.latitude)
+        let dLng = toRad(to.longitude - from.longitude)
+        let lat1 = toRad(from.latitude)
+        let lat2 = toRad(to.latitude)
+        let a = pow(sin(dLat / 2), 2) + cos(lat1) * cos(lat2) * pow(sin(dLng / 2), 2)
+        return earthRadiusKm * 2 * atan2(sqrt(a), sqrt(max(0, 1 - a)))
+    }
+
+    /// Generates bowed arc coordinates for flight / ferry legs (matches `buildGreatCircleArc`).
+    static func greatCircleArc(
+        from: CLLocationCoordinate2D,
+        to: CLLocationCoordinate2D,
+        steps: Int = 32
+    ) -> [CLLocationCoordinate2D] {
+        let dist = distanceKm(from: from, to: to)
+        let arch = min(dist / 2000.0, 1.0) * 2.2
+        return (0...steps).map { i in
+            let t = Double(i) / Double(steps)
+            let lng = from.longitude + (to.longitude - from.longitude) * t
+            let lat = from.latitude + (to.latitude - from.latitude) * t + sin(t * .pi) * arch
+            return CLLocationCoordinate2D(latitude: lat, longitude: lng)
+        }
+    }
+
+    /// Converts GeoJSON `[longitude, latitude]` array to `CLLocationCoordinate2D` list.
+    static func coordinates(from segment: RouteSegment) -> [CLLocationCoordinate2D] {
+        let raw = segment.coordinates.compactMap { pair -> CLLocationCoordinate2D? in
+            guard pair.count >= 2 else { return nil }
+            return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
+        }
+        if segment.straight && (segment.mode == .plane || segment.mode == .ferry),
+           let first = raw.first, let last = raw.last, raw.count == 2 {
+            return greatCircleArc(from: first, to: last)
+        }
+        return raw
+    }
+
+    // MARK: - Date & Time Formatting (Preserves server dateKey & occurredAt offset!)
+
+    static func timezoneOffsetString(for date: Date = Date(), in timeZone: TimeZone = .current) -> String {
+        let seconds = timeZone.secondsFromGMT(for: date)
+        let sign = seconds >= 0 ? "+" : "-"
+        let absMin = abs(seconds) / 60
+        return String(format: "%@%02d:%02d", sign, absMin / 60, absMin % 60)
+    }
+
+    static func localTimezoneOffsetString(for date: Date = Date()) -> String {
+        timezoneOffsetString(for: date, in: .current)
+    }
+
+    /// Parses the trailing ISO 8601 timezone offset (`Z`, `±HH:mm`, `±HHmm`) into a fixed-offset `TimeZone`.
+    static func extractTimeZone(from iso: String) -> TimeZone? {
+        let trimmed = iso.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let tIdx = trimmed.firstIndex(of: "T") else { return nil }
+        let timePart = trimmed[trimmed.index(after: tIdx)...]
+        if timePart.hasSuffix("Z") || timePart.hasSuffix("z") {
+            return TimeZone(secondsFromGMT: 0)
+        }
+        guard let signIdx = timePart.lastIndex(where: { $0 == "+" || $0 == "-" }) else {
+            return nil
+        }
+        let sign = timePart[signIdx] == "-" ? -1 : 1
+        let offsetDigits = timePart[timePart.index(after: signIdx)...].replacingOccurrences(of: ":", with: "")
+        guard offsetDigits.count == 4,
+              let hours = Int(offsetDigits.prefix(2)),
+              let minutes = Int(offsetDigits.suffix(2)),
+              hours <= 14, minutes < 60 else {
+            return nil
+        }
+        return TimeZone(secondsFromGMT: sign * (hours * 3600 + minutes * 60))
+    }
+
+    static func isoString(from date: Date, timeZone: TimeZone) -> String {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = timeZone
+        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return fmt.string(from: date) + timezoneOffsetString(for: date, in: timeZone)
+    }
+
+    static func isoWithLocalOffset(from date: Date) -> String {
+        isoString(from: date, timeZone: .current)
+    }
+
+    static func dateKey(from date: Date, in timeZone: TimeZone = .current) -> String {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = timeZone
+        fmt.dateFormat = "yyyy-MM-dd"
+        return fmt.string(from: date)
+    }
+
+    static func parseDateKey(_ key: String, in timeZone: TimeZone = .current) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var comps = DateComponents()
+        comps.calendar = Calendar(identifier: .gregorian)
+        comps.timeZone = timeZone
+        comps.year = parts[0]
+        comps.month = parts[1]
+        comps.day = parts[2]
+        comps.hour = 12
+        return comps.date
+    }
+
+    /// Parses an ISO 8601 `occurredAt` string into a local `Date` for editing controls.
+    static func parseOccurredAt(_ iso: String) -> Date {
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f1.date(from: iso) { return d }
+        let f2 = ISO8601DateFormatter()
+        f2.formatOptions = [.withInternetDateTime]
+        if let d = f2.date(from: iso) { return d }
+        if let fallback = parseDateKey(String(iso.prefix(10))) { return fallback }
+        return Date()
+    }
+
+    /// Extracts `HH:mm` directly from `occurredAt` without converting to device timezone.
+    static func formatTimeHM(_ occurredAt: String) -> String {
+        guard let tIdx = occurredAt.firstIndex(of: "T") else { return "" }
+        let afterT = occurredAt[occurredAt.index(after: tIdx)...]
+        guard afterT.count >= 5 else { return "" }
+        return String(afterT.prefix(5))
+    }
+
+    static func formatDateZh(_ dateKey: String, includeYear: Bool = false) -> String {
+        let parts = dateKey.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return dateKey }
+        return includeYear
+            ? "\(parts[0]) 年 \(parts[1]) 月 \(parts[2]) 日"
+            : "\(parts[1]) 月 \(parts[2]) 日"
+    }
+
+    static func formatDateRangeZh(startDate: String, endDate: String) -> String {
+        let s = startDate.split(separator: "-").compactMap { Int($0) }
+        let e = endDate.split(separator: "-").compactMap { Int($0) }
+        guard s.count == 3 else { return startDate }
+        if startDate == endDate {
+            return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日"
+        }
+        guard e.count == 3 else { return startDate }
+        if s[0] == e[0] && s[1] == e[1] {
+            return "\(s[0]) 年 \(s[1]) 月 \(s[2])–\(e[2]) 日"
+        }
+        if s[0] == e[0] {
+            return "\(s[0]) 年 \(s[1]) 月 \(s[2]) 日 – \(e[1]) 月 \(e[2]) 日"
+        }
+        return "\(s[0]).\(s[1]).\(s[2]) – \(e[0]).\(e[1]).\(e[2])"
+    }
+
+    static func weekdayShortZh(_ dateKey: String) -> String {
+        guard let date = parseDateKey(dateKey) else { return "" }
+        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
+        let labels = ["", "周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        return (1...7).contains(weekday) ? labels[weekday] : ""
+    }
+
+    // MARK: - Currency & Spending Aggregation (Unified across Web/iOS/Android)
+
+    /// Normalizes currency aliases (e.g. `RMB`, empty string) to canonical ISO codes (`CNY`).
+    static func normalizeCurrency(_ raw: String?) -> String {
+        let cleaned = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if cleaned.isEmpty || cleaned == "RMB" || cleaned == "¥" || cleaned == "￥" {
+            return "CNY"
+        }
+        return cleaned
+    }
+
+    static func formatCurrency(_ amount: Double, currency: String = "CNY") -> String {
+        let normalized = normalizeCurrency(currency)
+        let symbols: [String: String] = [
+            "CNY": "¥",
+            "USD": "$",
+            "EUR": "€",
+            "JPY": "¥",
+            "HKD": "HK$",
+            "GBP": "£",
+            "KRW": "₩",
+        ]
+        let sym = symbols[normalized] ?? "\(normalized) "
+        let nf = NumberFormatter()
+        nf.numberStyle = .decimal
+        nf.locale = Locale(identifier: "zh_CN")
+        let isInt = abs(amount.rounded() - amount) < 0.001
+        nf.minimumFractionDigits = isInt ? 0 : 1
+        nf.maximumFractionDigits = isInt ? 0 : 2
+        let formatted = nf.string(from: NSNumber(value: amount)) ?? String(format: "%.2f", amount)
+        return "\(sym)\(formatted)"
+    }
+
+    /// Computes total spending grouped by canonical currency:
+    /// net bills (`expense` +, `refund` -) + `moment.cost.amount`.
+    static func aggregateSpending(moments: [MomentDTO], bills: [BillDTO]) -> [(currency: String, total: Double)] {
+        var map: [String: Double] = [:]
+        for bill in bills {
+            let cur = normalizeCurrency(bill.currency)
+            let delta = bill.kind == .refund ? -bill.amount : bill.amount
+            map[cur, default: 0] += delta
+        }
+        for moment in moments {
+            if let cost = moment.cost, let amt = cost.amount, amt > 0 {
+                let cur = normalizeCurrency(cost.currency)
+                map[cur, default: 0] += amt
+            }
+        }
+        return map
+            .map { (currency: $0.key, total: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.currency == "CNY", rhs.currency != "CNY", lhs.total > 0 { return true }
+                if rhs.currency == "CNY", lhs.currency != "CNY", rhs.total > 0 { return false }
+                if lhs.total != rhs.total { return lhs.total > rhs.total }
+                return lhs.currency < rhs.currency
+            }
+    }
+
+    static func formatSpendingSummary(_ totals: [(currency: String, total: Double)]) -> String {
+        totals
+            .filter { $0.total > 0.004 }
+            .map { formatCurrency($0.total, currency: $0.currency) }
+            .joined(separator: " · ")
+    }
+
+    static func stripCitySuffix(_ name: String) -> String {
+        let suffixes = ["特别行政区", "自治州", "地区", "市", "盟"]
+        for suffix in suffixes where name.hasSuffix(suffix) {
+            return String(name.dropLast(suffix.count))
+        }
+        return name
+    }
+}

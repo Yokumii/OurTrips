@@ -1,0 +1,384 @@
+import SwiftUI
+
+struct AuthGateView: View {
+    @Environment(AppState.self) private var appState
+
+    enum Mode: String, CaseIterable {
+        case login = "登录"
+        case register = "注册"
+    }
+
+    @State private var mode: Mode = .login
+    @State private var email = ""
+    @State private var name = ""
+    @State private var password = ""
+    @State private var inviteCode = ""
+    @State private var invitePreview: InvitePreviewDTO?
+    @State private var inviteCheckTask: Task<Void, Never>?
+
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    // Server origin switcher
+    @State private var showServerConfig = false
+    @State private var originDraft = ""
+    @State private var healthStatus: String?
+    @State private var testingHealth = false
+
+    var body: some View {
+        ZStack {
+            // Subtle warm atmospheric gradient echoing Web auth-shell
+            OTTheme.background.ignoresSafeArea()
+            RadialGradient(
+                colors: [Color(hex: 0x3B82F6, alpha: 0.08), .clear],
+                center: .topLeading,
+                startRadius: 20,
+                endRadius: 320
+            ).ignoresSafeArea()
+            RadialGradient(
+                colors: [Color(hex: 0x10B981, alpha: 0.08), .clear],
+                center: .bottomTrailing,
+                startRadius: 20,
+                endRadius: 320
+            ).ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 20) {
+                    Spacer(minLength: 28)
+
+                    // Editorial Brand Header
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "safari.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(OTTheme.background)
+                                .frame(width: 36, height: 36)
+                                .background(OTTheme.ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            Text("OurTrips")
+                                .font(.title2.weight(.semibold))
+                                .tracking(-0.4)
+                                .foregroundStyle(OTTheme.ink)
+                        }
+                        Text("私密多人共享旅行地图。记录个人足迹，或与家人、朋友共建专属组织的旅程与回忆。")
+                            .font(.subheadline)
+                            .foregroundStyle(OTTheme.inkSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                    }
+
+                    // Mode Switcher
+                    if appState.allowRegistration || !inviteCode.isEmpty {
+                        Picker("模式", selection: $mode) {
+                            ForEach(Mode.allCases, id: \.self) { m in
+                                Text(m.rawValue).tag(m)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal, 4)
+                    }
+
+                    // Invite Banner / First-Run Hint
+                    if let invitePreview {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("受邀加入「\(invitePreview.spaceName)」", systemImage: "person.2.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(OTTheme.ink)
+                            Text(invitePreview.spaceDescription.isEmpty
+                                 ? "登录或注册后将自动加入该组织空间，共同查看与编辑旅程。"
+                                 : invitePreview.spaceDescription)
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(OTTheme.inlineFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.border))
+                    } else if !appState.hasUsers {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("首次初始化")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(OTTheme.ink)
+                            Text("创建第一个账号后将自动生成你的个人旅行空间，随后可随时新建多人组织并邀请成员。")
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(OTTheme.inlineFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.border))
+                    }
+
+                    // Main Auth Card
+                    VStack(spacing: 14) {
+                        if let error = errorMessage ?? appState.errorBanner {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                Text(error)
+                                    .font(.caption)
+                                Spacer()
+                            }
+                            .foregroundStyle(OTTheme.danger)
+                            .padding(10)
+                            .background(OTTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+
+                        if mode == .register {
+                            LabeledField(title: "昵称") {
+                                TextField("例如：阿明", text: $name)
+                                    .textContentType(.nickname)
+                                    .textInputAutocapitalization(.never)
+                            }
+                        }
+
+                        LabeledField(title: "邮箱") {
+                            TextField(text: $email, prompt: Text(verbatim: "you@example.com")) {
+                                EmptyView()
+                            }
+                            .keyboardType(.emailAddress)
+                            .textContentType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("auth.emailField")
+                        }
+
+                        LabeledField(title: "密码") {
+                            SecureField(mode == .register ? "至少 6 位密码" : "输入密码", text: $password)
+                                .textContentType(mode == .register ? .newPassword : .password)
+                                .accessibilityIdentifier("auth.passwordField")
+                        }
+
+                        LabeledField(title: mode == .register ? "组织邀请码（可选）" : "组织邀请码（登录后自动加入，可选）") {
+                            TextField("例如：ABCD1234", text: $inviteCode)
+                                .font(.body.monospaced())
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .onChange(of: inviteCode) { _, newVal in
+                                    scheduleInvitePreview(code: newVal)
+                                }
+                        }
+
+                        Button {
+                            Task { await submit() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if isSubmitting {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "lock.fill")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                Text(isSubmitting ? "处理中…" : (mode == .register ? "注册并进入空间" : "登录"))
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .disabled(isSubmitting || email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty || (mode == .register && name.trimmingCharacters(in: .whitespaces).isEmpty))
+                        .accessibilityIdentifier("auth.submitButton")
+                        .padding(.top, 4)
+
+                        if mode == .login && !appState.allowRegistration && inviteCode.isEmpty {
+                            Text("当前站点仅限受邀注册，输入组织邀请码后可切换至注册。")
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkTertiary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .otCard(padding: 18, cornerRadius: 22)
+
+                    // Collapsible Server Origin Configurator (Production / Local Dev)
+                    VStack(spacing: 10) {
+                        Button {
+                            withAnimation(.spring(duration: 0.25)) {
+                                showServerConfig.toggle()
+                                originDraft = appState.serverOrigin
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "server.rack")
+                                Text(verbatim: "服务器：\(appState.serverOrigin)")
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Image(systemName: showServerConfig ? "chevron.up" : "chevron.down")
+                            }
+                            .font(.caption.monospaced())
+                            .foregroundStyle(OTTheme.inkSecondary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+
+                        if showServerConfig {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("自定义部署地址")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(OTTheme.inkSecondary)
+
+                                TextField(text: $originDraft, prompt: Text(verbatim: "https://trips.yokumi.cn")) {
+                                    EmptyView()
+                                }
+                                    .font(.footnote.monospaced())
+                                    .keyboardType(.URL)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .padding(10)
+                                    .background(OTTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(OTTheme.border))
+
+                                HStack(spacing: 8) {
+                                    Button("生产环境") {
+                                        originDraft = ServerConfig.productionOrigin
+                                    }
+                                    .buttonStyle(.glass)
+                                    .controlSize(.small)
+
+                                    Button("本地开发") {
+                                        originDraft = ServerConfig.localDevOrigin
+                                    }
+                                    .buttonStyle(.glass)
+                                    .controlSize(.small)
+
+                                    Spacer()
+
+                                    Button(testingHealth ? "检测中…" : "测试并应用") {
+                                        Task { await applyOrigin() }
+                                    }
+                                    .buttonStyle(.glassProminent)
+                                    .controlSize(.small)
+                                    .disabled(testingHealth)
+                                }
+
+                                if let healthStatus {
+                                    Text(healthStatus)
+                                        .font(.caption2)
+                                        .foregroundStyle(OTTheme.inkSecondary)
+                                }
+                            }
+                            .otCard(padding: 14, cornerRadius: 16)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        }
+                    }
+
+                    Spacer(minLength: 24)
+                }
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 440)
+            }
+        }
+        .onAppear {
+            if !appState.hasUsers {
+                mode = .register
+            }
+            originDraft = appState.serverOrigin
+        }
+    }
+
+    private func scheduleInvitePreview(code: String) {
+        inviteCheckTask?.cancel()
+        let cleaned = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.count >= 6 else {
+            invitePreview = nil
+            return
+        }
+        inviteCheckTask = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            if let preview = try? await appState.api.previewInvite(code: cleaned) {
+                invitePreview = preview
+            } else {
+                invitePreview = nil
+            }
+        }
+    }
+
+    private func applyOrigin() async {
+        guard let normalized = ServerConfig.normalizeOrigin(originDraft) else {
+            healthStatus = "请输入有效的 http:// 或 https:// 地址"
+            return
+        }
+        testingHealth = true
+        healthStatus = nil
+        defer { testingHealth = false }
+        do {
+            let res = try await appState.api.checkHealth(at: normalized)
+            if res.ok {
+                healthStatus = "连接成功，已切换服务器"
+                await appState.switchServerOrigin(normalized)
+            } else {
+                healthStatus = "服务响应异常"
+            }
+        } catch {
+            healthStatus = "连接失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func submit() async {
+        errorMessage = nil
+        isSubmitting = true
+        defer { isSubmitting = false }
+
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCode = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        do {
+            if mode == .register {
+                let res = try await appState.api.register(
+                    email: trimmedEmail,
+                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    password: password,
+                    inviteCode: trimmedCode.isEmpty ? nil : trimmedCode
+                )
+                await appState.completeAuthentication(
+                    user: res.user,
+                    spaces: res.spaces,
+                    token: res.token,
+                    preferredSlug: res.defaultSpaceSlug
+                )
+            } else {
+                let res = try await appState.api.login(email: trimmedEmail, password: password)
+                if !trimmedCode.isEmpty, let token = res.token {
+                    await appState.api.setToken(token)
+                    if let joined = try? await appState.api.acceptInvite(code: trimmedCode) {
+                        await appState.completeAuthentication(
+                            user: res.user,
+                            spaces: joined.spaces,
+                            token: token,
+                            preferredSlug: joined.spaceSlug
+                        )
+                        return
+                    }
+                }
+                await appState.completeAuthentication(
+                    user: res.user,
+                    spaces: res.spaces,
+                    token: res.token
+                )
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct LabeledField<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(OTTheme.inkSecondary)
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(OTTheme.background, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(OTTheme.border, lineWidth: 1)
+                )
+        }
+    }
+}
