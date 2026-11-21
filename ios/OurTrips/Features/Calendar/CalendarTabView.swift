@@ -134,7 +134,7 @@ struct CalendarTabView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    SpaceSwitcherMenu()
+                    SpaceSwitcherMenu(isInToolbar: true)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Picker("视图", selection: $displayMode) {

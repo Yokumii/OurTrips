@@ -2,6 +2,7 @@ import CoreLocation
 import SwiftUI
 
 #if canImport(MapboxMaps)
+import MapboxCommon
 import MapboxMaps
 #endif
 
@@ -17,6 +18,27 @@ struct MapboxTravelMapView: View {
         return false
         #endif
     }
+
+    #if canImport(MapboxMaps)
+    @MainActor
+    private static var hasConfiguredLocalization = false
+
+    /// Configures Mapbox Standard / Standard Satellite basemap language (`zh-Hans`) and worldview (`CN`)
+    /// globally via `MapboxCommon`'s `SettingsService` before the map initializes.
+    @MainActor
+    static func configureLocalizationIfNeeded() {
+        guard !hasConfiguredLocalization else { return }
+        hasConfiguredLocalization = true
+        for storageType: SettingsServiceStorageType in [.persistent, .nonPersistent] {
+            let settings = SettingsServiceFactory.getInstanceFor(storageType)
+            _ = settings.set(key: MapboxCommonSettings.language, value: "zh-Hans")
+            _ = settings.set(key: MapboxCommonSettings.worldview, value: "CN")
+        }
+    }
+    #else
+    @MainActor
+    static func configureLocalizationIfNeeded() {}
+    #endif
 
     let spaceKey: String
     let mapboxToken: String
@@ -89,64 +111,70 @@ struct MapboxTravelMapView: View {
 
     var body: some View {
         let _ = {
+            Self.configureLocalizationIfNeeded()
             if MapboxOptions.accessToken != mapboxToken {
                 MapboxOptions.accessToken = mapboxToken
             }
         }()
 
         GeometryReader { geo in
-            Map(viewport: $viewport) {
-                StyleProjection(name: projection == .globe ? .globe : .mercator)
+            MapReader { proxy in
+                Map(viewport: $viewport) {
+                    StyleProjection(name: projection == .globe ? .globe : .mercator)
 
-                if isPickingCoordinate {
-                    TapInteraction { context in
-                        onPickCoordinate(context.coordinate)
-                        return true
-                    }
-                }
-
-                // Render trip routes with unified solid vs dashed styling (matches Web & VectorFootprintMapView)
-                GeoJSONSource(id: "ourtrips-routes")
-                    .data(.featureCollection(buildRouteFeatureCollection()))
-
-                buildSolidRouteLayer()
-                buildDashedRouteLayer()
-
-                // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
-                ForEvery(places) { place in
-                    let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
-                    let color = OTTheme.placeYearColor(
-                        for: place.id,
-                        moments: moments,
-                        trips: trips,
-                        allYears: availableYears,
-                        selectedYear: selectedYear
-                    )
-                    MapViewAnnotation(coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) {
-                        Button {
-                            if isPickingCoordinate {
-                                onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
-                            } else {
-                                onSelectPlace(place.id)
-                            }
-                        } label: {
-                            PlacePinView(
-                                place: place,
-                                coverMedia: coverMedia(for: place.id),
-                                momentCount: momentCount(for: place.id),
-                                accentColor: color,
-                                isSelected: selectedPlaceId == place.id,
-                                isDimmed: isDimmed
-                            )
+                    if isPickingCoordinate {
+                        TapInteraction { context in
+                            onPickCoordinate(context.coordinate)
+                            return true
                         }
-                        .buttonStyle(.plain)
                     }
-                    .allowOverlap(true)
-                    .variableAnchors([ViewAnnotationAnchorConfig(anchor: .bottom)])
+
+                    // Render trip routes with unified solid vs dashed styling (matches Web & VectorFootprintMapView)
+                    GeoJSONSource(id: "ourtrips-routes")
+                        .data(.featureCollection(buildRouteFeatureCollection()))
+
+                    buildSolidRouteLayer()
+                    buildDashedRouteLayer()
+
+                    // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
+                    ForEvery(places) { place in
+                        let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
+                        let color = OTTheme.placeYearColor(
+                            for: place.id,
+                            moments: moments,
+                            trips: trips,
+                            allYears: availableYears,
+                            selectedYear: selectedYear
+                        )
+                        MapViewAnnotation(coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) {
+                            Button {
+                                if isPickingCoordinate {
+                                    onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
+                                } else {
+                                    onSelectPlace(place.id)
+                                }
+                            } label: {
+                                PlacePinView(
+                                    place: place,
+                                    coverMedia: coverMedia(for: place.id),
+                                    momentCount: momentCount(for: place.id),
+                                    accentColor: color,
+                                    isSelected: selectedPlaceId == place.id,
+                                    isDimmed: isDimmed
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .allowOverlap(true)
+                        .variableAnchors([ViewAnnotationAnchorConfig(anchor: .bottom)])
+                    }
                 }
+                .mapStyle(resolvedMapStyle)
+                .onStyleLoaded { _ in
+                    localizeClassicStyleLabelsIfNeeded(on: proxy.map)
+                }
+                .ignoresSafeArea()
             }
-            .mapStyle(resolvedMapStyle)
-            .ignoresSafeArea()
             .onChange(of: focusRevision) { _, _ in
                 applyCameraTarget(in: geo.size)
             }
@@ -159,6 +187,46 @@ struct MapboxTravelMapView: View {
                 } else {
                     fitInitialCamera(in: geo.size)
                 }
+            }
+        }
+    }
+
+    /// Classic Mapbox styles (`light-v11` / `dark-v11`) hardcode `name_en` in symbol layer `text-field`
+    /// expressions instead of reading `MapboxCommonSettings.language`. Rewrite those symbol expressions
+    /// on style load to prefer `name_zh-Hans` (Mapbox Streets v8 BCP-47 field) with local `name` fallback.
+    private func localizeClassicStyleLabelsIfNeeded(on map: MapboxMap?) {
+        guard (mapStyle == .light || mapStyle == .dark), let map else { return }
+        guard let nameRegex = try? NSRegularExpression(
+            pattern: "\\[\"get\",\\s*\"name_(?:en|ar|de|es|fr|it|ja|ko|pt|ru|vi|zh|zh-Hans|zh-Hant)\"\\]",
+            options: .caseInsensitive
+        ),
+              let abbrRegex = try? NSRegularExpression(
+            pattern: "\\[\"get\",\\s*\"abbr\"\\]",
+            options: .caseInsensitive
+        ) else {
+            return
+        }
+        let replacement = "[\"get\",\"name_zh-Hans\"]"
+
+        for layer in map.allLayerIdentifiers where layer.type == .symbol {
+            let prop = map.layerProperty(for: layer.id, property: "text-field")
+            guard prop.kind == .expression,
+                  let expr = prop.value as? [Any],
+                  let jsonData = try? JSONSerialization.data(withJSONObject: expr),
+                  var jsonString = String(data: jsonData, encoding: .utf8) else {
+                continue
+            }
+
+            let original = jsonString
+            let nameRange = NSRange(location: 0, length: (jsonString as NSString).length)
+            jsonString = nameRegex.stringByReplacingMatches(in: jsonString, options: [], range: nameRange, withTemplate: replacement)
+            let abbrRange = NSRange(location: 0, length: (jsonString as NSString).length)
+            jsonString = abbrRegex.stringByReplacingMatches(in: jsonString, options: [], range: abbrRange, withTemplate: replacement)
+
+            if jsonString != original,
+               let updatedData = jsonString.data(using: .utf8),
+               let updatedExpr = try? JSONSerialization.jsonObject(with: updatedData) {
+                try? map.setLayerProperty(for: layer.id, property: "text-field", value: updatedExpr)
             }
         }
     }
@@ -192,7 +260,7 @@ struct MapboxTravelMapView: View {
     }
 
     private func buildRouteFeatureCollection() -> FeatureCollection {
-        var features: [Feature] = []
+        var features: [MapboxMaps.Feature] = []
         for trip in filteredTrips {
             let colorHex = OTTheme.tripColorHex(for: trip, allYears: availableYears)
             let isFocused = selectedTripId == nil || selectedTripId == trip.id
@@ -204,7 +272,7 @@ struct MapboxTravelMapView: View {
                 let width: Double = isFocused ? (isDashed ? 2.4 : 3.6) : 1.8
                 let opacity: Double = isFocused ? (isDashed ? 0.82 : 0.92) : 0.32
 
-                var feature = Feature(geometry: .lineString(LineString(coords)))
+                var feature = MapboxMaps.Feature(geometry: .lineString(LineString(coords)))
                 feature.properties = [
                     "color": .string(colorHex),
                     "dashed": .number(isDashed ? 1 : 0),

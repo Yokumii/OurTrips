@@ -4,24 +4,24 @@ import SwiftUI
 struct SpaceSwitcherMenu: View {
     @Environment(AppState.self) private var appState
 
+    /// When rendered inside a `NavigationStack` `ToolbarItem`, iOS 26 already supplies a native
+    /// Liquid Glass platter, so omit the extra custom glass capsule to avoid a double frame.
+    var isInToolbar: Bool = false
+
     var body: some View {
         let personal = appState.spaces.filter { $0.type == .personal }
         let orgs = appState.spaces.filter { $0.type == .organization }
         let current = appState.currentSpace
 
-        Menu {
+        let menu = Menu {
             if !personal.isEmpty {
                 Section("个人空间") {
                     ForEach(personal) { space in
-                        Button {
-                            Task { await appState.selectSpace(slug: space.slug) }
-                        } label: {
-                            HStack {
-                                Label(space.name, systemImage: "person.fill")
-                                if space.slug == current?.slug {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
+                        Toggle(isOn: Binding(
+                            get: { space.slug == current?.slug },
+                            set: { _ in Task { await appState.selectSpace(slug: space.slug) } }
+                        )) {
+                            Label(space.name, systemImage: "person.fill")
                         }
                     }
                 }
@@ -32,15 +32,11 @@ struct SpaceSwitcherMenu: View {
                     Text("暂无组织，可在空间设置中新建")
                 } else {
                     ForEach(orgs) { space in
-                        Button {
-                            Task { await appState.selectSpace(slug: space.slug) }
-                        } label: {
-                            HStack {
-                                Label("\(space.name) (\(space.memberCount)人)", systemImage: "person.2.fill")
-                                if space.slug == current?.slug {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
+                        Toggle(isOn: Binding(
+                            get: { space.slug == current?.slug },
+                            set: { _ in Task { await appState.selectSpace(slug: space.slug) } }
+                        )) {
+                            Label("\(space.name) (\(space.memberCount)人)", systemImage: "person.2.fill")
                         }
                     }
                 }
@@ -54,29 +50,53 @@ struct SpaceSwitcherMenu: View {
                 Label("空间设置与成员邀请", systemImage: "gearshape")
             }
         } label: {
-            HStack(spacing: 7) {
-                Image(systemName: (current?.isOrganization ?? false) ? "person.2.fill" : "person.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(OTTheme.background)
-                    .frame(width: 24, height: 24)
-                    .background(OTTheme.ink, in: Circle())
+            if isInToolbar {
+                HStack(spacing: 6) {
+                    Image(systemName: (current?.isOrganization ?? false) ? "person.2.fill" : "person.fill")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(OTTheme.background)
+                        .frame(width: 22, height: 22)
+                        .background(OTTheme.ink, in: Circle())
 
-                Text(current?.name ?? "旅行空间")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(OTTheme.ink)
-                    .lineLimit(1)
+                    Text(current?.name ?? "旅行空间")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(OTTheme.ink)
+                        .lineLimit(1)
 
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(OTTheme.inkSecondary)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(OTTheme.inkSecondary)
+                }
+            } else {
+                HStack(spacing: 7) {
+                    Image(systemName: (current?.isOrganization ?? false) ? "person.2.fill" : "person.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(OTTheme.background)
+                        .frame(width: 24, height: 24)
+                        .background(OTTheme.ink, in: Circle())
+
+                    Text(current?.name ?? "旅行空间")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(OTTheme.ink)
+                        .lineLimit(1)
+
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(OTTheme.inkSecondary)
+                }
+                .padding(.leading, 6)
+                .padding(.trailing, 12)
+                .frame(height: 38)
+                .glassEffect(.regular.interactive(), in: .capsule)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 12)
-            .frame(height: 38)
-            .glassEffect(.regular.interactive(), in: .capsule)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("spaceSwitcher.menu")
+
+        if isInToolbar {
+            menu
+        } else {
+            menu.buttonStyle(.plain)
+        }
     }
 }
 

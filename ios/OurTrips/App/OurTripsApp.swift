@@ -4,6 +4,10 @@ import SwiftUI
 struct OurTripsApp: App {
     @State private var appState = AppState()
 
+    init() {
+        MapboxTravelMapView.configureLocalizationIfNeeded()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootContainerView()

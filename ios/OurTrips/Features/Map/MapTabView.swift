@@ -230,33 +230,27 @@ struct MapTabView: View {
                     // Map Layers / Style Menu
                     Menu {
                         if useMapboxEngine {
-                            Section("底图风格") {
+                            Picker("底图风格", selection: Binding(
+                                get: { appState.mapStyle },
+                                set: { appState.mapStyle = $0 }
+                            )) {
                                 ForEach(MapStyleOption.allCases) { opt in
-                                    Button {
-                                        appState.mapStyle = opt
-                                    } label: {
-                                        HStack {
-                                            Text(opt.label)
-                                            if appState.mapStyle == opt {
-                                                Image(systemName: "checkmark")
-                                            }
-                                        }
-                                    }
+                                    Text(opt.label).tag(opt)
                                 }
                             }
-                            Section("投影与图层") {
+                            .pickerStyle(.inline)
+
+                            Picker("地图投影", selection: Binding(
+                                get: { appState.mapProjection },
+                                set: { appState.mapProjection = $0 }
+                            )) {
                                 ForEach(MapProjectionOption.allCases) { opt in
-                                    Button {
-                                        appState.mapProjection = opt
-                                    } label: {
-                                        HStack {
-                                            Text(opt.label)
-                                            if appState.mapProjection == opt {
-                                                Image(systemName: "checkmark")
-                                            }
-                                        }
-                                    }
+                                    Text(opt.label).tag(opt)
                                 }
+                            }
+                            .pickerStyle(.inline)
+
+                            Section("图层") {
                                 Toggle("3D 建筑", isOn: Binding(
                                     get: { appState.mapShow3DBuildings },
                                     set: { appState.mapShow3DBuildings = $0 }

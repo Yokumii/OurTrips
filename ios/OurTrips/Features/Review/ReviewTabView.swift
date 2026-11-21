@@ -293,7 +293,7 @@ struct ReviewTabView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    SpaceSwitcherMenu()
+                    SpaceSwitcherMenu(isInToolbar: true)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

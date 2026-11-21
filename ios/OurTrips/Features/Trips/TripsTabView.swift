@@ -87,7 +87,7 @@ struct TripsTabView: View {
             .searchable(text: $searchText, prompt: "搜索旅程名称或简介")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    SpaceSwitcherMenu()
+                    SpaceSwitcherMenu(isInToolbar: true)
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
