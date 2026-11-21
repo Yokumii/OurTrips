@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "ourtrips-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "989ed0a4-1c15-4f2a-b475-a5622c3b2677",
       "migrations_dir": "migrations"
     }
   ],
@@ -23,7 +23,13 @@
     }
   ],
   "vars": {
-    "ALLOW_REGISTRATION": "true",
+    "ALLOW_REGISTRATION": "invite_only",
     "DIVISIONS_URL": "https://geo.datav.aliyun.com/areas_v3/bound"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "trips.yokumi.cn",
+      "custom_domain": true
+    }
+  ]
 }
