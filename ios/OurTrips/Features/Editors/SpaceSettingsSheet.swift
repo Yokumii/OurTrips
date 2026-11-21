@@ -157,7 +157,7 @@ struct SpaceSettingsSheet: View {
             Section("空间成员（\(members.count)）") {
                 ForEach(members) { mem in
                     HStack(spacing: 10) {
-                        AuthorAvatarView(name: mem.name, hexColor: mem.avatarColor, size: 30)
+                        AuthorAvatarView(name: mem.name, hexColor: mem.avatarColor, email: mem.email, size: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(mem.name)

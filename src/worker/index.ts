@@ -4,6 +4,7 @@ import * as schema from './db/schema.ts'
 import type { AppEnv } from './env.ts'
 import { attachUser } from './middleware/auth.ts'
 import { authRoutes } from './routes/auth.ts'
+import { avatarRoutes } from './routes/avatar.ts'
 import { contentRoutes } from './routes/content.ts'
 import { fragmentRoutes } from './routes/fragments.ts'
 import { spaceRoutes } from './routes/spaces.ts'
@@ -23,6 +24,7 @@ export function createApp() {
   app.get('/api/health', (c) => c.json({ ok: true, service: 'ourtrips' }))
 
   app.route('/api/auth', authRoutes)
+  app.route('/api/avatar', avatarRoutes)
   app.route('/api/spaces', spaceRoutes)
   app.route('/api/spaces', contentRoutes)
   app.route('/api/spaces', fragmentRoutes)

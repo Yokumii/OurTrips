@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { YEAR_COLORS } from '../../shared/geo.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 import {
   BILL_CATEGORIES,
   PLACE_KINDS,
@@ -1166,12 +1167,12 @@ export function SpaceSettingsModal({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                        <span
-                          className="author-dot"
-                          style={{ width: '1.7rem', height: '1.7rem', background: m.avatarColor }}
-                        >
-                          {m.name.slice(0, 1)}
-                        </span>
+                        <UserAvatar
+                          name={m.name}
+                          color={m.avatarColor}
+                          email={m.email}
+                          style={{ width: '1.7rem', height: '1.7rem' }}
+                        />
                         <div>
                           <div style={{ fontSize: '0.86rem', fontWeight: 500 }}>{m.name}</div>
                           <div style={{ fontSize: '0.74rem', color: 'var(--color-tx-3)' }}>{m.email}</div>

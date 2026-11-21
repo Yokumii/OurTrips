@@ -272,25 +272,51 @@ struct OTSecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Reusable circular author avatar with initial character and warm border.
+/// Reusable circular author avatar that automatically loads a cached QQ avatar when `email`
+/// is a numeric QQ email (`<qq>@qq.com`), falling back cleanly to initial character + color fill.
 struct AuthorAvatarView: View {
     let name: String
     let hexColor: String
+    var email: String? = nil
     var size: CGFloat = 24
     var showBorder: Bool = true
+    var preloadedImage: UIImage? = nil
+
+    @State private var loadedImage: UIImage?
 
     var body: some View {
         let initial = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
-        Text(initial.isEmpty ? "?" : initial)
-            .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Color(hexString: hexColor, fallback: OTTheme.ink), in: Circle())
-            .overlay {
-                if showBorder {
-                    Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1)
-                }
+        let resolvedImage = preloadedImage ?? loadedImage ?? AvatarImageLoader.cachedImage(for: email)
+
+        ZStack {
+            if let resolvedImage {
+                Image(uiImage: resolvedImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Text(initial.isEmpty ? "?" : initial)
+                    .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(Color(hexString: hexColor, fallback: OTTheme.ink), in: Circle())
             }
+        }
+        .frame(width: size, height: size)
+        .overlay {
+            if showBorder {
+                Circle().strokeBorder(.white.opacity(0.65), lineWidth: 1)
+            }
+        }
+        .task(id: email) {
+            guard preloadedImage == nil else { return }
+            if let cached = AvatarImageLoader.cachedImage(for: email) {
+                loadedImage = cached
+                return
+            }
+            loadedImage = await AvatarImageLoader.shared.load(email: email)
+        }
     }
 }
 

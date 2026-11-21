@@ -209,6 +209,20 @@ final class AppState {
         Dictionary(uniqueKeysWithValues: (snapshot?.trips ?? []).map { ($0.id, $0) })
     }
 
+    var membersById: [String: SpaceMemberDTO] {
+        Dictionary(uniqueKeysWithValues: (snapshot?.members ?? []).map { ($0.userId, $0) })
+    }
+
+    func memberEmail(for userId: String) -> String? {
+        if let member = membersById[userId] {
+            return member.email
+        }
+        if user?.id == userId {
+            return user?.email
+        }
+        return nil
+    }
+
     var availableYears: [Int] {
         guard let snapshot else { return [] }
         var set = Set<Int>()

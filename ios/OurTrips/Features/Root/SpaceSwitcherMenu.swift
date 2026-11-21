@@ -109,6 +109,7 @@ struct SpaceSwitcherMenu: View {
 /// Compact user avatar glass menu for quick access to settings, new trip, and logout.
 struct UserAvatarMenu: View {
     @Environment(AppState.self) private var appState
+    @State private var loadedAvatar: UIImage?
 
     var body: some View {
         Menu {
@@ -145,12 +146,34 @@ struct UserAvatarMenu: View {
             }
         } label: {
             if let user = appState.user {
-                AuthorAvatarView(name: user.name, hexColor: user.avatarColor, size: 34, showBorder: false)
-                    .padding(2)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                let resolvedImage = loadedAvatar ?? AvatarImageLoader.cachedImage(for: user.email)
+                if let resolvedImage {
+                    Image(uiImage: resolvedImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 38, height: 38)
+                        .clipShape(Circle())
+                        .shadow(color: .black.opacity(0.14), radius: 5, y: 2)
+                } else {
+                    let initial = String(user.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+                    let avatarColor = Color(hexString: user.avatarColor, fallback: OTTheme.ink)
+                    Text(initial.isEmpty ? "?" : initial)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .glassEffect(.regular.tint(avatarColor).interactive(), in: .circle)
+                }
             }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("userAvatar.menu")
+        .task(id: appState.user?.email) {
+            let email = appState.user?.email
+            if let cached = AvatarImageLoader.cachedImage(for: email) {
+                loadedAvatar = cached
+                return
+            }
+            loadedAvatar = await AvatarImageLoader.shared.load(email: email)
+        }
     }
 }

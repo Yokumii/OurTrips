@@ -27,6 +27,7 @@ import {
   walkLine,
 } from '../../shared/geo.ts'
 import type { MomentDTO, PlaceDTO, TripDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 
 export interface MapSettingsState {
   style: 'standard' | 'faded' | 'monochrome' | 'classic'
@@ -102,6 +103,7 @@ interface MapStageProps {
   places: PlaceDTO[]
   trips: TripDTO[]
   moments: MomentDTO[]
+  memberEmailsById?: Map<string, string>
   selectedPlaceId: string | null
   selectedTripId: string | null
   hoveredTripId: string | null
@@ -128,6 +130,7 @@ export function MapStage({
   places,
   trips,
   moments,
+  memberEmailsById,
   selectedPlaceId,
   selectedTripId,
   hoveredTripId,
@@ -1078,9 +1081,11 @@ export function MapStage({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <span className="author-pill" style={{ fontSize: '0.75rem', color: 'var(--color-tx-2)' }}>
-                <span className="author-dot" style={{ background: currentStop.authorAvatarColor }}>
-                  {currentStop.authorName.slice(0, 1)}
-                </span>
+                <UserAvatar
+                  name={currentStop.authorName}
+                  color={currentStop.authorAvatarColor}
+                  email={memberEmailsById?.get(currentStop.authorId)}
+                />
                 {currentStop.authorName}
               </span>
               {currentStop.cost?.amount && (

@@ -1,10 +1,12 @@
 import { Edit3, MapPin, Plus, Trash2, X } from 'lucide-react'
 import { formatCurrency, formatDateZh, formatTimeHM } from '../../shared/geo.ts'
 import { PLACE_KINDS, type MomentDTO, type PlaceDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 
 interface PlaceDrawerProps {
   place: PlaceDTO
   moments: MomentDTO[]
+  memberEmailsById?: Map<string, string>
   isOrganization: boolean
   currentUserId: string
   isAdmin: boolean
@@ -27,6 +29,7 @@ function verdictLabel(kind: 'food' | 'general', verdict?: 'good' | 'ok' | 'bad')
 export function PlaceDrawer({
   place,
   moments,
+  memberEmailsById,
   isOrganization,
   currentUserId,
   isAdmin,
@@ -111,9 +114,11 @@ export function PlaceDrawer({
                   <div className="chat-bubble__author">
                     <span className="author-pill">
                       {isOrganization && (
-                        <span className="author-dot" style={{ background: m.authorAvatarColor }}>
-                          {m.authorName.slice(0, 1)}
-                        </span>
+                        <UserAvatar
+                          name={m.authorName}
+                          color={m.authorAvatarColor}
+                          email={memberEmailsById?.get(m.authorId)}
+                        />
                       )}
                       <span>{isOrganization ? m.authorName : formatDateZh(m.dateKey, true)}</span>
                       {isOrganization && (

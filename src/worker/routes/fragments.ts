@@ -1,5 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { getQQAvatarProxyPath } from '../../shared/avatar.ts'
 import {
   countDaysInclusive,
   formatCurrency,
@@ -92,10 +93,14 @@ function renderCostRow(cost: CostInfo | null): string {
   </div>`
 }
 
-function renderAuthorHeader(m: MomentDTO, isOrg: boolean): string {
+function renderAuthorHeader(m: MomentDTO, isOrg: boolean, authorEmail?: string): string {
   if (!isOrg) return ''
+  const avatarUrl = getQQAvatarProxyPath(authorEmail)
+  const avatarImg = avatarUrl
+    ? `<img class="ourtrips-frag-dot__img" src="${esc(avatarUrl)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />`
+    : ''
   return `<div class="ourtrips-frag-author">
-    <span class="ourtrips-frag-dot" style="background:${esc(m.authorAvatarColor)}">${esc(m.authorName.slice(0, 1))}</span>
+    <span class="ourtrips-frag-dot" style="background:${esc(m.authorAvatarColor)}">${esc(m.authorName.slice(0, 1))}${avatarImg}</span>
     <span>${esc(m.authorName)}</span>
   </div>`
 }
@@ -109,6 +114,7 @@ function renderMomentEntryHtml(
     isOrg: boolean
     canEdit: boolean
     showPlaceLink?: boolean
+    authorEmail?: string
   },
 ): string {
   const time = formatTimeHM(m.occurredAt)
@@ -131,7 +137,7 @@ function renderMomentEntryHtml(
 
   return `<article class="moment-entry">
     <header class="moment-entry__meta">
-      ${renderAuthorHeader(m, opts.isOrg)}
+      ${renderAuthorHeader(m, opts.isOrg, opts.authorEmail)}
       <time datetime="${esc(m.occurredAt)}">${esc(dateLabel)}${time ? ` ${esc(time)}` : ''}</time>
       ${placeLink}
       ${tripLink}
@@ -152,6 +158,7 @@ async function loadSpaceCore(db: AppEnv['Variables']['db'], spaceId: string, spa
         moment: moments,
         authorName: users.name,
         authorAvatarColor: users.avatarColor,
+        authorEmail: users.email,
       })
       .from(moments)
       .innerJoin(users, eq(moments.authorId, users.id))
@@ -197,13 +204,19 @@ async function loadSpaceCore(db: AppEnv['Variables']['db'], spaceId: string, spa
     mediaByMoment.set(m.momentId, list)
   }
 
-  const momentDTOs: MomentDTO[] = momentRows.map(({ moment, authorName, authorAvatarColor }) => ({
-    ...moment,
-    authorName,
-    authorAvatarColor,
-    cost: moment.costJson ? (JSON.parse(moment.costJson) as CostInfo) : null,
-    media: mediaByMoment.get(moment.id) ?? [],
-  }))
+  const authorEmailByUserId = new Map<string, string>()
+  const momentDTOs: MomentDTO[] = momentRows.map(
+    ({ moment, authorName, authorAvatarColor, authorEmail }) => {
+      authorEmailByUserId.set(moment.authorId, authorEmail)
+      return {
+        ...moment,
+        authorName,
+        authorAvatarColor,
+        cost: moment.costJson ? (JSON.parse(moment.costJson) as CostInfo) : null,
+        media: mediaByMoment.get(moment.id) ?? [],
+      }
+    },
+  )
 
   const billDTOs: BillDTO[] = billRows.map(({ bill, authorName, authorAvatarColor }) => ({
     ...bill,
@@ -211,7 +224,7 @@ async function loadSpaceCore(db: AppEnv['Variables']['db'], spaceId: string, spa
     authorAvatarColor,
   }))
 
-  return { placeDTOs, placesById, tripRows, momentDTOs, billDTOs }
+  return { placeDTOs, placesById, tripRows, momentDTOs, billDTOs, authorEmailByUserId }
 }
 
 // ── 1. Place Drawer HTML Fragment ───────────────────────────────────────────
@@ -220,7 +233,7 @@ fragmentRoutes.get('/:slug/fragments/place/:placeId', async (c) => {
   const space = c.get('space')!
   const user = c.get('user')!
   const placeId = c.req.param('placeId')
-  const { placesById, tripRows, momentDTOs } = await loadSpaceCore(c.get('db'), space.id, space.slug)
+  const { placesById, tripRows, momentDTOs, authorEmailByUserId } = await loadSpaceCore(c.get('db'), space.id, space.slug)
   const place = placesById.get(placeId)
   if (!place) return c.html('<p class="trip-map-drawer__message">找不到该地点。</p>', 404)
 
@@ -257,6 +270,7 @@ fragmentRoutes.get('/:slug/fragments/place/:placeId', async (c) => {
               isOrg,
               canEdit: isAdmin || m.authorId === user.id,
               showPlaceLink: false,
+              authorEmail: authorEmailByUserId.get(m.authorId),
             }),
           )
           .join('')
@@ -271,7 +285,7 @@ fragmentRoutes.get('/:slug/fragments/trip/:tripId', async (c) => {
   const user = c.get('user')!
   const tripId = c.req.param('tripId')
   const db = c.get('db')
-  const { placesById, tripRows, momentDTOs, billDTOs } = await loadSpaceCore(
+  const { placesById, tripRows, momentDTOs, billDTOs, authorEmailByUserId } = await loadSpaceCore(
     db,
     space.id,
     space.slug,
@@ -417,7 +431,7 @@ fragmentRoutes.get('/:slug/fragments/trip/:tripId', async (c) => {
               <div class="chat-bubble__body">
                 ${renderMomentGallery(m.media, 3)}
                 <div class="chat-bubble__content">
-                  ${renderAuthorHeader(m, isOrg)}
+                  ${renderAuthorHeader(m, isOrg, authorEmailByUserId.get(m.authorId))}
                   <div class="chat-moment__words ${!m.text.trim() ? 'chat-moment__words--empty' : ''}" style="--chat-foot: ${esc(footSpace)}">
                     ${m.text ? `<p>${esc(m.text).replaceAll('\n', '<br />')}</p>` : ''}
                     <div class="chat-moment__foot">
@@ -485,7 +499,7 @@ fragmentRoutes.get('/:slug/fragments/moments/:year', async (c) => {
   const year = Number(c.req.param('year'))
   if (!Number.isFinite(year)) return c.html('', 400)
 
-  const { placesById, tripRows, momentDTOs } = await loadSpaceCore(c.get('db'), space.id, space.slug)
+  const { placesById, tripRows, momentDTOs, authorEmailByUserId } = await loadSpaceCore(c.get('db'), space.id, space.slug)
   const isOrg = space.type === 'organization'
   const isAdmin = space.role === 'owner' || space.role === 'admin'
   const mapBase = `/s/${encodeURIComponent(space.slug)}/map`
@@ -537,6 +551,7 @@ fragmentRoutes.get('/:slug/fragments/moments/:year', async (c) => {
                 isOrg,
                 canEdit: isAdmin || m.authorId === user.id,
                 showPlaceLink: true,
+                authorEmail: authorEmailByUserId.get(m.authorId),
               }),
             )
             .join('')}

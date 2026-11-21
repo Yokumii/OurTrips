@@ -3,6 +3,7 @@ import { domToPng } from 'modern-screenshot'
 import { Download, Users } from 'lucide-react'
 import { formatDateZh } from '../../shared/geo.ts'
 import type { BillDTO, MomentDTO, PlaceDTO, SpaceMemberDTO, TripDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 import { buildFogOfWar, type FogRegions } from '../../vendor/trip-map/index.ts'
 import { buildRouteGlyph, buildYearMap, type TripLine } from '../lib/year-map.ts'
 
@@ -466,9 +467,9 @@ export function ReviewView({
   // Organization Member Contributions
   const memberStats = useMemo(() => {
     if (!isOrganization) return []
-    const map = new Map<string, { name: string; color: string; moments: number; photos: number; spend: number }>()
+    const map = new Map<string, { name: string; color: string; email: string; moments: number; photos: number; spend: number }>()
     for (const mem of members) {
-      map.set(mem.userId, { name: mem.name, color: mem.avatarColor, moments: 0, photos: 0, spend: 0 })
+      map.set(mem.userId, { name: mem.name, color: mem.avatarColor, email: mem.email, moments: 0, photos: 0, spend: 0 })
     }
     for (const m of filteredMoments) {
       const entry = map.get(m.authorId)
@@ -900,9 +901,7 @@ export function ReviewView({
                   }
                 >
                   <span className="year-cities__name" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span className="author-dot" style={{ background: ms.color }}>
-                      {ms.name.slice(0, 1)}
-                    </span>
+                    <UserAvatar name={ms.name} color={ms.color} email={ms.email} />
                     {ms.name}
                   </span>
                   <span className="year-cities__bar" />

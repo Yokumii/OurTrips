@@ -208,6 +208,16 @@ export function App() {
     () => new Map((snapshot?.trips ?? []).map((t) => [t.id, t])),
     [snapshot?.trips],
   )
+  const memberEmailsById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const m of snapshot?.members ?? []) {
+      map.set(m.userId, m.email)
+    }
+    if (user) {
+      map.set(user.id, user.email)
+    }
+    return map
+  }, [snapshot?.members, user])
 
   async function handleSeedDemo() {
     if (!activeSlug) return
@@ -365,6 +375,7 @@ export function App() {
               places={snapshot.places}
               trips={snapshot.trips}
               moments={snapshot.moments}
+              memberEmailsById={memberEmailsById}
               selectedPlaceId={selectedPlaceId}
               selectedTripId={selectedTripId}
               hoveredTripId={hoveredTripId}
@@ -419,6 +430,7 @@ export function App() {
                 moments={snapshot.moments}
                 bills={snapshot.bills}
                 placesById={placesById}
+                memberEmailsById={memberEmailsById}
                 isOrganization={isOrganization}
                 currentUserId={user.id}
                 isAdmin={isAdmin}
@@ -462,6 +474,7 @@ export function App() {
               <PlaceDrawer
                 place={selectedPlace}
                 moments={snapshot.moments.filter((m) => m.placeId === selectedPlace.id)}
+                memberEmailsById={memberEmailsById}
                 isOrganization={isOrganization}
                 currentUserId={user.id}
                 isAdmin={isAdmin}
@@ -490,6 +503,7 @@ export function App() {
           bills={snapshot.bills}
           trips={snapshot.trips}
           placesById={placesById}
+          memberEmailsById={memberEmailsById}
           isOrganization={isOrganization}
           initialDateKey={calendarFocusDate}
           onAddMomentForDate={(dateKey) => setMomentEditor({ open: true, defaultDateKey: dateKey })}

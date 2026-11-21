@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Plus, Receipt, X } from 'lucide-react'
 import { formatCurrency, formatDateZh, formatTimeHM } from '../../shared/geo.ts'
 import type { BillDTO, MomentDTO, PlaceDTO, TripDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 import { createDrawer, createScrollArea, type Drawer } from '../../vendor/drawer/index.ts'
 import {
   getChinaCalendarDay,
@@ -14,6 +15,7 @@ interface CalendarViewProps {
   bills: BillDTO[]
   trips: TripDTO[]
   placesById: Map<string, PlaceDTO>
+  memberEmailsById?: Map<string, string>
   isOrganization: boolean
   initialDateKey?: string | null
   onAddMomentForDate: (dateKey: string) => void
@@ -52,6 +54,7 @@ export function CalendarView({
   bills,
   trips,
   placesById,
+  memberEmailsById,
   isOrganization,
   initialDateKey,
   onAddMomentForDate,
@@ -462,9 +465,11 @@ export function CalendarView({
                           <header className="moment-entry__meta">
                             {isOrganization && (
                               <span className="author-pill">
-                                <span className="author-dot" style={{ background: m.authorAvatarColor }}>
-                                  {m.authorName.slice(0, 1)}
-                                </span>
+                                <UserAvatar
+                                  name={m.authorName}
+                                  color={m.authorAvatarColor}
+                                  email={memberEmailsById?.get(m.authorId)}
+                                />
                                 {m.authorName}
                               </span>
                             )}
@@ -647,9 +652,11 @@ export function CalendarView({
                         <div className="chat-bubble__author">
                           <span className="author-pill">
                             {isOrganization && (
-                              <span className="author-dot" style={{ background: m.authorAvatarColor }}>
-                                {m.authorName.slice(0, 1)}
-                              </span>
+                              <UserAvatar
+                                name={m.authorName}
+                                color={m.authorAvatarColor}
+                                email={memberEmailsById?.get(m.authorId)}
+                              />
                             )}
                             <span>{isOrganization ? m.authorName : formatTimeHM(m.occurredAt)}</span>
                             {isOrganization && (

@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { SpaceDTO, UserDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 
 export type AppView = 'map' | 'trips' | 'calendar' | 'review'
 
@@ -230,14 +231,23 @@ export function TopBar({
             }}
             title={user.name}
             style={{
-              background: user.avatarColor,
-              color: '#ffffff',
+              background: 'transparent',
               borderColor: 'rgba(255,255,255,0.65)',
-              fontWeight: 700,
-              fontSize: '0.8rem',
+              overflow: 'hidden',
+              padding: 0,
             }}
           >
-            {user.name.slice(0, 1).toUpperCase()}
+            <UserAvatar
+              name={user.name}
+              color={user.avatarColor}
+              email={user.email}
+              uppercase
+              style={{
+                width: '100%',
+                height: '100%',
+                fontSize: '0.8rem',
+              }}
+            />
           </button>
 
           {userMenuOpen && (

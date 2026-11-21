@@ -1225,7 +1225,7 @@ struct ReviewTabView: View {
                         let share = max(0.06, Double(row.moments) / Double(maxMoments))
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(spacing: 10) {
-                                AuthorAvatarView(name: row.member.name, hexColor: row.member.avatarColor, size: 32)
+                                AuthorAvatarView(name: row.member.name, hexColor: row.member.avatarColor, email: row.member.email, size: 32)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.member.name)
                                         .font(.subheadline.weight(.semibold))
@@ -1341,6 +1341,7 @@ struct ReviewTabView: View {
         }
 
         let preloadedImages = await preloadRasterImages(paths: Array(thumbPaths))
+        let preloadedAvatars = await preloadMemberAvatars(emails: memberRows.map(\.member.email))
 
         let exportView = ReviewLongImageExportView(
             spaceName: space?.name ?? "OurTrips",
@@ -1364,7 +1365,8 @@ struct ReviewTabView: View {
             foodCitiesCount: menu.citiesCount,
             foodCourses: menu.courses,
             memberRows: memberRows,
-            preloadedImages: preloadedImages
+            preloadedImages: preloadedImages,
+            preloadedAvatars: preloadedAvatars
         )
 
         let renderer = ImageRenderer(content: exportView)
@@ -1390,6 +1392,24 @@ struct ReviewTabView: View {
             }
             for await (path, img) in group {
                 if let img { map[path] = img }
+            }
+        }
+        return map
+    }
+
+    private func preloadMemberAvatars(emails: [String]) async -> [String: UIImage] {
+        let unique = Array(Set(emails.filter { !$0.isEmpty }))
+        guard !unique.isEmpty else { return [:] }
+        var map: [String: UIImage] = [:]
+        await withTaskGroup(of: (String, UIImage?).self) { group in
+            for email in unique {
+                group.addTask {
+                    let img = await AvatarImageLoader.shared.load(email: email)
+                    return (email, img)
+                }
+            }
+            for await (email, img) in group {
+                if let img { map[email] = img }
             }
         }
         return map
@@ -2088,6 +2108,7 @@ private struct ReviewLongImageExportView: View {
     let foodCourses: [ReviewTabView.FoodCourse]
     let memberRows: [ReviewTabView.MemberContributionRow]
     let preloadedImages: [String: UIImage]
+    let preloadedAvatars: [String: UIImage]
 
     private let paperBg = Color(hex: 0xFDFDFC)
     private let cardBg = Color(hex: 0xFFFFFF)
@@ -2497,7 +2518,13 @@ private struct ReviewLongImageExportView: View {
                             let share = max(0.06, Double(row.moments) / Double(maxMoments))
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack(spacing: 8) {
-                                    AuthorAvatarView(name: row.member.name, hexColor: row.member.avatarColor, size: 28)
+                                    AuthorAvatarView(
+                                        name: row.member.name,
+                                        hexColor: row.member.avatarColor,
+                                        email: row.member.email,
+                                        size: 28,
+                                        preloadedImage: preloadedAvatars[row.member.email]
+                                    )
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(row.member.name)
                                             .font(.caption.weight(.semibold))

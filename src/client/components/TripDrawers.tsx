@@ -18,6 +18,7 @@ import {
   formatTimeHM,
 } from '../../shared/geo.ts'
 import type { BillDTO, MomentDTO, PlaceDTO, TripDTO } from '../../shared/types.ts'
+import { UserAvatar } from './UserAvatar.tsx'
 
 // ── Trip List Drawer ────────────────────────────────────────────────────────
 
@@ -174,6 +175,7 @@ interface TripDetailsDrawerProps {
   moments: MomentDTO[]
   bills: BillDTO[]
   placesById: Map<string, PlaceDTO>
+  memberEmailsById?: Map<string, string>
   isOrganization: boolean
   currentUserId: string
   isAdmin: boolean
@@ -204,6 +206,7 @@ export function TripDetailsDrawer({
   moments,
   bills,
   placesById,
+  memberEmailsById,
   isOrganization,
   currentUserId,
   isAdmin,
@@ -501,12 +504,11 @@ export function TripDetailsDrawer({
                         {isOrganization && (
                           <div className="chat-bubble__author">
                             <span className="author-pill">
-                              <span
-                                className="author-dot"
-                                style={{ background: m.authorAvatarColor }}
-                              >
-                                {m.authorName.slice(0, 1)}
-                              </span>
+                              <UserAvatar
+                                name={m.authorName}
+                                color={m.authorAvatarColor}
+                                email={memberEmailsById?.get(m.authorId)}
+                              />
                               {m.authorName}
                             </span>
                             <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--color-tx-3)' }}>

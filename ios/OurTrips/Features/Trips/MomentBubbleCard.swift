@@ -142,7 +142,12 @@ struct TripChatMomentBubble: View {
                 // Organization author row
                 if isOrganization {
                     HStack(spacing: 6) {
-                        AuthorAvatarView(name: moment.authorName, hexColor: moment.authorAvatarColor, size: 18)
+                        AuthorAvatarView(
+                            name: moment.authorName,
+                            hexColor: moment.authorAvatarColor,
+                            email: appState.memberEmail(for: moment.authorId),
+                            size: 18
+                        )
                         Text(moment.authorName)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(OTTheme.inkSecondary)
@@ -247,6 +252,8 @@ struct TripChatMomentBubble: View {
 /// Shared bill row body reused by both `TripChatBillBubble` (Trip chat layout)
 /// and `EditorialBillCard` (Calendar full-width agenda layout).
 struct BillContentBody: View {
+    @Environment(AppState.self) private var appState
+
     let bill: BillDTO
     let isOrganization: Bool
     let canDelete: Bool
@@ -275,7 +282,12 @@ struct BillContentBody: View {
 
             HStack(spacing: 6) {
                 if isOrganization {
-                    AuthorAvatarView(name: bill.authorName, hexColor: bill.authorAvatarColor, size: 18)
+                    AuthorAvatarView(
+                        name: bill.authorName,
+                        hexColor: bill.authorAvatarColor,
+                        email: appState.memberEmail(for: bill.authorId),
+                        size: 18
+                    )
                     Text(bill.authorName)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(OTTheme.inkSecondary)
@@ -393,7 +405,12 @@ struct EditorialMomentCard: View {
             // Header
             HStack(spacing: 8) {
                 if isOrganization {
-                    AuthorAvatarView(name: moment.authorName, hexColor: moment.authorAvatarColor, size: 22)
+                    AuthorAvatarView(
+                        name: moment.authorName,
+                        hexColor: moment.authorAvatarColor,
+                        email: appState.memberEmail(for: moment.authorId),
+                        size: 22
+                    )
                     Text(moment.authorName)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(OTTheme.ink)
