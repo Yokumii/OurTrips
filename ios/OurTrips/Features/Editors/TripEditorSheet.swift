@@ -30,6 +30,7 @@ struct TripEditorSheet: View {
                             .font(.footnote)
                             .foregroundStyle(OTTheme.danger)
                     }
+                    .otFormSurfaceRow()
                 }
 
                 Section("基本信息") {
@@ -45,6 +46,7 @@ struct TripEditorSheet: View {
                     TextField("简介（可选）", text: $descriptionText, axis: .vertical)
                         .lineLimit(2...5)
                 }
+                .otFormSurfaceRow()
 
                 Section("路线主题色") {
                     HStack(spacing: 12) {
@@ -66,6 +68,7 @@ struct TripEditorSheet: View {
                     }
                     .padding(.vertical, 4)
                 }
+                .otFormSurfaceRow()
 
                 if places.count >= 2 {
                     Section {
@@ -112,8 +115,10 @@ struct TripEditorSheet: View {
                     } header: {
                         Text("特殊交通段")
                     }
+                    .otFormSurfaceRow()
                 }
             }
+            .otEditorialForm()
             .navigationTitle(editingTrip == nil ? String(localized: "创建新旅程") : String(localized: "编辑旅程"))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(isSaving)

@@ -312,23 +312,27 @@ struct ReviewTabView: View {
 
                             reviewHeroSection
 
-                            if isLife {
-                                lifeYearRowsSection
-                            } else if let yr = selectedYear {
-                                yearMosaicSection(year: yr)
-                                yearHighlightsSection
-                            }
+                            if filteredMoments.isEmpty && filteredTrips.isEmpty {
+                                reviewEmptyStateCard
+                            } else {
+                                if isLife {
+                                    lifeYearRowsSection
+                                } else if let yr = selectedYear {
+                                    yearMosaicSection(year: yr)
+                                    yearHighlightsSection
+                                }
 
-                            footprintMapSection
+                                footprintMapSection
 
-                            if !filteredTrips.isEmpty {
-                                tripRouteCardsSection
-                            }
+                                if !filteredTrips.isEmpty {
+                                    tripRouteCardsSection
+                                }
 
-                            foodMenuSection
+                                foodMenuSection
 
-                            if appState.currentSpace?.isOrganization == true {
-                                memberContributionsSection
+                                if appState.currentSpace?.isOrganization == true {
+                                    memberContributionsSection
+                                }
                             }
                         }
                         .padding(.horizontal, 16)
@@ -642,6 +646,33 @@ struct ReviewTabView: View {
         }
     }
 
+    private var reviewEmptyStateCard: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(OTTheme.inkTertiary)
+            Text("还没有可回顾的旅行记录")
+                .font(.headline)
+                .foregroundStyle(OTTheme.ink)
+            Text("记录下第一张照片或旅程后，这里会自动生成年度日历墙、足迹版图与专属菜单。")
+                .font(.caption)
+                .foregroundStyle(OTTheme.inkSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+            Button {
+                appState.openNewMoment()
+            } label: {
+                Label("记一笔", systemImage: "square.and.pencil")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 18))
+            .disabled(!appState.isActiveSpaceReady)
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .otCard(padding: 24, cornerRadius: 20)
+    }
+
     // MARK: - Single Year Highlights (Web-aligned Collage Artwork Cards)
 
     @ViewBuilder
@@ -650,14 +681,66 @@ struct ReviewTabView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 editorialSectionHeader(title: String(localized: "高光时刻"))
-                let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-                LazyVGrid(columns: cols, spacing: 14) {
-                    ForEach(items) { item in
-                        highlightCard(item)
+                if items.count == 1 {
+                    wideHighlightCard(items[0])
+                } else if items.count % 2 == 1 {
+                    wideHighlightCard(items[0])
+                    let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                    LazyVGrid(columns: cols, spacing: 14) {
+                        ForEach(Array(items.dropFirst())) { item in
+                            highlightCard(item)
+                        }
+                    }
+                } else {
+                    let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                    LazyVGrid(columns: cols, spacing: 14) {
+                        ForEach(items) { item in
+                            highlightCard(item)
+                        }
                     }
                 }
             }
         }
+    }
+
+    private func wideHighlightCard(_ item: HighlightItem) -> some View {
+        Button {
+            appState.openCalendarDate(item.dateKey)
+        } label: {
+            HStack(spacing: 14) {
+                HighlightArtworkView(layout: item.layout, photos: item.photos)
+                    .frame(width: 108, height: 108)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        if item.photos.isEmpty {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(OTTheme.border, lineWidth: 1)
+                        }
+                    }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(item.kicker)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(OTTheme.inkTertiary)
+                    Text(item.title)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(OTTheme.ink)
+                        .lineLimit(2)
+                    Text(item.date)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(OTTheme.inkSecondary)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(OTTheme.inkTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .otCard(padding: 12, cornerRadius: 16)
+        }
+        .buttonStyle(.plain)
     }
 
     private func highlightCard(_ item: HighlightItem) -> some View {

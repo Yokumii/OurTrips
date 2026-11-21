@@ -29,6 +29,7 @@ struct BillEditorSheet: View {
                             .font(.footnote)
                             .foregroundStyle(OTTheme.danger)
                     }
+                    .otFormSurfaceRow()
                 }
 
                 Section("金额与类型") {
@@ -53,6 +54,7 @@ struct BillEditorSheet: View {
                             .accessibilityIdentifier("billEditor.amountField")
                     }
                 }
+                .otFormSurfaceRow()
 
                 Section("分类与详情") {
                     Picker("分类", selection: $category) {
@@ -72,7 +74,9 @@ struct BillEditorSheet: View {
 
                     TextField("备注（如：高铁二等座、民宿两晚）", text: $note)
                 }
+                .otFormSurfaceRow()
             }
+            .otEditorialForm()
             .navigationTitle("记一笔花销")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(isSaving)

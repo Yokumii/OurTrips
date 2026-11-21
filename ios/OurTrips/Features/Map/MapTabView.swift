@@ -21,12 +21,24 @@ struct MapTabView: View {
     @State private var isCapturingScreenshot = false
     @State private var screenshotSharePayload: ScreenshotSharePayload? = nil
 
+    // Lightweight Trip Playback state
+    @State private var playIndex: Int = 0
+    @State private var isPlaying: Bool = true
+    @State private var playSpeed: Int = 1 // 1, 2, 4
+
     private var useMapboxEngine: Bool {
         guard let token = appState.snapshot?.effectiveMapboxToken.trimmingCharacters(in: .whitespacesAndNewlines),
               !token.isEmpty else {
             return false
         }
         return MapboxTravelMapView.isSDKLinked
+    }
+
+    private var isMapCanvasDark: Bool {
+        if useMapboxEngine {
+            return appState.mapSettings.isMapDark(systemDark: colorScheme == .dark)
+        }
+        return colorScheme == .dark
     }
 
     private var selectedPlaceId: String? {
@@ -37,6 +49,32 @@ struct MapTabView: View {
     private var selectedTripId: String? {
         if case .trip(let tid) = appState.mapSelection { return tid }
         return nil
+    }
+
+    private var playingTrip: TripDTO? {
+        guard let tid = appState.playingTripId else { return nil }
+        return appState.tripsById[tid]
+    }
+
+    private var playingStops: [MomentDTO] {
+        guard let trip = playingTrip else { return [] }
+        let idSet = Set(trip.momentIds)
+        return (appState.snapshot?.moments ?? [])
+            .filter { idSet.contains($0.id) }
+            .sorted { $0.occurredAt < $1.occurredAt }
+    }
+
+    private var currentPlaybackStop: MomentDTO? {
+        guard !playingStops.isEmpty else { return nil }
+        let clamped = max(0, min(playIndex, playingStops.count - 1))
+        return playingStops[clamped]
+    }
+
+    private var effectiveSelectedPlaceId: String? {
+        if playingTrip != nil {
+            return currentPlaybackStop?.placeId
+        }
+        return selectedPlaceId
     }
 
     /// Weighted city Fog of War result aligned with Web (`TripMapHost.tsx`: weight = max(1, momentCount)).
@@ -92,8 +130,9 @@ struct MapTabView: View {
                         settings: appState.mapSettings,
                         fogWeights: fogResult.weights,
                         showUserLocationPuck: locationController.hasLocatedOnce,
-                        selectedPlaceId: selectedPlaceId,
+                        selectedPlaceId: effectiveSelectedPlaceId,
                         selectedTripId: selectedTripId,
+                        playingTripId: appState.playingTripId,
                         isPickingCoordinate: appState.isPickingCoordinate,
                         cameraTarget: appState.mapCameraTarget,
                         focusRevision: appState.mapFocusRevision,
@@ -101,7 +140,13 @@ struct MapTabView: View {
                         onSelectPlace: { pid in
                             sheetDetent = .medium
                             appState.showingMapSettings = false
+                            appState.stopTripPlayback()
                             appState.mapSelection = .place(pid)
+                        },
+                        onSelectTrip: { tid in
+                            sheetDetent = .medium
+                            appState.showingMapSettings = false
+                            appState.openTripOnMap(tid)
                         },
                         onPickCoordinate: { coord in
                             appState.finishPickCoordinate(latitude: coord.latitude, longitude: coord.longitude)
@@ -122,15 +167,22 @@ struct MapTabView: View {
                         showRoutes: appState.mapSettings.showRoutes,
                         fogWeights: fogResult.weights,
                         userLocation: locationController.lastCoordinate,
-                        selectedPlaceId: selectedPlaceId,
+                        selectedPlaceId: effectiveSelectedPlaceId,
                         selectedTripId: selectedTripId,
+                        playingTripId: appState.playingTripId,
                         isPickingCoordinate: appState.isPickingCoordinate,
                         cameraTarget: appState.mapCameraTarget,
                         focusRevision: appState.mapFocusRevision,
                         onSelectPlace: { pid in
                             sheetDetent = .medium
                             appState.showingMapSettings = false
+                            appState.stopTripPlayback()
                             appState.mapSelection = .place(pid)
+                        },
+                        onSelectTrip: { tid in
+                            sheetDetent = .medium
+                            appState.showingMapSettings = false
+                            appState.openTripOnMap(tid)
                         },
                         onPickCoordinate: { coord in
                             appState.finishPickCoordinate(latitude: coord.latitude, longitude: coord.longitude)
@@ -147,7 +199,17 @@ struct MapTabView: View {
                 }
             }
 
-            // Floating Liquid Glass Chrome
+            // Empty space editorial welcome card (matching Web MapStage empty overlay)
+            if let snapshot = appState.snapshot,
+               snapshot.places.isEmpty,
+               !appState.isPickingCoordinate,
+               playingTrip == nil {
+                emptySpaceWelcomeCard
+                    .padding(.horizontal, 28)
+                    .environment(\.colorScheme, isMapCanvasDark ? .dark : .light)
+            }
+
+            // Floating Liquid Glass Chrome (adapts scheme to active map lighting for crisp contrast)
             VStack(spacing: 10) {
                 topGlassBar
 
@@ -159,13 +221,49 @@ struct MapTabView: View {
 
                 Spacer()
 
-                if !appState.isPickingCoordinate {
+                if let trip = playingTrip, let stop = currentPlaybackStop {
+                    tripPlaybackCard(trip: trip, stop: stop)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if !appState.isPickingCoordinate {
                     bottomControlsBar
+                        .opacity(appState.mapSelection == nil ? 1 : 0)
+                        .allowsHitTesting(appState.mapSelection == nil)
+                        .animation(.easeOut(duration: 0.2), value: appState.mapSelection != nil)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.top, 6)
             .padding(.bottom, 12)
+            .environment(\.colorScheme, isMapCanvasDark ? .dark : .light)
+        }
+        .onChange(of: appState.playingTripId) { _, newTripId in
+            guard newTripId != nil else { return }
+            let stops = playingStops
+            guard !stops.isEmpty else {
+                appState.stopTripPlayback()
+                return
+            }
+            playIndex = max(0, min(appState.playbackStartIndex, stops.count - 1))
+            isPlaying = true
+            focusCameraOnPlaybackStop()
+        }
+        .onChange(of: playIndex) { _, _ in
+            if playingTrip != nil {
+                focusCameraOnPlaybackStop()
+            }
+        }
+        .task(id: "\(appState.playingTripId ?? "")-\(playIndex)-\(isPlaying)-\(playSpeed)") {
+            guard playingTrip != nil, isPlaying, !playingStops.isEmpty else { return }
+            let delay = 4.2 / Double(max(1, playSpeed))
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, playingTrip != nil, isPlaying else { return }
+            if playIndex < playingStops.count - 1 {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    playIndex += 1
+                }
+            } else {
+                isPlaying = false
+            }
         }
         .sheet(item: $state.mapSelection) { selection in
             mapDetailSheet(for: selection)
@@ -210,10 +308,10 @@ struct MapTabView: View {
                 } label: {
                     Label("记一笔", systemImage: "square.and.pencil")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(OTTheme.background)
                         .padding(.horizontal, 13)
                         .frame(height: 38)
-                        .glassEffect(.regular.tint(OTTheme.accent).interactive(), in: .capsule)
+                        .glassEffect(.regular.tint(OTTheme.ink).interactive(), in: .capsule)
                 }
                 .buttonStyle(.plain)
                 .disabled(!appState.isActiveSpaceReady)
@@ -267,7 +365,7 @@ struct MapTabView: View {
                     .font(.caption2)
                     .foregroundStyle(OTTheme.inkSecondary)
                 Button("配置 Mapbox Token") {
-                    appState.showingSpaceSettings = true
+                    appState.openSpaceSettings(tab: .general)
                 }
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(OTTheme.ink)
@@ -427,10 +525,12 @@ struct MapTabView: View {
                     userLocation: locationController.lastCoordinate,
                     selectedPlaceId: nil,
                     selectedTripId: nil,
+                    playingTripId: nil,
                     isPickingCoordinate: false,
                     cameraTarget: nil,
                     focusRevision: 0,
                     onSelectPlace: { _ in },
+                    onSelectTrip: { _ in },
                     onPickCoordinate: { _ in }
                 )
                 .frame(width: 390, height: 480)
@@ -493,6 +593,204 @@ struct MapTabView: View {
         } else {
             screenshotSharePayload = ScreenshotSharePayload(image: rawImage)
         }
+    }
+
+    // MARK: - Empty Space Welcome & Lightweight Trip Playback
+
+    private var emptySpaceWelcomeCard: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "safari")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(OTTheme.inkSecondary)
+
+            Text("开启你的第一段旅程")
+                .font(.headline)
+                .foregroundStyle(OTTheme.ink)
+
+            Text("点击右上角「记一笔」上传带定位的照片，或一键导入示例旅程体验地图、迷雾与逐站回放。")
+                .font(.caption)
+                .foregroundStyle(OTTheme.inkSecondary)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+
+            HStack(spacing: 10) {
+                Button {
+                    appState.openNewMoment()
+                } label: {
+                    Label("记一笔", systemImage: "square.and.pencil")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 14))
+
+                Button {
+                    Task { await appState.seedDemo() }
+                } label: {
+                    if appState.isSeedingDemo {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("导入演示旅程", systemImage: "sparkles")
+                            .font(.caption.weight(.medium))
+                    }
+                }
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 14))
+                .disabled(appState.isSeedingDemo)
+            }
+            .padding(.top, 2)
+        }
+        .padding(20)
+        .frame(maxWidth: 320)
+        .background(OTTheme.surface.opacity(0.95), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(OTTheme.border, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.12), radius: 18, y: 6)
+    }
+
+    private func focusCameraOnPlaybackStop() {
+        guard let stop = currentPlaybackStop,
+              let pid = stop.placeId,
+              let place = appState.placesById[pid] else {
+            return
+        }
+        appState.mapCameraTarget = .place(GeoPoint(latitude: place.latitude, longitude: place.longitude))
+        appState.mapFocusRevision += 1
+    }
+
+    private func tripPlaybackCard(trip: TripDTO, stop: MomentDTO) -> some View {
+        let total = max(1, playingStops.count)
+        let currentNumber = min(playIndex + 1, total)
+        let progress = Double(currentNumber) / Double(total)
+        let stopPlace = stop.placeId.flatMap { appState.placesById[$0] }
+        let coverMedia = stop.media.first
+
+        return VStack(alignment: .leading, spacing: 0) {
+            // Top progress hairline
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(OTTheme.border)
+                    Rectangle()
+                        .fill(OTTheme.tripColor(for: trip, allYears: appState.availableYears))
+                        .frame(width: geo.size.width * progress)
+                        .animation(.easeInOut(duration: 0.35), value: progress)
+                }
+            }
+            .frame(height: 3)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    if let coverMedia {
+                        Button {
+                            appState.openLightbox(media: stop.media, index: 0)
+                        } label: {
+                            AuthenticatedImageView(path: coverMedia.thumbUrl, mimeTypeHint: coverMedia.mimeType, contentMode: .fill)
+                                .frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text("\(trip.title) · \(currentNumber)/\(total)")
+                                .font(.caption2.monospaced().weight(.medium))
+                                .foregroundStyle(OTTheme.inkTertiary)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text("\(GeoMath.formatDateZh(stop.dateKey)) \(GeoMath.formatTimeHM(stop.occurredAt))")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(OTTheme.inkTertiary)
+                                .lineLimit(1)
+                        }
+
+                        Text(stopPlace?.name ?? String(localized: "旅途中"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(OTTheme.ink)
+                            .lineLimit(1)
+
+                        if !stop.text.isEmpty {
+                            Text(stop.text)
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+
+                // Playback controls row
+                HStack(spacing: 8) {
+                    Button {
+                        if playIndex > 0 {
+                            playIndex -= 1
+                        }
+                    } label: {
+                        Image(systemName: "backward.end.fill")
+                            .font(.caption)
+                            .frame(width: 34, height: 32)
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 0))
+                    .disabled(playIndex <= 0)
+                    .accessibilityLabel("上一站")
+
+                    Button {
+                        if !isPlaying && playIndex >= playingStops.count - 1 {
+                            playIndex = 0
+                        }
+                        isPlaying.toggle()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.caption)
+                            Text(isPlaying ? String(localized: "暂停") : String(localized: "继续"))
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 14))
+
+                    Button {
+                        if playIndex < playingStops.count - 1 {
+                            playIndex += 1
+                        }
+                    } label: {
+                        Image(systemName: "forward.end.fill")
+                            .font(.caption)
+                            .frame(width: 34, height: 32)
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 0))
+                    .disabled(playIndex >= playingStops.count - 1)
+                    .accessibilityLabel("下一站")
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        playSpeed = playSpeed == 1 ? 2 : (playSpeed == 2 ? 4 : 1)
+                    } label: {
+                        Text("\(playSpeed)x")
+                            .font(.caption.monospaced().weight(.semibold))
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 11))
+                    .accessibilityLabel("切换回放倍速")
+
+                    Button {
+                        appState.stopTripPlayback()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 0))
+                    .accessibilityLabel("退出回放")
+                }
+            }
+            .padding(14)
+        }
+        .background(OTTheme.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(OTTheme.border, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.16), radius: 20, y: 8)
     }
 
     // MARK: - Multi-Detent Sheet Content

@@ -96,7 +96,7 @@ struct AppGlobalModalsModifier: ViewModifier {
                 BillEditorSheet(defaultTripId: ctx.defaultTripId)
             }
             .sheet(isPresented: settingsBinding) {
-                SpaceSettingsSheet()
+                SpaceSettingsSheet(initialTab: appState.spaceSettingsInitialTab)
             }
             .fullScreenCover(item: lightboxBinding) { lb in
                 PhotoLightboxView(media: lb.media, initialIndex: lb.initialIndex)

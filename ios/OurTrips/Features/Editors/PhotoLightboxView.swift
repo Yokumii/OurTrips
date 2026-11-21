@@ -5,6 +5,11 @@ import UIKit
 /// Uses native `UIScrollView` per raster photo so panning zoomed regions and swiping between pages
 /// cooperate seamlessly without gesture conflicts.
 struct PhotoLightboxView: View {
+    private struct SharePhotoPayload: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
+
     @Environment(\.dismiss) private var dismiss
 
     let media: [MediaDTO]
@@ -12,10 +17,19 @@ struct PhotoLightboxView: View {
 
     @State private var currentIndex = 0
     @State private var resetRevision = 0
+    @State private var dismissDragY: CGFloat = 0
+    @State private var sharePayload: SharePhotoPayload? = nil
+    @State private var isPreparingShare = false
+
+    private var backdropOpacity: Double {
+        max(0.25, 1.0 - Double(abs(dismissDragY)) / 320.0)
+    }
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black
+                .opacity(backdropOpacity)
+                .ignoresSafeArea()
 
             TabView(selection: $currentIndex) {
                 ForEach(Array(media.enumerated()), id: \.element.id) { idx, item in
@@ -27,13 +41,33 @@ struct PhotoLightboxView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .offset(y: dismissDragY)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { value in
+                        // Only track clearly vertical downward drags so horizontal page swipes stay fluid
+                        let isVertical = abs(value.translation.height) > abs(value.translation.width) * 1.4
+                        if isVertical && value.translation.height > 0 {
+                            dismissDragY = value.translation.height
+                        }
+                    }
+                    .onEnded { value in
+                        if dismissDragY > 110 || value.predictedEndTranslation.height > 260 {
+                            dismiss()
+                        } else {
+                            withAnimation(.spring(duration: 0.25)) {
+                                dismissDragY = 0
+                            }
+                        }
+                    }
+            )
             .onChange(of: currentIndex) { _, _ in
                 resetRevision += 1
             }
 
             // Floating Liquid Glass Top Chrome
             VStack {
-                HStack {
+                HStack(spacing: 10) {
                     if media.count > 1 {
                         Text("\(currentIndex + 1) / \(media.count)")
                             .font(.caption.monospaced().weight(.semibold))
@@ -45,6 +79,27 @@ struct PhotoLightboxView: View {
                     }
 
                     Spacer()
+
+                    Button {
+                        Task { await shareCurrentPhoto() }
+                    } label: {
+                        Group {
+                            if isPreparingShare {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .frame(width: 38, height: 38)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isPreparingShare || !media.indices.contains(currentIndex))
+                    .accessibilityLabel("分享或保存照片")
 
                     Button {
                         dismiss()
@@ -61,9 +116,14 @@ struct PhotoLightboxView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
+                .opacity(dismissDragY > 10 ? 0.35 : 1)
 
                 Spacer()
             }
+        }
+        .sheet(item: $sharePayload) { payload in
+            LightboxShareSheet(items: [payload.image])
+                .ignoresSafeArea()
         }
         .onAppear {
             currentIndex = initialIndex
@@ -71,6 +131,26 @@ struct PhotoLightboxView: View {
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
     }
+
+    private func shareCurrentPhoto() async {
+        guard media.indices.contains(currentIndex) else { return }
+        isPreparingShare = true
+        defer { isPreparingShare = false }
+        let item = media[currentIndex]
+        if case .image(let img) = await AuthenticatedImageLoader.shared.load(path: item.url, mimeTypeHint: item.mimeType) {
+            sharePayload = SharePhotoPayload(image: img)
+        }
+    }
+}
+
+private struct LightboxShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 private struct LightboxMediaPage: View {

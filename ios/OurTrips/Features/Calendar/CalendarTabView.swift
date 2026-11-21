@@ -105,28 +105,79 @@ struct CalendarTabView: View {
         monthCells.filter { $0.dateKey != nil && (!$0.moments.isEmpty || !$0.bills.isEmpty) }.reversed()
     }
 
+    private var allActiveDateKeys: [String] {
+        var set = Set<String>()
+        for m in appState.snapshot?.moments ?? [] { set.insert(m.dateKey) }
+        for b in appState.snapshot?.bills ?? [] { set.insert(b.dateKey) }
+        return set.sorted()
+    }
+
+    private var prevActiveDateKey: String? {
+        guard let sel = selectedDateKey else { return nil }
+        return allActiveDateKeys.last { $0 < sel }
+    }
+
+    private var nextActiveDateKey: String? {
+        guard let sel = selectedDateKey else { return nil }
+        return allActiveDateKeys.first { $0 > sel }
+    }
+
+    private var isViewingCurrentMonth: Bool {
+        let now = Date()
+        return year == Calendar.current.component(.year, from: now)
+            && month == Calendar.current.component(.month, from: now)
+    }
+
+    private func jumpToDate(_ dateKey: String) {
+        let parts = dateKey.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return }
+        withAnimation(.spring(duration: 0.24)) {
+            year = parts[0]
+            month = parts[1]
+            selectedDateKey = dateKey
+        }
+    }
+
+    private func jumpToToday() {
+        let now = Date()
+        withAnimation(.spring(duration: 0.24)) {
+            year = Calendar.current.component(.year, from: now)
+            month = Calendar.current.component(.month, from: now)
+            selectedDateKey = todayKey
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 OTTheme.background.ignoresSafeArea()
 
                 if appState.snapshot != nil {
-                    ScrollView {
-                        VStack(spacing: 16) {
-                            monthNavigationHeader
+                    ScrollViewReader { scrollProxy in
+                        ScrollView {
+                            VStack(spacing: 14) {
+                                Picker("视图", selection: $displayMode) {
+                                    ForEach(DisplayMode.allCases, id: \.self) { m in
+                                        Text(m.label).tag(m)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
 
-                            if displayMode == .grid {
-                                calendarPhotoGrid
-                                selectedDaySection
-                            } else {
-                                monthAgendaList
+                                monthNavigationHeader
+
+                                if displayMode == .grid {
+                                    calendarPhotoGrid
+                                    selectedDaySection
+                                } else {
+                                    monthAgendaList(scrollProxy: scrollProxy)
+                                }
                             }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                    }
-                    .refreshable {
-                        await appState.refreshSnapshot()
+                        .refreshable {
+                            await appState.refreshSnapshot()
+                        }
                     }
                 } else {
                     SpaceLoadingPlaceholderView(
@@ -143,18 +194,16 @@ struct CalendarTabView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     SpaceSwitcherMenu(isInToolbar: true)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Picker("视图", selection: $displayMode) {
-                        ForEach(DisplayMode.allCases, id: \.self) { m in
-                            Text(m.label).tag(m)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                }
-                .sharedBackgroundVisibility(.hidden)
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if !isViewingCurrentMonth || selectedDateKey != todayKey {
+                        Button("今天") {
+                            jumpToToday()
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("calendar.todayButton")
+                    }
+
                     Button {
                         appState.openNewMoment(defaultDateKey: selectedDateKey)
                     } label: {
@@ -452,15 +501,46 @@ struct CalendarTabView: View {
 
                     Spacer()
 
-                    Button {
-                        appState.openNewMoment(defaultDateKey: dk)
-                    } label: {
-                        Label("记一笔", systemImage: "square.and.pencil")
-                            .font(.caption.weight(.semibold))
+                    HStack(spacing: 6) {
+                        if let prev = prevActiveDateKey {
+                            Button {
+                                jumpToDate(prev)
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(OTTheme.ink)
+                                    .frame(width: 28, height: 28)
+                                    .background(OTTheme.surface, in: Circle())
+                                    .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("上一个有记录的日子")
+                        }
+
+                        if let next = nextActiveDateKey {
+                            Button {
+                                jumpToDate(next)
+                            } label: {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(OTTheme.ink)
+                                    .frame(width: 28, height: 28)
+                                    .background(OTTheme.surface, in: Circle())
+                                    .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("下一个有记录的日子")
+                        }
+
+                        Button {
+                            appState.openNewMoment(defaultDateKey: dk)
+                        } label: {
+                            Label("记一笔", systemImage: "square.and.pencil")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 28, horizontalPadding: 10))
+                        .disabled(!appState.isActiveSpaceReady)
                     }
-                    .buttonStyle(.glass)
-                    .controlSize(.small)
-                    .disabled(!appState.isActiveSpaceReady)
                 }
 
                 if dayMoments.isEmpty && dayBills.isEmpty {
@@ -475,13 +555,13 @@ struct CalendarTabView: View {
                 }
             }
         } else {
-            monthAgendaList
+            monthAgendaList(scrollProxy: nil)
         }
     }
 
     // MARK: - Month Agenda Feed
 
-    private var monthAgendaList: some View {
+    private func monthAgendaList(scrollProxy: ScrollViewProxy?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("\(GeoMath.formatMonthLabel(month: month)) 动态")
@@ -491,6 +571,31 @@ struct CalendarTabView: View {
                 Text("\(activeDaysInMonth.count) 天有记录")
                     .font(.caption.monospaced())
                     .foregroundStyle(OTTheme.inkTertiary)
+            }
+
+            // Quick day index pills in agenda feed mode (matching Web .calendar-agenda__index)
+            if displayMode == .agenda, let scrollProxy, activeDaysInMonth.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(activeDaysInMonth.reversed())) { day in
+                            if let dk = day.dateKey, let num = day.dayNumber {
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.3)) {
+                                        scrollProxy.scrollTo("agenda-\(dk)", anchor: .top)
+                                    }
+                                } label: {
+                                    Text(String(format: "%02d", num))
+                                        .font(.caption2.monospacedDigit().weight(.semibold))
+                                        .foregroundStyle(OTTheme.ink)
+                                        .frame(width: 30, height: 26)
+                                        .background(OTTheme.surface, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(OTTheme.border, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
             }
 
             if activeDaysInMonth.isEmpty {
@@ -504,8 +609,8 @@ struct CalendarTabView: View {
                     Button("为本月记一笔") {
                         appState.openNewMoment(defaultDateKey: String(format: "%04d-%02d-01", year, month))
                     }
-                    .buttonStyle(.glass)
-                    .controlSize(.small)
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 14))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 28)
@@ -530,6 +635,7 @@ struct CalendarTabView: View {
 
                                 dayItemsStack(moments: day.moments, bills: day.bills)
                             }
+                            .id("agenda-\(dk)")
                         }
                     }
                 }
@@ -578,9 +684,25 @@ struct CalendarTabView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(years, id: \.self) { yr in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(String(yr)) 年")
-                                .font(.subheadline.monospaced().weight(.semibold))
-                                .foregroundStyle(OTTheme.inkSecondary)
+                            HStack {
+                                Text("\(String(yr)) 年")
+                                    .font(.subheadline.monospaced().weight(.semibold))
+                                    .foregroundStyle(OTTheme.inkSecondary)
+                                Spacer()
+                                Button {
+                                    showMonthPicker = false
+                                    appState.openYearReview(yr)
+                                } label: {
+                                    HStack(spacing: 2) {
+                                        Text("年度回顾")
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 10, weight: .semibold))
+                                    }
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(OTTheme.inkTertiary)
+                                }
+                                .buttonStyle(.plain)
+                            }
 
                             LazyVGrid(columns: cols, spacing: 8) {
                                 ForEach(1...12, id: \.self) { m in

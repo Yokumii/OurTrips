@@ -17,11 +17,13 @@ struct VectorFootprintMapView: View {
     let userLocation: CLLocationCoordinate2D?
     let selectedPlaceId: String?
     let selectedTripId: String?
+    let playingTripId: String?
     let isPickingCoordinate: Bool
     let cameraTarget: MapCameraTarget?
     let focusRevision: Int
 
     let onSelectPlace: (String) -> Void
+    let onSelectTrip: (String) -> Void
     let onPickCoordinate: (CLLocationCoordinate2D) -> Void
 
     @State private var scale: CGFloat = 1.0
@@ -40,12 +42,29 @@ struct VectorFootprintMapView: View {
         }
     }
 
+    private var focusedTripId: String? {
+        playingTripId ?? selectedTripId
+    }
+
     private var visibleTrips: [TripDTO] {
+        if let playingTripId {
+            return trips.filter { $0.id == playingTripId }
+        }
         if showRoutes {
             return filteredTrips
         }
         guard let selectedTripId else { return [] }
         return trips.filter { $0.id == selectedTripId }
+    }
+
+    private var visiblePlaces: [PlaceDTO] {
+        guard let focusedTripId,
+              let trip = trips.first(where: { $0.id == focusedTripId }) else {
+            return places
+        }
+        let allowedIds = Set(trip.placeIds)
+        guard !allowedIds.isEmpty else { return places }
+        return places.filter { allowedIds.contains($0.id) }
     }
 
     private var activePlaceIds: Set<String> {
@@ -202,6 +221,8 @@ struct VectorFootprintMapView: View {
                     if isPickingCoordinate {
                         let coord = unproject(point: location, in: size)
                         onPickCoordinate(coord)
+                    } else if let tappedTripId = hitTestTripRoute(at: location, in: size) {
+                        onSelectTrip(tappedTripId)
                     }
                 }
 
@@ -226,7 +247,7 @@ struct VectorFootprintMapView: View {
                 }
 
                 // Place Pins overlay (colored by visit year to match Mapbox, Web & year legend)
-                ForEach(places) { place in
+                ForEach(visiblePlaces) { place in
                     let pt = project(lng: place.longitude, lat: place.latitude, in: size)
                     if pt.x > -80 && pt.x < size.width + 80 && pt.y > -80 && pt.y < size.height + 80 {
                         let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
@@ -408,10 +429,33 @@ struct VectorFootprintMapView: View {
         }
     }
 
+    private func hitTestTripRoute(at location: CGPoint, in size: CGSize) -> String? {
+        var bestTripId: String?
+        var bestDist: CGFloat = 18
+
+        for trip in visibleTrips {
+            for seg in trip.segments {
+                let coords = GeoMath.coordinates(from: seg)
+                guard coords.count >= 2 else { continue }
+                var prev = project(lng: coords[0].longitude, lat: coords[0].latitude, in: size)
+                for coord in coords.dropFirst() {
+                    let next = project(lng: coord.longitude, lat: coord.latitude, in: size)
+                    let dist = GeoMath.pointToSegmentDistance(location, prev, next)
+                    if dist < bestDist {
+                        bestDist = dist
+                        bestTripId = trip.id
+                    }
+                    prev = next
+                }
+            }
+        }
+        return bestTripId
+    }
+
     private func drawRoutes(in context: inout GraphicsContext, size: CGSize) {
         for trip in visibleTrips {
             let color = OTTheme.tripColor(for: trip, allYears: availableYears)
-            let isFocused = selectedTripId == nil || selectedTripId == trip.id
+            let isFocused = focusedTripId == nil || focusedTripId == trip.id
 
             for seg in trip.segments {
                 let coords = GeoMath.coordinates(from: seg)

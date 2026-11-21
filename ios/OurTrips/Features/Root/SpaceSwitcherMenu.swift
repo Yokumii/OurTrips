@@ -45,7 +45,13 @@ struct SpaceSwitcherMenu: View {
             Divider()
 
             Button {
-                appState.showingSpaceSettings = true
+                appState.openSpaceSettings(tab: .orgs)
+            } label: {
+                Label("新建组织空间", systemImage: "plus.circle")
+            }
+
+            Button {
+                appState.openSpaceSettings(tab: .general)
             } label: {
                 Label("空间设置与成员邀请", systemImage: "gearshape")
             }
@@ -123,7 +129,7 @@ struct UserAvatarMenu: View {
                     .disabled(!appState.isActiveSpaceReady)
 
                     Button {
-                        appState.showingSpaceSettings = true
+                        appState.openSpaceSettings(tab: .general)
                     } label: {
                         Label("空间与账号设置", systemImage: "gearshape")
                     }

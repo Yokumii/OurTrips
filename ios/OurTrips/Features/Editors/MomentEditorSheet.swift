@@ -396,6 +396,7 @@ struct MomentEditorSheet: View {
                             .font(.footnote)
                             .foregroundStyle(OTTheme.danger)
                     }
+                    .otFormSurfaceRow()
                 }
 
                 if let exifHint = draft.exifHint {
@@ -404,6 +405,7 @@ struct MomentEditorSheet: View {
                             .font(.caption)
                             .foregroundStyle(OTTheme.inkSecondary)
                     }
+                    .otFormSurfaceRow()
                 }
 
                 // Photos Section
@@ -459,17 +461,13 @@ struct MomentEditorSheet: View {
                         .padding(.vertical, 4)
                     }
                 }
+                .otFormSurfaceRow()
 
                 // Content & Time
                 Section("记录内容") {
-                    Picker("类型", selection: $draft.kind) {
-                        Text("图文记录").tag(MomentKind.moment)
-                        Text("快速签到").tag(MomentKind.checkin)
-                    }
-                    .pickerStyle(.segmented)
-
                     TextEditor(text: $draft.text)
                         .frame(minHeight: 88)
+                        .scrollContentBackground(.hidden)
                         .accessibilityIdentifier("momentEditor.textEditor")
                         .overlay(alignment: .topLeading) {
                             if draft.text.isEmpty {
@@ -494,7 +492,14 @@ struct MomentEditorSheet: View {
                         .foregroundStyle(OTTheme.inkSecondary)
                         .accessibilityIdentifier("momentEditor.timezoneNotice")
                     }
+
+                    Picker("类型", selection: $draft.kind) {
+                        Text("图文记录").tag(MomentKind.moment)
+                        Text("快速签到").tag(MomentKind.checkin)
+                    }
+                    .pickerStyle(.segmented)
                 }
+                .otFormSurfaceRow()
 
                 // Trip & Place Association
                 Section("旅程与地点") {
@@ -550,6 +555,7 @@ struct MomentEditorSheet: View {
                         }
                     }
                 }
+                .otFormSurfaceRow()
 
                 // Optional Food / Cost Verdict
                 Section("美食评分 / 附带花销") {
@@ -595,7 +601,9 @@ struct MomentEditorSheet: View {
                         }
                     }
                 }
+                .otFormSurfaceRow()
             }
+            .otEditorialForm()
             .navigationTitle(isEditing ? String(localized: "编辑旅行记录") : String(localized: "记一笔"))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(draft.isSaving || draft.isUploading)

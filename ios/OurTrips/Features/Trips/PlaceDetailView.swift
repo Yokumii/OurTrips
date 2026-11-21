@@ -69,7 +69,7 @@ struct PlaceDetailView: View {
                             .foregroundStyle(OTTheme.inkSecondary)
                     }
 
-                    Text(String(format: "%.4f°N, %.4f°E", livePlace.latitude, livePlace.longitude))
+                    Text(GeoMath.formatCoordinate(latitude: livePlace.latitude, longitude: livePlace.longitude))
                         .font(.caption2.monospaced())
                         .foregroundStyle(OTTheme.inkTertiary)
                 }
@@ -81,20 +81,24 @@ struct PlaceDetailView: View {
                     } label: {
                         Label("在此记一笔", systemImage: "square.and.pencil")
                             .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 40)
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(13), height: 42, fullWidth: true))
 
                     if canDeletePlace {
                         Button(role: .destructive) {
                             confirmDelete = true
                         } label: {
                             Image(systemName: "trash")
-                                .frame(width: 40, height: 40)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(OTTheme.danger)
+                                .frame(width: 42, height: 42)
+                                .background(OTTheme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .strokeBorder(OTTheme.danger.opacity(0.32), lineWidth: 1)
+                                )
                         }
-                        .buttonStyle(.glass)
-                        .tint(OTTheme.danger)
+                        .buttonStyle(.plain)
                     }
                 }
 

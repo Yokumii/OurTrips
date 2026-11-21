@@ -32,6 +32,10 @@ struct TripDetailView: View {
             .sorted { $0.occurredAt < $1.occurredAt }
     }
 
+    private var stopIndexByMomentId: [String: Int] {
+        Dictionary(uniqueKeysWithValues: tripMoments.enumerated().map { ($0.element.id, $0.offset) })
+    }
+
     private var collageMedia: [MediaDTO] {
         Array(tripMoments.flatMap(\.media).prefix(6))
     }
@@ -164,6 +168,7 @@ struct TripDetailView: View {
                                     switch item {
                                     case .moment(let m):
                                         let place = m.placeId.flatMap { appState.placesById[$0] }
+                                        let stopIdx = stopIndexByMomentId[m.id] ?? 0
                                         TripChatMomentBubble(
                                             moment: m,
                                             place: place,
@@ -171,6 +176,9 @@ struct TripDetailView: View {
                                             canModify: isAdmin || m.authorId == currentUserId,
                                             onSelectPlace: { pid in
                                                 appState.openPlaceOnMap(pid)
+                                            },
+                                            onPlayFromHere: {
+                                                appState.startTripPlayback(tripId: liveTrip.id, startIndex: stopIdx)
                                             }
                                         )
                                     case .bill(let b):
@@ -253,88 +261,102 @@ struct TripDetailView: View {
 
     private var metricsGrid: some View {
         let primarySpend = spendingTotals.first(where: { $0.total > 0 })
-        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            metricTile(
-                value: "\(liveTrip.dayCount)",
-                unit: String(localized: "天"),
-                note: String(localized: "\(liveTrip.placeIds.count) 个地点")
-            )
-
-            metricTile(
-                value: "\(tripMoments.count)",
-                unit: String(localized: "条"),
-                note: String(localized: "\(liveTrip.photoCount) 张照片")
-            )
-
-            if liveTrip.totalKm > 0 {
-                metricTile(
-                    value: Int(liveTrip.totalKm.rounded()).formatted(),
-                    unit: "km",
-                    note: liveTrip.drivingKm > 0
-                        ? String(localized: "驾车 \(Int(liveTrip.drivingKm.rounded())) km")
-                        : String(localized: "总里程")
-                )
-            }
-
-            if let primarySpend {
-                metricTile(
-                    value: GeoMath.formatCurrency(primarySpend.total, currency: primarySpend.currency),
-                    unit: "",
-                    note: spendingTotals.count > 1
-                        ? String(localized: "含 \(spendingTotals.count) 种币种")
-                        : String(localized: "累计花销")
-                )
-            }
+        var items: [(value: String, unit: String, note: String)] = [
+            ("\(liveTrip.dayCount)", String(localized: "天"), String(localized: "\(liveTrip.placeIds.count) 地点")),
+            ("\(tripMoments.count)", String(localized: "条"), String(localized: "\(liveTrip.photoCount) 照片")),
+        ]
+        if liveTrip.totalKm > 0 {
+            items.append((
+                Int(liveTrip.totalKm.rounded()).formatted(),
+                "km",
+                liveTrip.drivingKm > 0
+                    ? String(localized: "驾车 \(Int(liveTrip.drivingKm.rounded())) km")
+                    : String(localized: "总里程")
+            ))
         }
-    }
+        if let primarySpend {
+            items.append((
+                GeoMath.formatCurrency(primarySpend.total, currency: primarySpend.currency),
+                "",
+                spendingTotals.count > 1
+                    ? String(localized: "\(spendingTotals.count) 币种")
+                    : String(localized: "花销")
+            ))
+        }
 
-    private func metricTile(value: String, unit: String, note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value)
-                    .font(.title3.monospacedDigit().weight(.bold))
-                    .foregroundStyle(OTTheme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if !unit.isEmpty {
-                    Text(unit)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(OTTheme.inkSecondary)
+        return HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(item.value)
+                            .font(.subheadline.monospacedDigit().weight(.bold))
+                            .foregroundStyle(OTTheme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        if !item.unit.isEmpty {
+                            Text(item.unit)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(OTTheme.inkSecondary)
+                        }
+                    }
+                    Text(item.note)
+                        .font(.caption2)
+                        .foregroundStyle(OTTheme.inkTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+
+                if idx < items.count - 1 {
+                    Rectangle()
+                        .fill(OTTheme.border)
+                        .frame(width: 1, height: 28)
                 }
             }
-            Text(note)
-                .font(.caption2)
-                .foregroundStyle(OTTheme.inkTertiary)
-                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .otCard(padding: 12, cornerRadius: 14)
+        .otCard(padding: 2, cornerRadius: 15)
     }
 
     private var actionButtons: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Button {
-                    appState.openNewMoment(defaultTripId: liveTrip.id)
-                } label: {
-                    Label("追加记录", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                if !tripMoments.isEmpty {
+                    Button {
+                        appState.startTripPlayback(tripId: liveTrip.id, startIndex: 0)
+                    } label: {
+                        Label("回放", systemImage: "play.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 14))
                 }
-                .buttonStyle(.glassProminent)
+
+                if tripMoments.isEmpty {
+                    Button {
+                        appState.openNewMoment(defaultTripId: liveTrip.id)
+                    } label: {
+                        Label("追加记录", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
+                } else {
+                    Button {
+                        appState.openNewMoment(defaultTripId: liveTrip.id)
+                    } label: {
+                        Label("追加记录", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
+                }
 
                 Button {
                     appState.billEditorContext = BillEditorContext(defaultTripId: liveTrip.id)
                 } label: {
                     Label("记花销", systemImage: "yensign.circle")
                         .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
             }
 
             HStack(spacing: 8) {
@@ -344,10 +366,8 @@ struct TripDetailView: View {
                     } label: {
                         Label("地图路线", systemImage: "map")
                             .font(.caption.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 34)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12, fullWidth: true))
                 }
 
                 Button {
@@ -362,10 +382,8 @@ struct TripDetailView: View {
                         Text(appState.isSyncingRoutes ? String(localized: "规划中…") : String(localized: "规划真实路线"))
                     }
                     .font(.caption.weight(.medium))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12, fullWidth: true))
                 .disabled(appState.isSyncingRoutes)
             }
         }

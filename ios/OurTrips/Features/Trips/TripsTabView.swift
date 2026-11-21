@@ -247,7 +247,7 @@ struct TripsTabView: View {
                     Label("创建旅程", systemImage: "plus")
                         .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 18))
 
                 Button {
                     Task { await appState.seedDemo() }
@@ -259,7 +259,7 @@ struct TripsTabView: View {
                             .font(.subheadline.weight(.medium))
                     }
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 16))
                 .disabled(appState.isSeedingDemo)
             }
         }

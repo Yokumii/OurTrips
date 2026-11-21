@@ -7,6 +7,10 @@ struct SpaceSettingsSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
+    var initialTab: SpaceSettingsTab = .general
+
+    @State private var selectedTab: SpaceSettingsTab = .general
+
     // Current space general editing
     @State private var spaceName = ""
     @State private var spaceDesc = ""
@@ -41,201 +45,43 @@ struct SpaceSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage).font(.footnote).foregroundStyle(OTTheme.danger)
+            VStack(spacing: 0) {
+                Picker("设置分类", selection: $selectedTab) {
+                    ForEach(SpaceSettingsTab.allCases) { tab in
+                        Text(tab.label).tag(tab)
                     }
                 }
-                if let feedbackMessage {
-                    Section {
-                        Text(feedbackMessage).font(.footnote).foregroundStyle(OTTheme.good)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+
+                Form {
+                    if let errorMessage {
+                        Section {
+                            Text(errorMessage).font(.footnote).foregroundStyle(OTTheme.danger)
+                        }
+                        .otFormSurfaceRow()
+                    }
+                    if let feedbackMessage {
+                        Section {
+                            Text(feedbackMessage).font(.footnote).foregroundStyle(OTTheme.good)
+                        }
+                        .otFormSurfaceRow()
+                    }
+
+                    switch selectedTab {
+                    case .general:
+                        generalTabContent
+                    case .members:
+                        membersTabContent
+                    case .orgs:
+                        orgsAndAccountTabContent
                     }
                 }
-
-                // 1. Current Space General Settings
-                if let space = currentSpace {
-                    Section("当前空间：\(space.name)") {
-                        if isAdmin {
-                            TextField("空间名称", text: $spaceName)
-                            TextField("空间简介", text: $spaceDesc)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Mapbox Public Token（pk.xxx，可选）")
-                                    .font(.caption)
-                                    .foregroundStyle(OTTheme.inkSecondary)
-                                TextField("留空则使用全站默认或矢量预览模式", text: $mapboxToken)
-                                    .font(.footnote.monospaced())
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                            }
-                            Button(savingGeneral ? String(localized: "保存中…") : String(localized: "保存空间设置")) {
-                                Task { await saveSpaceSettings(slug: space.slug) }
-                            }
-                            .disabled(savingGeneral || spaceName.trimmingCharacters(in: .whitespaces).isEmpty)
-                        } else {
-                            LabeledContent("空间类型", value: space.isOrganization ? String(localized: "组织空间") : String(localized: "个人空间"))
-                            LabeledContent("你的角色", value: space.role.displayName)
-                            if !space.description.isEmpty {
-                                Text(space.description)
-                                    .font(.footnote)
-                                    .foregroundStyle(OTTheme.inkSecondary)
-                            }
-                        }
-
-                        Button {
-                            Task {
-                                await appState.seedDemo()
-                                dismiss()
-                            }
-                        } label: {
-                            Label(appState.isSeedingDemo ? String(localized: "正在导入演示旅程…") : String(localized: "一键导入演示旅程"), systemImage: "sparkles")
-                        }
-                        .disabled(appState.isSeedingDemo)
-                    }
-                }
-
-                // 2. Members List
-                if let members = appState.snapshot?.members, !members.isEmpty {
-                    Section("空间成员（\(members.count)）") {
-                        ForEach(members) { mem in
-                            HStack(spacing: 10) {
-                                AuthorAvatarView(name: mem.name, hexColor: mem.avatarColor, size: 30)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
-                                        Text(mem.name)
-                                            .font(.subheadline.weight(.medium))
-                                        Text(mem.role.displayName)
-                                            .font(.caption2)
-                                            .foregroundStyle(OTTheme.inkSecondary)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 1)
-                                            .background(OTTheme.inlineFill, in: Capsule())
-                                    }
-                                    Text(mem.email)
-                                        .font(.caption2)
-                                        .foregroundStyle(OTTheme.inkTertiary)
-                                }
-                                Spacer()
-                                if isAdmin && mem.role != .owner && mem.userId != appState.user?.id {
-                                    Button("移除", role: .destructive) {
-                                        Task { await removeMember(userId: mem.userId) }
-                                    }
-                                    .font(.caption)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3. Organization Invites (Admin only)
-                if isOrganization && isAdmin, let slug = currentSpace?.slug {
-                    Section("组织邀请码") {
-                        HStack {
-                            Picker("角色", selection: $newInviteRole) {
-                                Text("普通成员").tag("member")
-                                Text("管理员").tag("admin")
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        HStack {
-                            TextField("有效天数（默认 7）", text: $newInviteDays)
-                                .keyboardType(.numberPad)
-                            Divider()
-                            TextField("次数上限（可空）", text: $newInviteMaxUses)
-                                .keyboardType(.numberPad)
-                        }
-                        Button {
-                            Task { await createInvite(slug: slug) }
-                        } label: {
-                            Label("生成新邀请码", systemImage: "link.badge.plus")
-                        }
-
-                        if loadingInvites {
-                            ProgressView()
-                        } else {
-                            ForEach(invites) { inv in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(inv.code)
-                                            .font(.subheadline.monospaced().weight(.bold))
-                                        let limitSuffix = inv.maxUses.map { "/\($0)" } ?? ""
-                                        Text("\(inv.role.displayName) · 已用 \(inv.usedCount)\(limitSuffix) 次")
-                                            .font(.caption2.monospaced())
-                                            .foregroundStyle(OTTheme.inkSecondary)
-                                    }
-                                    Spacer()
-                                    Button {
-                                        UIPasteboard.general.string = "\(appState.serverOrigin)/invite/\(inv.code)"
-                                        feedbackMessage = String(localized: "已复制邀请链接（邀请码：\(inv.code)）")
-                                    } label: {
-                                        Image(systemName: "doc.on.doc")
-                                    }
-                                    .buttonStyle(.borderless)
-
-                                    Button(role: .destructive) {
-                                        Task { await revokeInvite(slug: slug, inviteId: inv.id) }
-                                    } label: {
-                                        Image(systemName: "trash")
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Create New Organization Space
-                Section("新建组织空间（家庭 / 情侣 / 好友）") {
-                    TextField("组织名称", text: $newOrgName)
-                    TextField("组织简介（可选）", text: $newOrgDesc)
-                    Button(creatingOrg ? String(localized: "创建中…") : String(localized: "创建组织空间")) {
-                        Task { await createOrganization() }
-                    }
-                    .disabled(creatingOrg || newOrgName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-
-                // 5. Join Organization via Invite Code
-                Section("通过邀请码加入组织") {
-                    HStack {
-                        TextField("输入 8 位邀请码", text: $joinCode)
-                            .font(.body.monospaced())
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                        Button(joiningOrg ? String(localized: "加入中…") : String(localized: "加入")) {
-                            Task { await joinByCode() }
-                        }
-                        .disabled(joiningOrg || joinCode.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }
-
-                // 6. Server & Account
-                Section("服务器与账号") {
-                    if let user = appState.user {
-                        LabeledContent("当前账号", value: "\(user.name) (\(user.email))")
-                    }
-                    HStack {
-                        TextField("服务器地址", text: $originDraft)
-                            .font(.footnote.monospaced())
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button("切换") {
-                            Task {
-                                await appState.switchServerOrigin(originDraft)
-                                dismiss()
-                            }
-                        }
-                        .disabled(originDraft.trimmingCharacters(in: .whitespaces) == appState.serverOrigin)
-                    }
-
-                    Button("退出登录", role: .destructive) {
-                        Task {
-                            await appState.logout()
-                            dismiss()
-                        }
-                    }
-                }
+                .otEditorialForm()
             }
+            .background(OTTheme.background.ignoresSafeArea())
             .navigationTitle("空间与设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -244,12 +90,238 @@ struct SpaceSettingsSheet: View {
                 }
             }
             .task {
+                selectedTab = initialTab
                 loadInitial()
                 if isOrganization && isAdmin, let slug = currentSpace?.slug {
                     await fetchInvites(slug: slug)
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var generalTabContent: some View {
+        if let space = currentSpace {
+            Section("当前空间：\(space.name)") {
+                if isAdmin {
+                    TextField("空间名称", text: $spaceName)
+                    TextField("空间简介", text: $spaceDesc)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Mapbox Public Token（pk.xxx，可选）")
+                            .font(.caption)
+                            .foregroundStyle(OTTheme.inkSecondary)
+                        TextField("留空则使用全站默认或矢量预览模式", text: $mapboxToken)
+                            .font(.footnote.monospaced())
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    Button {
+                        Task { await saveSpaceSettings(slug: space.slug) }
+                    } label: {
+                        Text(savingGeneral ? String(localized: "保存中…") : String(localized: "保存空间设置"))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 42, fullWidth: true))
+                    .disabled(savingGeneral || spaceName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                } else {
+                    LabeledContent("空间类型", value: space.isOrganization ? String(localized: "组织空间") : String(localized: "个人空间"))
+                    LabeledContent("你的角色", value: space.role.displayName)
+                    if !space.description.isEmpty {
+                        Text(space.description)
+                            .font(.footnote)
+                            .foregroundStyle(OTTheme.inkSecondary)
+                    }
+                }
+            }
+            .otFormSurfaceRow()
+
+            Section("演示数据") {
+                Button {
+                    Task {
+                        await appState.seedDemo()
+                        dismiss()
+                    }
+                } label: {
+                    Label(appState.isSeedingDemo ? String(localized: "正在导入演示旅程…") : String(localized: "一键导入演示旅程"), systemImage: "sparkles")
+                }
+                .disabled(appState.isSeedingDemo)
+            }
+            .otFormSurfaceRow()
+        }
+    }
+
+    @ViewBuilder
+    private var membersTabContent: some View {
+        if let members = appState.snapshot?.members, !members.isEmpty {
+            Section("空间成员（\(members.count)）") {
+                ForEach(members) { mem in
+                    HStack(spacing: 10) {
+                        AuthorAvatarView(name: mem.name, hexColor: mem.avatarColor, size: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(mem.name)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(OTTheme.ink)
+                                Text(mem.role.displayName)
+                                    .font(.caption2)
+                                    .foregroundStyle(OTTheme.inkSecondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1)
+                                    .background(OTTheme.inlineFill, in: Capsule())
+                            }
+                            Text(mem.email)
+                                .font(.caption2)
+                                .foregroundStyle(OTTheme.inkTertiary)
+                        }
+                        Spacer()
+                        if isAdmin && mem.role != .owner && mem.userId != appState.user?.id {
+                            Button("移除", role: .destructive) {
+                                Task { await removeMember(userId: mem.userId) }
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
+            }
+            .otFormSurfaceRow()
+        }
+
+        if !isOrganization {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("当前是个人私有空间，仅自己可见。如需多人共同上传与编辑旅行记录，可新建组织并生成邀请链接。")
+                        .font(.footnote)
+                        .foregroundStyle(OTTheme.inkSecondary)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            selectedTab = .orgs
+                        }
+                    } label: {
+                        Label("去新建组织空间", systemImage: "plus.circle")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 14))
+                }
+                .padding(.vertical, 4)
+            }
+            .otFormSurfaceRow()
+        } else if isAdmin, let slug = currentSpace?.slug {
+            Section("组织邀请码") {
+                HStack {
+                    Picker("角色", selection: $newInviteRole) {
+                        Text("普通成员").tag("member")
+                        Text("管理员").tag("admin")
+                    }
+                    .pickerStyle(.segmented)
+                }
+                HStack {
+                    TextField("有效天数（默认 7）", text: $newInviteDays)
+                        .keyboardType(.numberPad)
+                    Divider()
+                    TextField("次数上限（可空）", text: $newInviteMaxUses)
+                        .keyboardType(.numberPad)
+                }
+                Button {
+                    Task { await createInvite(slug: slug) }
+                } label: {
+                    Label("生成新邀请码", systemImage: "link.badge.plus")
+                }
+
+                if loadingInvites {
+                    ProgressView()
+                } else {
+                    ForEach(invites) { inv in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(inv.code)
+                                    .font(.subheadline.monospaced().weight(.bold))
+                                let limitSuffix = inv.maxUses.map { "/\($0)" } ?? ""
+                                Text("\(inv.role.displayName) · 已用 \(inv.usedCount)\(limitSuffix) 次")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(OTTheme.inkSecondary)
+                            }
+                            Spacer()
+                            Button {
+                                UIPasteboard.general.string = "\(appState.serverOrigin)/invite/\(inv.code)"
+                                feedbackMessage = String(localized: "已复制邀请链接（邀请码：\(inv.code)）")
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .buttonStyle(.borderless)
+
+                            Button(role: .destructive) {
+                                Task { await revokeInvite(slug: slug, inviteId: inv.id) }
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+            .otFormSurfaceRow()
+        }
+    }
+
+    @ViewBuilder
+    private var orgsAndAccountTabContent: some View {
+        Section("新建组织空间（家庭 / 情侣 / 好友）") {
+            TextField("组织名称", text: $newOrgName)
+            TextField("组织简介（可选）", text: $newOrgDesc)
+            Button {
+                Task { await createOrganization() }
+            } label: {
+                Text(creatingOrg ? String(localized: "创建中…") : String(localized: "创建组织空间"))
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 42, fullWidth: true))
+            .disabled(creatingOrg || newOrgName.trimmingCharacters(in: .whitespaces).isEmpty)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        }
+        .otFormSurfaceRow()
+
+        Section("通过邀请码加入组织") {
+            HStack {
+                TextField("输入 8 位邀请码", text: $joinCode)
+                    .font(.body.monospaced())
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                Button(joiningOrg ? String(localized: "加入中…") : String(localized: "加入")) {
+                    Task { await joinByCode() }
+                }
+                .disabled(joiningOrg || joinCode.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .otFormSurfaceRow()
+
+        Section("服务器与账号") {
+            if let user = appState.user {
+                LabeledContent("当前账号", value: "\(user.name) (\(user.email))")
+            }
+            HStack {
+                TextField("服务器地址", text: $originDraft)
+                    .font(.footnote.monospaced())
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("切换") {
+                    Task {
+                        await appState.switchServerOrigin(originDraft)
+                        dismiss()
+                    }
+                }
+                .disabled(originDraft.trimmingCharacters(in: .whitespaces) == appState.serverOrigin)
+            }
+
+            Button("退出登录", role: .destructive) {
+                Task {
+                    await appState.logout()
+                    dismiss()
+                }
+            }
+        }
+        .otFormSurfaceRow()
     }
 
     private func loadInitial() {

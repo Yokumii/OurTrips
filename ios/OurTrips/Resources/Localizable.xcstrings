@@ -171,6 +171,16 @@
         }
       }
     },
+    "%lld 地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld places"
+          }
+        }
+      }
+    },
     "%lld 城" : {
       "localizations" : {
         "en" : {
@@ -207,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld days logged"
+          }
+        }
+      }
+    },
+    "%lld 币种" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld currencies"
           }
         }
       }
@@ -297,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld trips · %2$lld days%3$@"
+          }
+        }
+      }
+    },
+    "%lld 照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld photos"
           }
         }
       }
@@ -471,12 +501,52 @@
         }
       }
     },
+    "上一个有记录的日子" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Active Day"
+          }
+        }
+      }
+    },
+    "上一站" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Stop"
+          }
+        }
+      }
+    },
     "上传中…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uploading…"
+          }
+        }
+      }
+    },
+    "下一个有记录的日子" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Active Day"
+          }
+        }
+      }
+    },
+    "下一站" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Stop"
           }
         }
       }
@@ -627,6 +697,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Life Menu"
+          }
+        }
+      }
+    },
+    "今天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "从此回放" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay From Here"
           }
         }
       }
@@ -911,6 +1001,16 @@
         }
       }
     },
+    "分享或保存照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share or Save Photo"
+          }
+        }
+      }
+    },
     "分类" : {
       "localizations" : {
         "en" : {
@@ -937,6 +1037,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch"
+          }
+        }
+      }
+    },
+    "切换回放倍速" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Playback Speed"
           }
         }
       }
@@ -1121,6 +1231,16 @@
         }
       }
     },
+    "去新建组织空间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Organization"
+          }
+        }
+      }
+    },
     "去过的城市拨开迷雾，记录越多越清晰" : {
       "localizations" : {
         "en" : {
@@ -1207,6 +1327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reset View"
+          }
+        }
+      }
+    },
+    "回放" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay"
           }
         }
       }
@@ -1841,6 +1971,16 @@
         }
       }
     },
+    "年度回顾" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year Review"
+          }
+        }
+      }
+    },
     "年度菜单" : {
       "localizations" : {
         "en" : {
@@ -1871,6 +2011,16 @@
         }
       }
     },
+    "开启你的第一段旅程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Your First Journey"
+          }
+        }
+      }
+    },
     "开始日期" : {
       "localizations" : {
         "en" : {
@@ -1897,6 +2047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vector preview mode is active. Add a Mapbox Token to unlock 3D styles, lighting, and projections."
+          }
+        }
+      }
+    },
+    "当前是个人私有空间，仅自己可见。如需多人共同上传与编辑旅行记录，可新建组织并生成邀请链接。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a private personal space visible only to you. Create an organization space to collaborate and invite others."
           }
         }
       }
@@ -1977,6 +2137,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Member"
+          }
+        }
+      }
+    },
+    "成员与邀请" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
+          }
+        }
+      }
+    },
+    "我有组织邀请码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have an invite code?"
           }
         }
       }
@@ -2131,6 +2311,16 @@
         }
       }
     },
+    "新建组织空间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Organization"
+          }
+        }
+      }
+    },
     "新建组织空间（家庭 / 情侣 / 好友）" : {
       "localizations" : {
         "en" : {
@@ -2281,6 +2471,16 @@
         }
       }
     },
+    "旅途中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the Road"
+          }
+        }
+      }
+    },
     "旅途美食" : {
       "localizations" : {
         "en" : {
@@ -2417,6 +2617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No place linked"
+          }
+        }
+      }
+    },
+    "暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
           }
         }
       }
@@ -2831,6 +3041,26 @@
         }
       }
     },
+    "演示数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo Data"
+          }
+        }
+      }
+    },
+    "点击右上角「记一笔」上传带定位的照片，或一键导入示例旅程体验地图、迷雾与逐站回放。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap New Note to upload geotagged photos, or import demo trips to explore the map, fog of war, and trip playback."
+          }
+        }
+      }
+    },
     "照片 %lld" : {
       "localizations" : {
         "en" : {
@@ -3151,6 +3381,16 @@
         }
       }
     },
+    "空间设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        }
+      }
+    },
     "空间设置与成员邀请" : {
       "localizations" : {
         "en" : {
@@ -3251,6 +3491,16 @@
         }
       }
     },
+    "组织与账号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orgs & Account"
+          }
+        }
+      }
+    },
     "组织名称" : {
       "localizations" : {
         "en" : {
@@ -3307,6 +3557,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Group Invite Code (Optional)"
+          }
+        }
+      }
+    },
+    "组织邀请码（登录后自动加入）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite Code (Auto-join after login)"
           }
         }
       }
@@ -3397,6 +3657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End date cannot be earlier than start date"
+          }
+        }
+      }
+    },
+    "继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play"
           }
         }
       }
@@ -3521,6 +3791,16 @@
         }
       }
     },
+    "花销" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent"
+          }
+        }
+      }
+    },
     "菜品 / 关键词（顿号分隔）" : {
       "localizations" : {
         "en" : {
@@ -3621,6 +3901,16 @@
         }
       }
     },
+    "记录下第一张照片或旅程后，这里会自动生成年度日历墙、足迹版图与专属菜单。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your first photo or trip to generate your yearly mosaic, footprint map, and tasting menu."
+          }
+        }
+      }
+    },
     "记录内容" : {
       "localizations" : {
         "en" : {
@@ -3657,6 +3947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add Expense"
+          }
+        }
+      }
+    },
+    "设置分类" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings Tab"
           }
         }
       }
@@ -3841,6 +4141,16 @@
         }
       }
     },
+    "还没有可回顾的旅行记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Travel Memories Yet"
+          }
+        }
+      }
+    },
     "还没有旅程记录" : {
       "localizations" : {
         "en" : {
@@ -3947,6 +4257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add Moment"
+          }
+        }
+      }
+    },
+    "退出回放" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Playback"
           }
         }
       }

@@ -20,6 +20,7 @@ struct AuthGateView: View {
     @State private var name = ""
     @State private var password = ""
     @State private var inviteCode = ""
+    @State private var showLoginInviteField = false
     @State private var invitePreview: InvitePreviewDTO?
     @State private var inviteCheckTask: Task<Void, Never>?
 
@@ -154,14 +155,44 @@ struct AuthGateView: View {
                                 .accessibilityIdentifier("auth.passwordField")
                         }
 
-                        LabeledField(title: mode == .register ? String(localized: "组织邀请码（可选）") : String(localized: "组织邀请码（登录后自动加入，可选）")) {
-                            TextField("例如：ABCD1234", text: $inviteCode)
-                                .font(.body.monospaced())
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .onChange(of: inviteCode) { _, newVal in
-                                    scheduleInvitePreview(code: newVal)
+                        if mode == .register || showLoginInviteField || !inviteCode.isEmpty {
+                            LabeledField(title: mode == .register ? String(localized: "组织邀请码（可选）") : String(localized: "组织邀请码（登录后自动加入）")) {
+                                HStack(spacing: 8) {
+                                    TextField("例如：ABCD1234", text: $inviteCode)
+                                        .font(.body.monospaced())
+                                        .textInputAutocapitalization(.characters)
+                                        .autocorrectionDisabled()
+                                        .onChange(of: inviteCode) { _, newVal in
+                                            scheduleInvitePreview(code: newVal)
+                                        }
+                                    if mode == .login && inviteCode.isEmpty {
+                                        Button {
+                                            withAnimation(.easeOut(duration: 0.2)) {
+                                                showLoginInviteField = false
+                                            }
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundStyle(OTTheme.inkTertiary)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        } else {
+                            HStack {
+                                Button {
+                                    withAnimation(.easeOut(duration: 0.2)) {
+                                        showLoginInviteField = true
+                                    }
+                                } label: {
+                                    Label("我有组织邀请码", systemImage: "ticket")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(OTTheme.inkSecondary)
+                                }
+                                .buttonStyle(.plain)
+                                Spacer()
+                            }
                         }
 
                         Button {
@@ -169,7 +200,9 @@ struct AuthGateView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 if isSubmitting {
-                                    ProgressView().controlSize(.small)
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .tint(OTTheme.background)
                                 } else {
                                     Image(systemName: "lock.fill")
                                         .font(.caption.weight(.semibold))
@@ -177,10 +210,8 @@ struct AuthGateView: View {
                                 Text(isSubmitting ? String(localized: "处理中…") : (mode == .register ? String(localized: "注册并进入空间") : String(localized: "登录")))
                                     .font(.subheadline.weight(.semibold))
                             }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
                         }
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(14), height: 46, fullWidth: true))
                         .disabled(isSubmitting || email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty || (mode == .register && name.trimmingCharacters(in: .whitespaces).isEmpty))
                         .accessibilityIdentifier("auth.submitButton")
                         .padding(.top, 4)
@@ -252,8 +283,8 @@ struct AuthGateView: View {
                                     Button(testingHealth ? String(localized: "检测中…") : String(localized: "测试并应用")) {
                                         Task { await applyOrigin() }
                                     }
-                                    .buttonStyle(.glassProminent)
-                                    .controlSize(.small)
+                                    .font(.caption.weight(.semibold))
+                                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 30, horizontalPadding: 12))
                                     .disabled(testingHealth)
                                 }
 

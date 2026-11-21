@@ -68,6 +68,22 @@ struct BillEditorContext: Identifiable {
     let defaultTripId: String?
 }
 
+enum SpaceSettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case general
+    case members
+    case orgs
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .general: String(localized: "空间设置")
+        case .members: String(localized: "成员与邀请")
+        case .orgs: String(localized: "组织与账号")
+        }
+    }
+}
+
 enum MapDetailSelection: Identifiable, Hashable {
     case place(String)
     case trip(String)
@@ -123,6 +139,10 @@ final class AppState {
     var mapFocusRevision = 0
     var showingMapSettings = false
 
+    // Lightweight Trip Playback on Map
+    var playingTripId: String? = nil
+    var playbackStartIndex: Int = 0
+
     // Coordinate Picking Flow & Unified Moment Draft Lifecycle
     var isPickingCoordinate = false
     var activeMomentDraft: MomentDraftSession? = nil
@@ -136,6 +156,7 @@ final class AppState {
     var tripEditorContext: TripEditorContext? = nil
     var billEditorContext: BillEditorContext? = nil
     var showingSpaceSettings = false
+    var spaceSettingsInitialTab: SpaceSettingsTab = .general
     var lightbox: LightboxState? = nil
     var toastMessage: String? = nil
     var errorBanner: String? = nil
@@ -343,6 +364,7 @@ final class AppState {
 
     private func dismissAllModals() {
         isPickingCoordinate = false
+        playingTripId = nil
         momentEditorContext = nil
         tripEditorContext = nil
         billEditorContext = nil
@@ -359,6 +381,7 @@ final class AppState {
         snapshot = nil
         snapshotLoadError = nil
         mapSelection = nil
+        playingTripId = nil
         mapSelectedYear = nil
         mapCameraTarget = nil
         calendarFocusDateKey = nil
@@ -387,6 +410,7 @@ final class AppState {
         abandonActiveMomentDraft()
         if forceReset {
             isPickingCoordinate = false
+            playingTripId = nil
             momentEditorContext = nil
             tripEditorContext = nil
             billEditorContext = nil
@@ -542,6 +566,9 @@ final class AppState {
             if case .trip(tripId) = mapSelection {
                 mapSelection = nil
             }
+            if playingTripId == tripId {
+                playingTripId = nil
+            }
             await refreshSnapshot(slug: slug)
             showToast(String(localized: "已删除旅程"))
         } catch let err as APIError {
@@ -593,9 +620,28 @@ final class AppState {
         mapFocusRevision += 1
     }
 
+    func openSpaceSettings(tab: SpaceSettingsTab = .general) {
+        spaceSettingsInitialTab = tab
+        showingSpaceSettings = true
+    }
+
+    func startTripPlayback(tripId: String, startIndex: Int = 0) {
+        showingMapSettings = false
+        mapSelection = nil
+        mapSelectedYear = nil
+        playbackStartIndex = max(0, startIndex)
+        playingTripId = tripId
+        selectedTab = .map
+    }
+
+    func stopTripPlayback() {
+        playingTripId = nil
+    }
+
     // MARK: - Cross-View Navigation & Coordinate Pick
 
     func openPlaceOnMap(_ placeId: String) {
+        playingTripId = nil
         if let yr = mapSelectedYear, let snapshot {
             let hasMomentInYear = snapshot.moments.contains { $0.placeId == placeId && Int($0.dateKey.prefix(4)) == yr }
             let hasTripInYear = snapshot.trips.contains { t in
@@ -617,6 +663,7 @@ final class AppState {
     }
 
     func openTripOnMap(_ tripId: String) {
+        playingTripId = nil
         mapSelectedYear = nil
         selectedTab = .map
         mapSelection = .trip(tripId)
@@ -715,6 +762,7 @@ final class AppState {
         draft.lifecycleState = .suspendedForMapPick
         momentEditorContext = nil
         mapSelection = nil
+        playingTripId = nil
         selectedTab = .map
         isPickingCoordinate = true
     }

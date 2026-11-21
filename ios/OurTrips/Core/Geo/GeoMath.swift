@@ -1,3 +1,4 @@
+import CoreGraphics
 import CoreLocation
 import Foundation
 
@@ -294,5 +295,26 @@ enum GeoMath {
             return String(name.dropLast(suffix.count))
         }
         return name
+    }
+
+    /// Formats latitude/longitude with proper hemisphere suffixes (`°N`/`°S`, `°E`/`°W`).
+    static func formatCoordinate(latitude: Double, longitude: Double) -> String {
+        let latDir = latitude >= 0 ? "N" : "S"
+        let lngDir = longitude >= 0 ? "E" : "W"
+        return String(format: "%.4f°%@, %.4f°%@", abs(latitude), latDir, abs(longitude), lngDir)
+    }
+
+    /// Shortest Euclidean distance from point `p` to line segment `a`–`b` in screen space.
+    static func pointToSegmentDistance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let lenSq = dx * dx + dy * dy
+        if lenSq <= 0.0001 {
+            return hypot(p.x - a.x, p.y - a.y)
+        }
+        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
+        let projX = a.x + t * dx
+        let projY = a.y + t * dy
+        return hypot(p.x - projX, p.y - projY)
     }
 }

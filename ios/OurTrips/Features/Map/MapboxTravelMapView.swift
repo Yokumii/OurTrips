@@ -63,12 +63,14 @@ struct MapboxTravelMapView: View {
     let showUserLocationPuck: Bool
     let selectedPlaceId: String?
     let selectedTripId: String?
+    let playingTripId: String?
     let isPickingCoordinate: Bool
     let cameraTarget: MapCameraTarget?
     let focusRevision: Int
     let screenshotRequestID: Int
 
     let onSelectPlace: (String) -> Void
+    let onSelectTrip: (String) -> Void
     let onPickCoordinate: (CLLocationCoordinate2D) -> Void
     let onScreenshotCaptured: (UIImage?) -> Void
 
@@ -93,12 +95,29 @@ struct MapboxTravelMapView: View {
         }
     }
 
+    private var focusedTripId: String? {
+        playingTripId ?? selectedTripId
+    }
+
     private var visibleTrips: [TripDTO] {
+        if let playingTripId {
+            return trips.filter { $0.id == playingTripId }
+        }
         if settings.showRoutes {
             return filteredTrips
         }
         guard let selectedTripId else { return [] }
         return trips.filter { $0.id == selectedTripId }
+    }
+
+    private var visiblePlaces: [PlaceDTO] {
+        guard let focusedTripId,
+              let trip = trips.first(where: { $0.id == focusedTripId }) else {
+            return places
+        }
+        let allowedIds = Set(trip.placeIds)
+        guard !allowedIds.isEmpty else { return places }
+        return places.filter { allowedIds.contains($0.id) }
     }
 
     private var activePlaceIds: Set<String> {
@@ -180,6 +199,21 @@ struct MapboxTravelMapView: View {
                             onPickCoordinate(context.coordinate)
                             return true
                         }
+                    } else {
+                        TapInteraction(.layer("ourtrips-routes-solid")) { feature, _ in
+                            if case .string(let tid) = feature.properties["tripId"] {
+                                onSelectTrip(tid)
+                                return true
+                            }
+                            return false
+                        }
+                        TapInteraction(.layer("ourtrips-routes-dashed")) { feature, _ in
+                            if case .string(let tid) = feature.properties["tripId"] {
+                                onSelectTrip(tid)
+                                return true
+                            }
+                            return false
+                        }
                     }
 
                     // City-level Fog of War overlay (sits under routes & basemap labels, matching Web `fog-layer.ts`)
@@ -201,7 +235,7 @@ struct MapboxTravelMapView: View {
                     }
 
                     // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
-                    ForEvery(places) { place in
+                    ForEvery(visiblePlaces) { place in
                         let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
                         let color = OTTheme.placeYearColor(
                             for: place.id,
@@ -445,7 +479,7 @@ struct MapboxTravelMapView: View {
         var features: [MapboxMaps.Feature] = []
         for trip in visibleTrips {
             let colorHex = OTTheme.tripColorHex(for: trip, allYears: availableYears)
-            let isFocused = selectedTripId == nil || selectedTripId == trip.id
+            let isFocused = focusedTripId == nil || focusedTripId == trip.id
 
             for seg in trip.segments {
                 let coords = GeoMath.coordinates(from: seg)
@@ -456,6 +490,7 @@ struct MapboxTravelMapView: View {
 
                 var feature = MapboxMaps.Feature(geometry: .lineString(LineString(coords)))
                 feature.properties = [
+                    "tripId": .string(trip.id),
                     "color": .string(colorHex),
                     "dashed": .number(isDashed ? 1 : 0),
                     "width": .number(width),

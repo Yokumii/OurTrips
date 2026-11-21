@@ -221,7 +221,9 @@ struct MapSettingsSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if isCapturingScreenshot {
-                                    ProgressView().controlSize(.small)
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .tint(OTTheme.background)
                                 } else {
                                     Image(systemName: "camera")
                                         .font(.subheadline.weight(.medium))
@@ -229,14 +231,9 @@ struct MapSettingsSheet: View {
                                 Text("保存截图")
                                     .font(.subheadline.weight(.semibold))
                             }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(OTTheme.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(14), height: 44, fullWidth: true))
                         .disabled(!appState.isActiveSpaceReady || isCapturingScreenshot)
-                        .opacity(appState.isActiveSpaceReady ? 1 : 0.45)
                         .accessibilityIdentifier("mapSettings.screenshotButton")
                     }
 

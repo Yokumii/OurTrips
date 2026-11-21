@@ -130,6 +130,7 @@ struct TripChatMomentBubble: View {
     let isOrganization: Bool
     let canModify: Bool
     let onSelectPlace: ((String) -> Void)?
+    var onPlayFromHere: (() -> Void)? = nil
 
     @State private var confirmDelete = false
 
@@ -207,12 +208,15 @@ struct TripChatMomentBubble: View {
 
                         Spacer(minLength: 6)
 
-                        if canModify {
+                        if canModify || onPlayFromHere != nil {
                             RecordActionMenu(
                                 editLabel: String(localized: "编辑记录"),
                                 deleteLabel: String(localized: "删除记录"),
-                                onEdit: { appState.openEditMoment(moment) },
-                                onDelete: { confirmDelete = true }
+                                extraLabel: onPlayFromHere != nil ? String(localized: "从此回放") : nil,
+                                extraSystemImage: onPlayFromHere != nil ? "play.fill" : nil,
+                                onExtra: onPlayFromHere,
+                                onEdit: canModify ? { appState.openEditMoment(moment) } : nil,
+                                onDelete: canModify ? { confirmDelete = true } : nil
                             )
                         }
                     }

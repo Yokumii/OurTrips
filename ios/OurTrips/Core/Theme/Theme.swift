@@ -173,6 +173,103 @@ extension View {
     func otCard(padding: CGFloat = 14, cornerRadius: CGFloat = 18) -> some View {
         modifier(OTCardStyle(padding: padding, cornerRadius: cornerRadius))
     }
+
+    /// Applies adaptive warm-paper (light) / warm-charcoal (dark) backdrop to SwiftUI `Form`s
+    /// so sheets harmonize seamlessly with the editorial main canvas in both appearances.
+    func otEditorialForm() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(OTTheme.background.ignoresSafeArea())
+    }
+
+    /// Adaptive warm surface row fill for `Form` sections (pure white in light, elevated warm charcoal in dark).
+    func otFormSurfaceRow() -> some View {
+        self.listRowBackground(OTTheme.surface)
+    }
+}
+
+/// Unified editorial primary button style mirroring OurTrips Web's `.btn-primary`:
+/// - Light mode: warm ink (`#21201C`) fill with warm paper (`#FDFDFC`) label.
+/// - Dark mode: warm ivory (`#F2F2EF`) fill with warm charcoal (`#111110`) label.
+struct OTPrimaryButtonStyle: ButtonStyle {
+    enum ShapeKind {
+        case capsule
+        case rounded(CGFloat)
+    }
+
+    var shape: ShapeKind = .rounded(14)
+    var height: CGFloat? = 44
+    var horizontalPadding: CGFloat = 16
+    var fullWidth: Bool = false
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(OTTheme.background)
+            .padding(.horizontal, horizontalPadding)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .frame(height: height)
+            .background(backgroundView)
+            .opacity(!isEnabled ? 0.42 : (configuration.isPressed ? 0.82 : 1.0))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+
+    @ViewBuilder
+    private var backgroundView: some View {
+        switch shape {
+        case .capsule:
+            Capsule().fill(OTTheme.ink)
+        case .rounded(let radius):
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(OTTheme.ink)
+        }
+    }
+}
+
+/// Unified editorial secondary button style matching Web's `.btn`:
+/// adaptive warm surface fill + hairline border + warm ink text in both light & dark modes.
+struct OTSecondaryButtonStyle: ButtonStyle {
+    enum ShapeKind {
+        case capsule
+        case rounded(CGFloat)
+    }
+
+    var shape: ShapeKind = .rounded(14)
+    var height: CGFloat? = 44
+    var horizontalPadding: CGFloat = 14
+    var fullWidth: Bool = false
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(OTTheme.ink)
+            .padding(.horizontal, horizontalPadding)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .frame(height: height)
+            .background(backgroundView)
+            .opacity(!isEnabled ? 0.45 : (configuration.isPressed ? 0.76 : 1.0))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+
+    @ViewBuilder
+    private var backgroundView: some View {
+        switch shape {
+        case .capsule:
+            Capsule()
+                .fill(OTTheme.surface)
+                .overlay(Capsule().strokeBorder(OTTheme.border, lineWidth: 1))
+        case .rounded(let radius):
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(OTTheme.surface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(OTTheme.border, lineWidth: 1)
+                )
+        }
+    }
 }
 
 /// Reusable circular author avatar with initial character and warm border.
@@ -257,11 +354,21 @@ struct YearFilterBar: View {
 struct RecordActionMenu: View {
     var editLabel: String = String(localized: "编辑记录")
     var deleteLabel: String = String(localized: "删除记录")
+    var extraLabel: String? = nil
+    var extraSystemImage: String? = nil
+    var onExtra: (() -> Void)? = nil
     var onEdit: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
 
     var body: some View {
         Menu {
+            if let extraLabel, let extraSystemImage, let onExtra {
+                Button {
+                    onExtra()
+                } label: {
+                    Label(extraLabel, systemImage: extraSystemImage)
+                }
+            }
             if let onEdit {
                 Button {
                     onEdit()
@@ -312,7 +419,8 @@ struct SpaceLoadingPlaceholderView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 28)
                 Button("重试", action: onRetry)
-                    .buttonStyle(.glassProminent)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 40, horizontalPadding: 24))
             }
             .padding(24)
         } else {
