@@ -1,32 +1,12 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "· %lld 条记录" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %lld logs"
-          }
-        }
-      }
-    },
     "%@ (%lld人)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ (%2$lld)"
-          }
-        }
-      }
-    },
-    "%@ · 已用 %lld%@ 次" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · Used %2$lld%3$@"
           }
         }
       }
@@ -41,12 +21,32 @@
         }
       }
     },
-    "%@/人" : {
+    "%@ · 已用 %lld%@ 次" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@/pp"
+            "value" : "%1$@ · Used %2$lld%3$@"
+          }
+        }
+      }
+    },
+    "%@ · 旅行足迹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Travel Map"
+          }
+        }
+      }
+    },
+    "%@ 公里自驾" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km driven"
           }
         }
       }
@@ -91,6 +91,16 @@
         }
       }
     },
+    "%@/人" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/pp"
+          }
+        }
+      }
+    },
     "%@假期" : {
       "localizations" : {
         "en" : {
@@ -111,22 +121,22 @@
         }
       }
     },
-    "%@起" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From %@"
-          }
-        }
-      }
-    },
     "%@调休上班" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Workday"
+          }
+        }
+      }
+    },
+    "%@起" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
           }
         }
       }
@@ -241,6 +251,16 @@
         }
       }
     },
+    "%lld 条记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld logs"
+          }
+        }
+      }
+    },
     "%lld 条记录 · %lld 张照片" : {
       "localizations" : {
         "en" : {
@@ -301,12 +321,62 @@
         }
       }
     },
+    "2D，更流畅" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2D, smoother"
+          }
+        }
+      }
+    },
+    "3D 地形与建筑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D terrain & buildings"
+          }
+        }
+      }
+    },
     "3D 建筑" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "3D Buildings"
+          }
+        }
+      }
+    },
+    "3D 建筑与地标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D Buildings & Landmarks"
+          }
+        }
+      }
+    },
+    "3D，颜色柔和" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D, soft colors"
+          }
+        }
+      }
+    },
+    "3D，黑白灰" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D, grayscale"
           }
         }
       }
@@ -351,12 +421,12 @@
         }
       }
     },
-    "一键导入演示旅程" : {
+    "· %lld 条记录" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import Demo Trips"
+            "value" : "· %lld logs"
           }
         }
       }
@@ -367,6 +437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A Photo"
+          }
+        }
+      }
+    },
+    "一键导入演示旅程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Demo Trips"
           }
         }
       }
@@ -481,6 +561,16 @@
         }
       }
     },
+    "交通站点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transit"
+          }
+        }
+      }
+    },
     "人数" : {
       "localizations" : {
         "en" : {
@@ -511,16 +601,6 @@
         }
       }
     },
-    "你的角色" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Role"
-          }
-        }
-      }
-    },
     "住宿" : {
       "localizations" : {
         "en" : {
@@ -537,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activity"
+          }
+        }
+      }
+    },
+    "你的角色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Role"
           }
         }
       }
@@ -577,6 +667,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saving…"
+          }
+        }
+      }
+    },
+    "保存在此设备" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this device"
+          }
+        }
+      }
+    },
+    "保存截图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Screenshot"
           }
         }
       }
@@ -627,6 +737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CNY Spent"
+          }
+        }
+      }
+    },
+    "光照" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting"
           }
         }
       }
@@ -697,6 +817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "关闭后只显示选中的旅程" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only show selected trip when off"
           }
         }
       }
@@ -871,6 +1001,16 @@
         }
       }
     },
+    "刷新地图数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Map Data"
+          }
+        }
+      }
+    },
     "加入" : {
       "localizations" : {
         "en" : {
@@ -901,12 +1041,12 @@
         }
       }
     },
-    "卫星" : {
+    "单色" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Satellite"
+            "value" : "Monochrome"
           }
         }
       }
@@ -917,6 +1057,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Museum / Gallery"
+          }
+        }
+      }
+    },
+    "卫星" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satellite"
+          }
+        }
+      }
+    },
+    "去过的城市拨开迷雾，记录越多越清晰" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear fog over visited cities with more logs"
           }
         }
       }
@@ -981,12 +1141,52 @@
         }
       }
     },
+    "商铺与场所" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places & POIs"
+          }
+        }
+      }
+    },
+    "回到初始视图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset View"
+          }
+        }
+      }
+    },
     "回顾" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review"
+          }
+        }
+      }
+    },
+    "国庆" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "National Day"
+          }
+        }
+      }
+    },
+    "国庆、中秋" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "National Day & Mid-Autumn"
           }
         }
       }
@@ -1021,22 +1221,42 @@
         }
       }
     },
-    "国庆" : {
+    "在地图上查看路线" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "National Day"
+            "value" : "View Route on Map"
           }
         }
       }
     },
-    "国庆、中秋" : {
+    "在地图上点选坐标" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "National Day & Mid-Autumn"
+            "value" : "Pick Coordinates on Map"
+          }
+        }
+      }
+    },
+    "在日历中查看当天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Day in Calendar"
+          }
+        }
+      }
+    },
+    "在此记一笔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Here"
           }
         }
       }
@@ -1051,6 +1271,16 @@
         }
       }
     },
+    "地图截图生成失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to capture map screenshot"
+          }
+        }
+      }
+    },
     "地图投影" : {
       "localizations" : {
         "en" : {
@@ -1061,12 +1291,32 @@
         }
       }
     },
+    "地图设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map Settings"
+          }
+        }
+      }
+    },
     "地图路线" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "View on Map"
+          }
+        }
+      }
+    },
+    "地标图标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Landmark Icons"
           }
         }
       }
@@ -1121,6 +1371,16 @@
         }
       }
     },
+    "地球" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe"
+          }
+        }
+      }
+    },
     "地球仪" : {
       "localizations" : {
         "en" : {
@@ -1131,42 +1391,12 @@
         }
       }
     },
-    "在地图上查看路线" : {
+    "地铁、车站和机场" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Route on Map"
-          }
-        }
-      }
-    },
-    "在地图上点选坐标" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick Coordinates on Map"
-          }
-        }
-      }
-    },
-    "在日历中查看当天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Day in Calendar"
-          }
-        }
-      }
-    },
-    "在此记一笔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log Here"
+            "value" : "Subways, stations & airports"
           }
         }
       }
@@ -1221,6 +1451,16 @@
         }
       }
     },
+    "夜晚" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Night"
+          }
+        }
+      }
+    },
     "天" : {
       "localizations" : {
         "en" : {
@@ -1251,12 +1491,42 @@
         }
       }
     },
+    "始终展开平铺" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always flat"
+          }
+        }
+      }
+    },
     "完成" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
+          }
+        }
+      }
+    },
+    "定位到我的位置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locate Me"
+          }
+        }
+      }
+    },
+    "定位失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location failed: %@"
           }
         }
       }
@@ -1351,6 +1621,16 @@
         }
       }
     },
+    "已创建组织空间「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created group space \"%@\""
+          }
+        }
+      }
+    },
     "已删除地点" : {
       "localizations" : {
         "en" : {
@@ -1391,32 +1671,12 @@
         }
       }
     },
-    "已创建组织空间「%@」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Created group space \"%@\""
-          }
-        }
-      }
-    },
     "已加入组织空间" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Joined group space"
-          }
-        }
-      }
-    },
-    "已失去原空间访问权限，已切换至「%@」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lost access to previous space, switched to \"%@\""
           }
         }
       }
@@ -1431,12 +1691,32 @@
         }
       }
     },
+    "已失去原空间访问权限，已切换至「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lost access to previous space, switched to \"%@\""
+          }
+        }
+      }
+    },
     "已导入示例旅程" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demo trips imported"
+          }
+        }
+      }
+    },
+    "已点亮 %lld 省 · %lld 城" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld provinces · %2$lld cities lit"
           }
         }
       }
@@ -1521,12 +1801,12 @@
         }
       }
     },
-    "当前站点仅限受邀注册，输入组织邀请码后可切换至注册。" : {
+    "当前为矢量足迹预览模式，配置 Mapbox Token 后可启用 3D 底图、光照与投影设置。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registration is invite-only. Enter a group invite code to sign up."
+            "value" : "Vector preview mode is active. Add a Mapbox Token to unlock 3D styles, lighting, and projections."
           }
         }
       }
@@ -1537,6 +1817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current Space: %@"
+          }
+        }
+      }
+    },
+    "当前站点仅限受邀注册，输入组织邀请码后可切换至注册。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registration is invite-only. Enter a group invite code to sign up."
           }
         }
       }
@@ -1581,6 +1871,16 @@
         }
       }
     },
+    "恢复默认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Defaults"
+          }
+        }
+      }
+    },
     "成员" : {
       "localizations" : {
         "en" : {
@@ -1621,6 +1921,16 @@
         }
       }
     },
+    "投影" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projection"
+          }
+        }
+      }
+    },
     "拍摄 / 发生时间" : {
       "localizations" : {
         "en" : {
@@ -1647,6 +1957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auto-match by date"
+          }
+        }
+      }
+    },
+    "按时间" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By time"
           }
         }
       }
@@ -1761,22 +2081,22 @@
         }
       }
     },
-    "旅程与地点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trip & Place"
-          }
-        }
-      }
-    },
     "旅程不存在" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trip Not Found"
+          }
+        }
+      }
+    },
+    "旅程与地点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip & Place"
           }
         }
       }
@@ -1821,6 +2141,16 @@
         }
       }
     },
+    "旅程路线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip Routes"
+          }
+        }
+      }
+    },
     "旅程轨迹" : {
       "localizations" : {
         "en" : {
@@ -1837,6 +2167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Travel Space"
+          }
+        }
+      }
+    },
+    "旅行足迹地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel Footprint Map"
           }
         }
       }
@@ -1867,6 +2207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid server response"
+          }
+        }
+      }
+    },
+    "无法获取当前位置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to determine current location"
           }
         }
       }
@@ -1911,16 +2261,6 @@
         }
       }
     },
-    "显示城市足迹迷雾" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show City Footprint Fog"
-          }
-        }
-      }
-    },
     "昵称" : {
       "localizations" : {
         "en" : {
@@ -1931,12 +2271,22 @@
         }
       }
     },
-    "景点" : {
+    "显示" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sight"
+            "value" : "Display"
+          }
+        }
+      }
+    },
+    "显示城市足迹迷雾" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show City Footprint Fog"
           }
         }
       }
@@ -1947,6 +2297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Member"
+          }
+        }
+      }
+    },
+    "景点" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sight"
           }
         }
       }
@@ -2081,6 +2441,16 @@
         }
       }
     },
+    "未开启定位权限，请在系统设置中允许访问位置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location access is disabled. Please enable it in Settings."
+          }
+        }
+      }
+    },
     "未评" : {
       "localizations" : {
         "en" : {
@@ -2141,12 +2511,32 @@
         }
       }
     },
+    "样式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Style"
+          }
+        }
+      }
+    },
     "检测中…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking…"
+          }
+        }
+      }
+    },
+    "楼房、树木和地标模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buildings, trees & landmark models"
           }
         }
       }
@@ -2291,22 +2681,22 @@
         }
       }
     },
-    "清明" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qingming"
-          }
-        }
-      }
-    },
     "添加特殊交通段（飞机/铁路/轮渡）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add Transit Leg (Flight / Train / Ferry)"
+          }
+        }
+      }
+    },
+    "清明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qingming"
           }
         }
       }
@@ -2361,6 +2751,16 @@
         }
       }
     },
+    "生产环境" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Production"
+          }
+        }
+      }
+    },
     "生成回顾长图失败" : {
       "localizations" : {
         "en" : {
@@ -2377,16 +2777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Generate Invite Code"
-          }
-        }
-      }
-    },
-    "生产环境" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Production"
           }
         }
       }
@@ -2437,6 +2827,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Session expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "白天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "看全国时平视，靠近街道时倾斜" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flat when zoomed out, tilted near streets"
           }
         }
       }
@@ -2571,6 +2981,16 @@
         }
       }
     },
+    "空间操作" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space Actions"
+          }
+        }
+      }
+    },
     "空间数据加载失败" : {
       "localizations" : {
         "en" : {
@@ -2691,6 +3111,16 @@
         }
       }
     },
+    "纬度 Latitude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latitude"
+          }
+        }
+      }
+    },
     "组织名称" : {
       "localizations" : {
         "en" : {
@@ -2771,6 +3201,56 @@
         }
       }
     },
+    "经典" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic"
+          }
+        }
+      }
+    },
+    "经典样式始终平视" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classic style stays flat"
+          }
+        }
+      }
+    },
+    "经典样式没有这些设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available in Classic style"
+          }
+        }
+      }
+    },
+    "经典样式没有这项设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available in Classic style"
+          }
+        }
+      }
+    },
+    "经度 Longitude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longitude"
+          }
+        }
+      }
+    },
     "结束日期" : {
       "localizations" : {
         "en" : {
@@ -2791,22 +3271,12 @@
         }
       }
     },
-    "纬度 Latitude" : {
+    "编辑旅程" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Latitude"
-          }
-        }
-      }
-    },
-    "经度 Longitude" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Longitude"
+            "value" : "Edit Trip"
           }
         }
       }
@@ -2821,22 +3291,22 @@
         }
       }
     },
-    "编辑旅程" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit Trip"
-          }
-        }
-      }
-    },
     "编辑记录" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit Log"
+          }
+        }
+      }
+    },
+    "缩小时是球体" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sphere when zoomed out"
           }
         }
       }
@@ -2921,12 +3391,12 @@
         }
       }
     },
-    "视图" : {
+    "著名建筑的插画图标" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View"
+            "value" : "Illustrated landmark icons"
           }
         }
       }
@@ -2947,6 +3417,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync Real Routes"
+          }
+        }
+      }
+    },
+    "视图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
+    "视角" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perspective"
           }
         }
       }
@@ -3121,6 +3611,26 @@
         }
       }
     },
+    "跟随主题" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow theme"
+          }
+        }
+      }
+    },
+    "路名和道路编号" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Street names & highway shields"
+          }
+        }
+      }
+    },
     "路线主题色" : {
       "localizations" : {
         "en" : {
@@ -3151,22 +3661,22 @@
         }
       }
     },
-    "轻点地图任意位置选取坐标" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap anywhere on the map to pick coordinates"
-          }
-        }
-      }
-    },
     "轮渡" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ferry"
+          }
+        }
+      }
+    },
+    "轻点地图任意位置选取坐标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap anywhere on the map to pick coordinates"
           }
         }
       }
@@ -3187,6 +3697,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter password"
+          }
+        }
+      }
+    },
+    "还没有旅程记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Trips Yet"
+          }
+        }
+      }
+    },
+    "还行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okay"
           }
         }
       }
@@ -3221,22 +3751,52 @@
         }
       }
     },
-    "还没有旅程记录" : {
+    "连接失败：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Trips Yet"
+            "value" : "Connection failed: %@"
           }
         }
       }
     },
-    "还行" : {
+    "连接成功，已切换服务器" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Okay"
+            "value" : "Connected and switched server"
+          }
+        }
+      }
+    },
+    "连续 %lld 天" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-day streak"
+          }
+        }
+      }
+    },
+    "迷雾" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fog of War"
+          }
+        }
+      }
+    },
+    "迷雾地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fog of War"
           }
         }
       }
@@ -3271,16 +3831,6 @@
         }
       }
     },
-    "选择月份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select Month"
-          }
-        }
-      }
-    },
     "选图" : {
       "localizations" : {
         "en" : {
@@ -3291,42 +3841,12 @@
         }
       }
     },
-    "连接失败：%@" : {
+    "选择月份" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connection failed: %@"
-          }
-        }
-      }
-    },
-    "连接成功，已切换服务器" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected and switched server"
-          }
-        }
-      }
-    },
-    "连续 %lld 天" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld-day streak"
-          }
-        }
-      }
-    },
-    "通过邀请码加入组织" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Join Group via Invite Code"
+            "value" : "Select Month"
           }
         }
       }
@@ -3341,6 +3861,26 @@
         }
       }
     },
+    "通过邀请码加入组织" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join Group via Invite Code"
+          }
+        }
+      }
+    },
+    "道路名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Road Labels"
+          }
+        }
+      }
+    },
     "避雷" : {
       "localizations" : {
         "en" : {
@@ -3351,22 +3891,22 @@
         }
       }
     },
-    "部分照片上传失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Some photos failed to upload: %@"
-          }
-        }
-      }
-    },
     "邮箱" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email"
+          }
+        }
+      }
+    },
+    "部分照片上传失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some photos failed to upload: %@"
           }
         }
       }
@@ -3421,6 +3961,16 @@
         }
       }
     },
+    "随缩放倾斜" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilt with Zoom"
+          }
+        }
+      }
+    },
     "项目 / 关键词（顿号分隔）" : {
       "localizations" : {
         "en" : {
@@ -3447,6 +3997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurant"
+          }
+        }
+      }
+    },
+    "餐厅、商店、景点等" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurants, shops & sights"
           }
         }
       }
@@ -3487,6 +4047,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Highlights"
+          }
+        }
+      }
+    },
+    "黄昏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dusk"
+          }
+        }
+      }
+    },
+    "黎明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dawn"
           }
         }
       }

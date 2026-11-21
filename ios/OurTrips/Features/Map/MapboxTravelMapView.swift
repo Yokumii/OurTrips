@@ -1,15 +1,20 @@
 import CoreLocation
 import SwiftUI
+import UIKit
 
 #if canImport(MapboxMaps)
 import MapboxCommon
 import MapboxMaps
 #endif
 
-/// Mapbox Maps SDK v11 SwiftUI map view.
-/// When `MapboxMaps` SPM package is linked AND `mapboxToken` is non-empty, renders the native
-/// 3D Mapbox map with WGS-84 solid & dashed routes, globe/mercator projection, and year-colored photo-frame pins.
-/// Otherwise exposes `isSDKLinked` so `MapTabView` seamlessly falls back to `VectorFootprintMapView`.
+/// Mapbox Maps SDK v11 SwiftUI map view aligned with OurTrips Web (`TripMapHost` / `trip-map`):
+/// - Standard 3D styles (`standard` / `faded` / `monochrome`) + Classic 2D (`classic`)
+/// - 6 lighting presets (`auto` / `time` with minute refresh / `day` / `dawn` / `dusk` / `night`)
+/// - 5 Standard layer toggles (`buildings`, `roads`, `pois`, `transit`, `landmarks`)
+/// - Zoom-based auto-tilt (`autoTilt`) respecting manual pitch gestures
+/// - Globe / Mercator projection
+/// - Toggleable trip routes (`showRoutes`) & city-level Fog of War (`showFog`)
+/// - User location 2D puck & map snapshot capture
 struct MapboxTravelMapView: View {
     static var isSDKLinked: Bool {
         #if canImport(MapboxMaps)
@@ -53,25 +58,31 @@ struct MapboxTravelMapView: View {
     let moments: [MomentDTO]
     let selectedYear: Int?
     let availableYears: [Int]
-    let mapStyle: MapStyleOption
-    let projection: MapProjectionOption
-    let show3DBuildings: Bool
+    let settings: MapSettings
+    let fogWeights: [String: Int]
+    let showUserLocationPuck: Bool
     let selectedPlaceId: String?
     let selectedTripId: String?
     let isPickingCoordinate: Bool
     let cameraTarget: MapCameraTarget?
     let focusRevision: Int
+    let screenshotRequestID: Int
 
     let onSelectPlace: (String) -> Void
     let onPickCoordinate: (CLLocationCoordinate2D) -> Void
+    let onScreenshotCaptured: (UIImage?) -> Void
 
     #if canImport(MapboxMaps)
     @State private var viewport: Viewport = .camera(
         center: CLLocationCoordinate2D(latitude: 35.0, longitude: 105.0),
         zoom: 3.4,
         bearing: 0,
-        pitch: 18
+        pitch: 0
     )
+    @State private var clockDate = Date()
+    @State private var pitchedByHand = false
+
+    private static let citiesGeoJSONURL: URL? = Bundle.main.url(forResource: "cities", withExtension: "json")
 
     private var filteredTrips: [TripDTO] {
         guard let year = selectedYear else { return trips }
@@ -80,6 +91,14 @@ struct MapboxTravelMapView: View {
             let ey = Int($0.endDate.prefix(4)) ?? 0
             return sy <= year && ey >= year
         }
+    }
+
+    private var visibleTrips: [TripDTO] {
+        if settings.showRoutes {
+            return filteredTrips
+        }
+        guard let selectedTripId else { return [] }
+        return trips.filter { $0.id == selectedTripId }
     }
 
     private var activePlaceIds: Set<String> {
@@ -94,20 +113,44 @@ struct MapboxTravelMapView: View {
         return ids
     }
 
+    private var isMapDark: Bool {
+        settings.isMapDark(systemDark: colorScheme == .dark, date: clockDate)
+    }
+
+    private var resolvedStandardLightPreset: StandardLightPreset {
+        switch settings.light.resolve(systemDark: colorScheme == .dark, date: clockDate) {
+        case .day: .day
+        case .dawn: .dawn
+        case .dusk: .dusk
+        case .night: .night
+        }
+    }
+
+    private var resolvedStandardTheme: StandardTheme {
+        switch settings.style {
+        case .standard: .default
+        case .faded: .faded
+        case .monochrome: .monochrome
+        case .classic: .default
+        }
+    }
+
     private var resolvedMapStyle: MapStyle {
-        switch mapStyle {
-        case .standard:
+        switch settings.style {
+        case .classic:
+            return colorScheme == .dark ? .dark : .light
+        case .standard, .faded, .monochrome:
             return .standard(
-                lightPreset: colorScheme == .dark ? .night : .day,
-                showPointOfInterestLabels: true,
-                show3dObjects: show3DBuildings
+                theme: resolvedStandardTheme,
+                lightPreset: resolvedStandardLightPreset,
+                showPointOfInterestLabels: settings.showPOIs,
+                showTransitLabels: settings.showTransit,
+                showRoadLabels: settings.showRoads,
+                showPedestrianRoads: false,
+                show3dObjects: settings.showBuildings,
+                showLandmarkIconLabels: settings.showLandmarks,
+                showLandmarkIcons: settings.showLandmarks
             )
-        case .light:
-            return .light
-        case .dark:
-            return .dark
-        case .satellite:
-            return .standardSatellite(lightPreset: colorScheme == .dark ? .dusk : .day)
         }
     }
 
@@ -130,7 +173,7 @@ struct MapboxTravelMapView: View {
         GeometryReader { geo in
             MapReader { proxy in
                 Map(viewport: $viewport) {
-                    StyleProjection(name: projection == .globe ? .globe : .mercator)
+                    StyleProjection(name: settings.projection == .globe ? .globe : .mercator)
 
                     if isPickingCoordinate {
                         TapInteraction { context in
@@ -139,12 +182,23 @@ struct MapboxTravelMapView: View {
                         }
                     }
 
+                    // City-level Fog of War overlay (sits under routes & basemap labels, matching Web `fog-layer.ts`)
+                    if settings.showFog, let citiesURL = Self.citiesGeoJSONURL {
+                        buildFogSource(url: citiesURL)
+                        buildFogLayer()
+                    }
+
                     // Render trip routes with unified solid vs dashed styling (matches Web & VectorFootprintMapView)
                     GeoJSONSource(id: "ourtrips-routes")
                         .data(.featureCollection(buildRouteFeatureCollection()))
 
                     buildSolidRouteLayer()
                     buildDashedRouteLayer()
+
+                    if showUserLocationPuck {
+                        Puck2D(bearing: .heading)
+                            .showsAccuracyRing(true)
+                    }
 
                     // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
                     ForEvery(places) { place in
@@ -180,33 +234,141 @@ struct MapboxTravelMapView: View {
                     }
                 }
                 .mapStyle(resolvedMapStyle)
+                .gestureHandlers(MapGestureHandlers(
+                    onBegin: { gesture in
+                        if gesture == .pitch {
+                            pitchedByHand = true
+                        }
+                    },
+                    onEnd: { gesture, willAnimate in
+                        if !willAnimate {
+                            leanToZoomIfNeeded(proxy: proxy, gesture: gesture)
+                        }
+                    },
+                    onEndAnimation: { gesture in
+                        leanToZoomIfNeeded(proxy: proxy, gesture: gesture)
+                    }
+                ))
                 .onStyleLoaded { _ in
                     localizeClassicStyleLabelsIfNeeded(on: proxy.map)
                 }
                 .ignoresSafeArea()
+                .onChange(of: settings.autoTilt) { _, _ in
+                    pitchedByHand = false
+                    easePitchForCurrentZoom(proxy: proxy)
+                }
+                .onChange(of: settings.style) { _, _ in
+                    pitchedByHand = false
+                    easePitchForCurrentZoom(proxy: proxy)
+                }
+                .onChange(of: screenshotRequestID) { _, newValue in
+                    guard newValue > 0 else { return }
+                    let snapshot = proxy.captureSnapshot(includeOverlays: true)
+                    onScreenshotCaptured(snapshot)
+                }
+            }
+            .task(id: settings.light == .time) {
+                guard settings.light == .time else { return }
+                clockDate = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    guard !Task.isCancelled else { break }
+                    clockDate = Date()
+                }
             }
             .onChange(of: focusRevision) { _, _ in
                 applyCameraTarget(in: geo.size)
             }
             .onChange(of: spaceKey) { _, _ in
-                fitInitialCamera(in: geo.size)
+                pitchedByHand = false
+                fitInitialCamera(in: geo.size, animated: false)
             }
             .onAppear {
                 if cameraTarget != nil && focusRevision > 0 {
                     applyCameraTarget(in: geo.size)
                 } else {
-                    fitInitialCamera(in: geo.size)
+                    fitInitialCamera(in: geo.size, animated: false)
                 }
             }
         }
     }
+
+    // MARK: - Auto-Tilt Camera Helpers
+
+    private func leanToZoomIfNeeded(proxy: MapProxy, gesture: GestureType) {
+        let isZoomGesture = gesture == .pinch
+            || gesture == .doubleTapToZoomIn
+            || gesture == .doubleTouchToZoomOut
+            || gesture == .quickZoom
+        guard isZoomGesture, !pitchedByHand, settings.style.isStandard3D, settings.autoTilt else { return }
+        easePitchForCurrentZoom(proxy: proxy)
+    }
+
+    private func easePitchForCurrentZoom(proxy: MapProxy) {
+        guard let map = proxy.map else { return }
+        let state = map.cameraState
+        let targetPitch = settings.targetPitch(forZoom: state.zoom)
+        guard abs(state.pitch - targetPitch) > 0.5 else { return }
+        proxy.camera?.ease(
+            to: CameraOptions(pitch: targetPitch),
+            duration: 0.45,
+            curve: .easeOut,
+            completion: nil
+        )
+    }
+
+    // MARK: - Fog of War Layer
+
+    private func buildFogSource(url: URL) -> GeoJSONSource {
+        var source = GeoJSONSource(id: "ourtrips-fog")
+        source.data = .string(url.absoluteString)
+        source.maxzoom = 10
+        return source
+    }
+
+    private func buildFogOpacityExpression() -> Exp {
+        let baseOpacity = CityRegionsStore.fogBaseOpacity
+        let litEntries = fogWeights
+            .filter { $0.value > 0 }
+            .sorted { $0.key < $1.key }
+
+        guard !litEntries.isEmpty else {
+            return Exp(.literal) { baseOpacity }
+        }
+
+        var args: [Exp.Argument] = [.expression(Exp(.get) { "id" })]
+        args.reserveCapacity(litEntries.count * 2 + 2)
+        for (cityId, weight) in litEntries {
+            args.append(.string(cityId))
+            args.append(.number(CityRegionsStore.fogOpacity(forWeight: weight)))
+        }
+        args.append(.number(baseOpacity))
+        return Exp(operator: .match, arguments: args)
+    }
+
+    private func buildFogLayer() -> FillLayer {
+        let inkColor = isMapDark
+            ? UIColor(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 239.0 / 255.0, alpha: 1.0)
+            : UIColor(red: 33.0 / 255.0, green: 32.0 / 255.0, blue: 28.0 / 255.0, alpha: 1.0)
+        var layer = FillLayer(id: "ourtrips-fog", source: "ourtrips-fog")
+            .fillAntialias(false)
+            .fillEmissiveStrength(1.0)
+            .fillColor(inkColor)
+            .fillOpacity(buildFogOpacityExpression())
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        return layer
+    }
+
+    // MARK: - Classic Style Localization
 
     /// Classic Mapbox styles (`light-v11` / `dark-v11`) hardcode `name_en` in symbol layer `text-field`
     /// expressions instead of reading `MapboxCommonSettings.language`. Rewrite those symbol expressions
     /// on style load to prefer the active `AppLocale.mapboxLanguageCode` field (e.g. `name_zh-Hans`).
     private func localizeClassicStyleLabelsIfNeeded(on map: MapboxMap?) {
         let lang = AppLocale.mapboxLanguageCode
-        guard (mapStyle == .light || mapStyle == .dark), lang != "en", let map else { return }
+        guard settings.style == .classic, lang != "en", let map else { return }
         guard let nameRegex = try? NSRegularExpression(
             pattern: "\\[\"get\",\\s*\"name_(?:en|ar|de|es|fr|it|ja|ko|pt|ru|vi|zh|zh-Hans|zh-Hant)\"\\]",
             options: .caseInsensitive
@@ -242,8 +404,10 @@ struct MapboxTravelMapView: View {
         }
     }
 
+    // MARK: - Route Layers
+
     private func buildSolidRouteLayer() -> LineLayer {
-        LineLayer(id: "ourtrips-routes-solid", source: "ourtrips-routes")
+        var layer = LineLayer(id: "ourtrips-routes-solid", source: "ourtrips-routes")
             .filter(Exp(.eq) {
                 Exp(.get) { "dashed" }
                 0
@@ -253,6 +417,10 @@ struct MapboxTravelMapView: View {
             .lineColor(Exp(.get) { "color" })
             .lineWidth(Exp(.get) { "width" })
             .lineOpacity(Exp(.get) { "opacity" })
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        return layer
     }
 
     private func buildDashedRouteLayer() -> LineLayer {
@@ -267,12 +435,15 @@ struct MapboxTravelMapView: View {
             .lineWidth(Exp(.get) { "width" })
             .lineOpacity(Exp(.get) { "opacity" })
         layer.lineDasharray = .constant([2.5, 2.5])
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
         return layer
     }
 
     private func buildRouteFeatureCollection() -> FeatureCollection {
         var features: [MapboxMaps.Feature] = []
-        for trip in filteredTrips {
+        for trip in visibleTrips {
             let colorHex = OTTheme.tripColorHex(for: trip, allYears: availableYears)
             let isFocused = selectedTripId == nil || selectedTripId == trip.id
 
@@ -296,16 +467,19 @@ struct MapboxTravelMapView: View {
         return FeatureCollection(features: features)
     }
 
+    // MARK: - Camera Framing
+
     private func applyCameraTarget(in size: CGSize) {
         guard let target = cameraTarget else { return }
         switch target {
         case .place(let point):
+            let zoom = 11.5
             withViewportAnimation(.easeInOut(duration: 0.6)) {
                 viewport = .camera(
                     center: point.coordinate,
-                    zoom: 11.5,
+                    zoom: zoom,
                     bearing: 0,
-                    pitch: show3DBuildings ? 32 : 0
+                    pitch: settings.targetPitch(forZoom: zoom)
                 )
             }
         case .routeBounds(let points):
@@ -316,39 +490,86 @@ struct MapboxTravelMapView: View {
                     for: coords,
                     in: size,
                     bottomInset: max(220, size.height * 0.38),
-                    maxZoom: 12.0,
-                    pitch: 12
+                    maxZoom: 12.0
+                )
+            }
+        case .fitAll:
+            pitchedByHand = false
+            fitInitialCamera(in: size, animated: true)
+        case .userLocation(let point):
+            let zoom = 12.5
+            withViewportAnimation(.easeInOut(duration: 0.65)) {
+                viewport = .camera(
+                    center: point.coordinate,
+                    zoom: zoom,
+                    bearing: 0,
+                    pitch: settings.targetPitch(forZoom: zoom)
                 )
             }
         }
     }
 
-    private func fitInitialCamera(in size: CGSize) {
-        guard !places.isEmpty else { return }
-        let coords = places.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-        viewport = fittedViewport(
-            for: coords,
-            in: size,
-            bottomInset: 120,
-            maxZoom: 11.0,
-            pitch: 15
-        )
+    private func fitInitialCamera(in size: CGSize, animated: Bool) {
+        let targetPlaces: [PlaceDTO] = if selectedYear != nil {
+            places.filter { activePlaceIds.contains($0.id) }
+        } else {
+            places
+        }
+        let sourcePlaces = targetPlaces.isEmpty ? places : targetPlaces
+
+        let nextViewport: Viewport
+        if sourcePlaces.isEmpty {
+            let zoom = 3.4
+            nextViewport = .camera(
+                center: CLLocationCoordinate2D(latitude: 35.0, longitude: 105.0),
+                zoom: zoom,
+                bearing: 0,
+                pitch: settings.targetPitch(forZoom: zoom)
+            )
+        } else {
+            let coords = sourcePlaces.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+            nextViewport = fittedViewport(
+                for: coords,
+                in: size,
+                bottomInset: 120,
+                maxZoom: 11.0
+            )
+        }
+
+        if animated {
+            withViewportAnimation(.easeInOut(duration: 0.65)) {
+                viewport = nextViewport
+            }
+        } else {
+            viewport = nextViewport
+        }
     }
 
     /// Computes a Mercator camera viewport that fits BOTH latitude and longitude spans cleanly
-    /// within the available screen size and padding insets.
+    /// within the available screen size and padding insets, paired with zoom-responsive pitch.
     private func fittedViewport(
         for coords: [CLLocationCoordinate2D],
         in size: CGSize,
         bottomInset: CGFloat,
-        maxZoom: Double,
-        pitch: CGFloat
+        maxZoom: Double
     ) -> Viewport {
         guard let first = coords.first else {
-            return .camera(center: CLLocationCoordinate2D(latitude: 35.0, longitude: 105.0), zoom: 3.4, bearing: 0, pitch: pitch)
+            let zoom = 3.4
+            return .camera(
+                center: CLLocationCoordinate2D(latitude: 35.0, longitude: 105.0),
+                zoom: zoom,
+                bearing: 0,
+                pitch: settings.targetPitch(forZoom: zoom)
+            )
         }
         if coords.count == 1 {
-            return .camera(center: first, zoom: min(maxZoom, 11.0), bearing: 0, pitch: pitch)
+            let zoom = min(maxZoom, 11.0)
+            return .camera(
+                center: first,
+                zoom: zoom,
+                bearing: 0,
+                pitch: settings.targetPitch(forZoom: zoom)
+            )
         }
 
         let minLat = coords.map(\.latitude).min() ?? first.latitude
@@ -387,7 +608,7 @@ struct MapboxTravelMapView: View {
             center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLng),
             zoom: computedZoom,
             bearing: 0,
-            pitch: pitch
+            pitch: settings.targetPitch(forZoom: computedZoom)
         )
     }
     #else

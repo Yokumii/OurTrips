@@ -12,6 +12,9 @@ struct VectorFootprintMapView: View {
     let selectedYear: Int?
     let availableYears: [Int]
     let showFog: Bool
+    let showRoutes: Bool
+    let fogWeights: [String: Int]
+    let userLocation: CLLocationCoordinate2D?
     let selectedPlaceId: String?
     let selectedTripId: String?
     let isPickingCoordinate: Bool
@@ -37,6 +40,14 @@ struct VectorFootprintMapView: View {
         }
     }
 
+    private var visibleTrips: [TripDTO] {
+        if showRoutes {
+            return filteredTrips
+        }
+        guard let selectedTripId else { return [] }
+        return trips.filter { $0.id == selectedTripId }
+    }
+
     private var activePlaceIds: Set<String> {
         guard let year = selectedYear else { return Set(places.map(\.id)) }
         var ids = Set<String>()
@@ -49,12 +60,8 @@ struct VectorFootprintMapView: View {
         return ids
     }
 
-    private var fogWeights: [String: Int] {
-        guard showFog else { return [:] }
-        let coords = places
-            .filter { selectedYear == nil || activePlaceIds.contains($0.id) }
-            .map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-        return cityStore.computeFogOfWar(coordinates: coords).weights
+    private var effectiveFogWeights: [String: Int] {
+        showFog ? fogWeights : [:]
     }
 
     private var baseBounds: (west: Double, east: Double, south: Double, north: Double) {
@@ -143,7 +150,7 @@ struct VectorFootprintMapView: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let weights = fogWeights
+            let weights = effectiveFogWeights
             let maxWeight = Double(max(1, weights.values.max() ?? 1))
 
             ZStack {
@@ -195,6 +202,26 @@ struct VectorFootprintMapView: View {
                     if isPickingCoordinate {
                         let coord = unproject(point: location, in: size)
                         onPickCoordinate(coord)
+                    }
+                }
+
+                // User current GPS location indicator
+                if let userLocation {
+                    let pt = project(lng: userLocation.longitude, lat: userLocation.latitude, in: size)
+                    if pt.x > -40 && pt.x < size.width + 40 && pt.y > -40 && pt.y < size.height + 40 {
+                        ZStack {
+                            Circle()
+                                .fill(OTTheme.accent.opacity(0.22))
+                                .frame(width: 28, height: 28)
+                            Circle()
+                                .fill(OTTheme.accent)
+                                .frame(width: 12, height: 12)
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                        }
+                        .position(x: pt.x, y: pt.y)
+                        .allowsHitTesting(false)
+                        .zIndex(15)
                     }
                 }
 
@@ -259,6 +286,15 @@ struct VectorFootprintMapView: View {
             center(on: point.coordinate, in: size, targetScale: max(scale, 3.2))
         case .routeBounds(let points):
             fitRouteBounds(points.map(\.coordinate), in: size)
+        case .fitAll:
+            withAnimation(.spring(duration: 0.45)) {
+                scale = 1.0
+                lastScale = 1.0
+                offset = .zero
+                lastOffset = .zero
+            }
+        case .userLocation(let point):
+            center(on: point.coordinate, in: size, targetScale: max(scale, 3.6))
         }
     }
 
@@ -373,7 +409,7 @@ struct VectorFootprintMapView: View {
     }
 
     private func drawRoutes(in context: inout GraphicsContext, size: CGSize) {
-        for trip in filteredTrips {
+        for trip in visibleTrips {
             let color = OTTheme.tripColor(for: trip, allYears: availableYears)
             let isFocused = selectedTripId == nil || selectedTripId == trip.id
 

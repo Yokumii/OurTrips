@@ -42,14 +42,36 @@ final class CityRegionsStore {
         }
     }
 
+    /// Exact Web Fog of War opacity curve (`fog-layer.ts`):
+    /// unvisited = 0.22, 1 moment = 0.22 * 0.6 = 0.132, smoothly clearing to 0 at ~20 moments.
+    nonisolated static let fogBaseOpacity: Double = 0.22
+    nonisolated static let fogFirstVisitScale: Double = 0.6
+    nonisolated static let fogClearLogThreshold: Double = log(21.0)
+
+    nonisolated static func fogOpacity(forWeight weight: Int) -> Double {
+        guard weight > 0 else { return fogBaseOpacity }
+        let firstOpacity = fogBaseOpacity * fogFirstVisitScale
+        if weight == 1 { return firstOpacity }
+        let logVal = log(Double(1 + weight))
+        if logVal >= fogClearLogThreshold { return 0.0 }
+        let logTwo = log(2.0)
+        let frac = max(0.0, min(1.0, (logVal - logTwo) / (fogClearLogThreshold - logTwo)))
+        return firstOpacity * (1.0 - frac)
+    }
+
     func computeFogOfWar(coordinates: [CLLocationCoordinate2D]) -> FogOfWarResult {
-        guard !cities.isEmpty, !coordinates.isEmpty else {
+        computeFogOfWar(weightedCoordinates: coordinates.map { ($0, 1) })
+    }
+
+    func computeFogOfWar(weightedCoordinates: [(coordinate: CLLocationCoordinate2D, weight: Int)]) -> FogOfWarResult {
+        guard !cities.isEmpty, !weightedCoordinates.isEmpty else {
             return FogOfWarResult(citiesCount: 0, provincesCount: 0, weights: [:], topCities: [])
         }
         var weights: [String: Int] = [:]
-        for coord in coordinates {
-            if let match = findCity(lng: coord.longitude, lat: coord.latitude) {
-                weights[match.id, default: 0] += 1
+        for item in weightedCoordinates {
+            let w = max(1, item.weight)
+            if let match = findCity(lng: item.coordinate.longitude, lat: item.coordinate.latitude) {
+                weights[match.id, default: 0] += w
             }
         }
         let byId = Dictionary(uniqueKeysWithValues: cities.map { ($0.id, $0) })

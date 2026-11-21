@@ -8,38 +8,6 @@ enum MainTab: String, Hashable, CaseIterable {
     case review
 }
 
-enum MapStyleOption: String, CaseIterable, Identifiable {
-    case standard
-    case light
-    case dark
-    case satellite
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .standard: String(localized: "标准")
-        case .light: String(localized: "淡雅")
-        case .dark: String(localized: "夜幕")
-        case .satellite: String(localized: "卫星")
-        }
-    }
-}
-
-enum MapProjectionOption: String, CaseIterable, Identifiable {
-    case globe
-    case mercator
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .globe: String(localized: "地球仪")
-        case .mercator: String(localized: "平面")
-        }
-    }
-}
-
 struct GeoPoint: Equatable, Hashable, Sendable {
     let latitude: Double
     let longitude: Double
@@ -62,6 +30,8 @@ struct GeoPoint: Equatable, Hashable, Sendable {
 enum MapCameraTarget: Equatable, Sendable {
     case place(GeoPoint)
     case routeBounds([GeoPoint])
+    case fitAll
+    case userLocation(GeoPoint)
 }
 
 enum ReviewFocusTarget: Hashable, Sendable {
@@ -141,13 +111,17 @@ final class AppState {
     // Navigation & Map Controls
     var selectedTab: MainTab = .map
     var mapSelectedYear: Int? = nil
-    var mapStyle: MapStyleOption = .standard
-    var mapProjection: MapProjectionOption = .globe
-    var mapShow3DBuildings = true
-    var mapShowFog = true
+    var mapSettings: MapSettings = MapSettings.load() {
+        didSet {
+            if mapSettings != oldValue {
+                mapSettings.save()
+            }
+        }
+    }
     var mapSelection: MapDetailSelection? = nil
     var mapCameraTarget: MapCameraTarget? = nil
     var mapFocusRevision = 0
+    var showingMapSettings = false
 
     // Coordinate Picking Flow & Unified Moment Draft Lifecycle
     var isPickingCoordinate = false
@@ -373,6 +347,7 @@ final class AppState {
         tripEditorContext = nil
         billEditorContext = nil
         showingSpaceSettings = false
+        showingMapSettings = false
         lightbox = nil
         mapSelection = nil
     }
@@ -600,6 +575,22 @@ final class AppState {
         } catch {
             showToast(error.localizedDescription)
         }
+    }
+
+    // MARK: - Map Settings & Camera Controls
+
+    func resetMapSettings() {
+        mapSettings = .default
+    }
+
+    func resetMapView() {
+        mapCameraTarget = .fitAll
+        mapFocusRevision += 1
+    }
+
+    func focusUserLocation(_ coordinate: CLLocationCoordinate2D) {
+        mapCameraTarget = .userLocation(GeoPoint(coordinate))
+        mapFocusRevision += 1
     }
 
     // MARK: - Cross-View Navigation & Coordinate Pick
