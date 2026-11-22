@@ -242,6 +242,18 @@ struct SpaceSettingsSheet: View {
                                     .foregroundStyle(OTTheme.inkSecondary)
                             }
                             Spacer()
+                            if let inviteURL = URL(string: "\(appState.serverOrigin)/invite/\(inv.code)") {
+                                ShareLink(
+                                    item: inviteURL,
+                                    subject: Text("邀请你加入 OurTrips 空间「\(currentSpace?.name ?? "OurTrips")」"),
+                                    message: Text("点击链接加入「\(currentSpace?.name ?? "OurTrips")」，或在 OurTrips 中输入邀请码 \(inv.code)")
+                                ) {
+                                    Image(systemName: "square.and.arrow.up")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("分享邀请链接")
+                            }
+
                             Button {
                                 UIPasteboard.general.string = "\(appState.serverOrigin)/invite/\(inv.code)"
                                 feedbackMessage = String(localized: "已复制邀请链接（邀请码：\(inv.code)）")
@@ -249,6 +261,7 @@ struct SpaceSettingsSheet: View {
                                 Image(systemName: "doc.on.doc")
                             }
                             .buttonStyle(.borderless)
+                            .accessibilityLabel("复制邀请链接")
 
                             Button(role: .destructive) {
                                 Task { await revokeInvite(slug: slug, inviteId: inv.id) }
@@ -283,10 +296,16 @@ struct SpaceSettingsSheet: View {
 
         Section("通过邀请码加入组织") {
             HStack {
-                TextField("输入 8 位邀请码", text: $joinCode)
+                TextField("输入邀请码或粘贴邀请链接", text: $joinCode)
                     .font(.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
+                    .onChange(of: joinCode) { _, newVal in
+                        let extracted = DeepLinkRouter.extractInviteCode(from: newVal)
+                        if extracted != newVal {
+                            joinCode = extracted
+                        }
+                    }
                 Button(joiningOrg ? String(localized: "加入中…") : String(localized: "加入")) {
                     Task { await joinByCode() }
                 }

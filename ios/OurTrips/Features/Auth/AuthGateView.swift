@@ -22,7 +22,10 @@ struct AuthGateView: View {
     @State private var inviteCode = ""
     @State private var showLoginInviteField = false
     @State private var invitePreview: InvitePreviewDTO?
+    @State private var invitePreviewError: String?
+    @State private var isCheckingInvite = false
     @State private var inviteCheckTask: Task<Void, Never>?
+    @State private var appliedInviteId: UUID?
 
     @State private var isSubmitting = false
     @State private var errorMessage: String?
@@ -83,11 +86,46 @@ struct AuthGateView: View {
                     }
 
                     // Invite Banner / First-Run Hint
+                    if let pending = appState.pendingInvite,
+                       let sourceOrigin = pending.sourceOrigin,
+                       sourceOrigin.lowercased() != appState.serverOrigin.lowercased() {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("邀请链接来自另一台服务器", systemImage: "server.rack")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(OTTheme.warn)
+                            Text("链接服务器：\(sourceOrigin)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(OTTheme.inkSecondary)
+                            Button {
+                                Task {
+                                    await appState.switchServerOriginForInvite(sourceOrigin, invite: pending)
+                                }
+                            } label: {
+                                Label("切换至此服务器并加载邀请", systemImage: "arrow.triangle.2.circlepath")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 30, horizontalPadding: 12))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(OTTheme.warn.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.warn.opacity(0.28)))
+                    }
+
                     if let invitePreview {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label("受邀加入「\(invitePreview.spaceName)」", systemImage: "person.2.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(OTTheme.ink)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Label("受邀加入「\(invitePreview.spaceName)」", systemImage: "person.2.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(OTTheme.ink)
+                                Spacer(minLength: 4)
+                                Text(invitePreview.role.displayName)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(OTTheme.accent)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(OTTheme.accent.opacity(0.12), in: Capsule())
+                            }
                             Text(invitePreview.spaceDescription.isEmpty
                                  ? String(localized: "登录或注册后将自动加入该组织空间，共同查看与编辑旅程。")
                                  : invitePreview.spaceDescription)
@@ -98,6 +136,40 @@ struct AuthGateView: View {
                         .padding(12)
                         .background(OTTheme.inlineFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.border))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("auth.inviteBanner")
+                    } else if isCheckingInvite && appState.pendingInvite != nil {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("正在校验邀请链接…")
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkSecondary)
+                            Spacer()
+                        }
+                        .padding(12)
+                        .background(OTTheme.inlineFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.border))
+                    } else if let invitePreviewError, appState.pendingInvite != nil {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(OTTheme.warn)
+                            Text(invitePreviewError)
+                                .font(.caption)
+                                .foregroundStyle(OTTheme.inkSecondary)
+                            Spacer()
+                            Button {
+                                appState.clearPendingInvite()
+                                inviteCode = ""
+                                self.invitePreviewError = nil
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(OTTheme.inkTertiary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(12)
+                        .background(OTTheme.warn.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.warn.opacity(0.28)))
                     } else if !appState.hasUsers {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("首次初始化")
@@ -159,8 +231,14 @@ struct AuthGateView: View {
                                         .font(.body.monospaced())
                                         .textInputAutocapitalization(.characters)
                                         .autocorrectionDisabled()
+                                        .accessibilityIdentifier("auth.inviteCodeField")
                                         .onChange(of: inviteCode) { _, newVal in
-                                            scheduleInvitePreview(code: newVal)
+                                            let extracted = DeepLinkRouter.extractInviteCode(from: newVal)
+                                            if extracted != newVal {
+                                                inviteCode = extracted
+                                                return
+                                            }
+                                            scheduleInvitePreview(code: extracted)
                                         }
                                     if mode == .login && inviteCode.isEmpty {
                                         Button {
@@ -307,24 +385,49 @@ struct AuthGateView: View {
                 mode = .register
             }
             originDraft = appState.serverOrigin
+            applyPendingInviteIfNeeded(appState.pendingInvite)
+        }
+        .onChange(of: appState.pendingInvite) { _, nextInvite in
+            applyPendingInviteIfNeeded(nextInvite)
         }
     }
 
-    private func scheduleInvitePreview(code: String) {
+    private func applyPendingInviteIfNeeded(_ invite: PendingInviteLink?) {
+        guard let invite, appliedInviteId != invite.id else { return }
+        appliedInviteId = invite.id
+        inviteCode = invite.code
+        showLoginInviteField = true
+        mode = .register
+        scheduleInvitePreview(code: invite.code, immediate: true)
+    }
+
+    private func scheduleInvitePreview(code: String, immediate: Bool = false) {
         inviteCheckTask?.cancel()
         let cleaned = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard cleaned.count >= 6 else {
+        guard cleaned.count >= 4 else {
             invitePreview = nil
+            invitePreviewError = nil
+            isCheckingInvite = false
             return
         }
+        isCheckingInvite = true
+        invitePreviewError = nil
         inviteCheckTask = Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled else { return }
-            if let preview = try? await appState.api.previewInvite(code: cleaned) {
-                invitePreview = preview
-            } else {
-                invitePreview = nil
+            if !immediate {
+                try? await Task.sleep(for: .milliseconds(350))
             }
+            guard !Task.isCancelled else { return }
+            do {
+                let preview = try await appState.api.previewInvite(code: cleaned)
+                guard !Task.isCancelled else { return }
+                invitePreview = preview
+                invitePreviewError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                invitePreview = nil
+                invitePreviewError = error.localizedDescription
+            }
+            isCheckingInvite = false
         }
     }
 

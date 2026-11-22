@@ -213,6 +213,12 @@ struct MapTabView: View {
                         appState.stopTripPlayback()
                         appState.openCalendarDate(dateKey)
                     },
+                    onExportVideo: {
+                        if let tripId = playbackEngine.trip?.id {
+                            playbackEngine.pauseForLightbox()
+                            appState.openTripVideoExport(tripId: tripId)
+                        }
+                    },
                     onClose: {
                         playbackEngine.stop()
                         appState.stopTripPlayback()
@@ -256,7 +262,7 @@ struct MapTabView: View {
                 syncPlaybackEngineWithAppState()
             }
         }
-        .onChange(of: appState.lightbox == nil) { _, isClosed in
+        .onChange(of: appState.lightbox == nil && appState.videoExportContext == nil) { _, isClosed in
             if isClosed && isPlaybackActive {
                 playbackEngine.resumeAfterLightboxIfNeeded()
             }

@@ -361,6 +361,16 @@
         }
       }
     },
+    "%lld 站 · %lld 个视频章节 · 自动生成章节目录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld stops · %2$lld chapters · Auto chapter list"
+          }
+        }
+      }
+    },
     "%lld 道": {
       "localizations": {
         "en": {
@@ -381,12 +391,42 @@
         }
       }
     },
+    "1.5× 紧凑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.5× Snappy"
+          }
+        }
+      }
+    },
+    "1× 标准": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1× Standard"
+          }
+        }
+      }
+    },
     "2D，更流畅": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "2D, smoother"
+          }
+        }
+      }
+    },
+    "2× 快节奏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2× Fast"
           }
         }
       }
@@ -441,6 +481,16 @@
         }
       }
     },
+    "B站 · YouTube · 投屏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube · Bilibili · TV"
+          }
+        }
+      }
+    },
     "JPEG 编码失败": {
       "localizations": {
         "en": {
@@ -457,6 +507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mapbox Public Token (pk.xxx, optional)"
+          }
+        }
+      }
+    },
+    "Mapbox 底图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mapbox Map"
           }
         }
       }
@@ -861,6 +921,26 @@
         }
       }
     },
+    "保存到相册": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos"
+          }
+        }
+      }
+    },
+    "保存到相册失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to save to Photos: %@"
+          }
+        }
+      }
+    },
     "保存在此设备": {
       "localizations": {
         "en": {
@@ -947,6 +1027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Full Map"
+          }
+        }
+      }
+    },
+    "全程本地硬件编码，不消耗额外流量，请保持应用在前台": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardware-encoded locally on device. Keep the app in the foreground."
           }
         }
       }
@@ -1091,6 +1181,26 @@
         }
       }
     },
+    "分享视频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Video"
+          }
+        }
+      }
+    },
+    "分享邀请链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share Invite Link"
+          }
+        }
+      }
+    },
     "分类": {
       "localizations": {
         "en": {
@@ -1127,6 +1237,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toggle Playback Speed"
+          }
+        }
+      }
+    },
+    "切换服务器并处理邀请": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Server & Open Invite"
+          }
+        }
+      }
+    },
+    "切换至此服务器并加载邀请": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Server & Load Invite"
           }
         }
       }
@@ -1271,6 +1401,16 @@
         }
       }
     },
+    "加入后可与成员共享旅行地图、足迹记录、旅程回放与账单统计。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join to share travel maps, moments, trip playbacks, and expenses with members."
+          }
+        }
+      }
+    },
     "加载空间地图…": {
       "localizations": {
         "en": {
@@ -1341,12 +1481,42 @@
         }
       }
     },
+    "取消导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Export"
+          }
+        }
+      }
+    },
     "受邀加入「%@」": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Invited to \"%@\""
+          }
+        }
+      }
+    },
+    "受邀加入空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space Invitation"
+          }
+        }
+      }
+    },
+    "受邀身份：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited Role: %@"
           }
         }
       }
@@ -1427,6 +1597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Replay"
+          }
+        }
+      }
+    },
+    "回放视频已保存到相册": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback video saved to Photos"
           }
         }
       }
@@ -1721,6 +1901,26 @@
         }
       }
     },
+    "复制章节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "复制邀请链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Invite Link"
+          }
+        }
+      }
+    },
     "夜幕": {
       "localizations": {
         "en": {
@@ -1851,6 +2051,26 @@
         }
       }
     },
+    "导出回放视频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Playback Video"
+          }
+        }
+      }
+    },
+    "导出视频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Video"
+          }
+        }
+      }
+    },
     "导出长图": {
       "localizations": {
         "en": {
@@ -1867,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "hrs driving"
+          }
+        }
+      }
+    },
+    "小红书 · 抖音 · 视频号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reels · TikTok · Shorts"
           }
         }
       }
@@ -1931,6 +2161,16 @@
         }
       }
     },
+    "已切换至「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched to \"%@\""
+          }
+        }
+      }
+    },
     "已创建组织空间「%@」": {
       "localizations": {
         "en": {
@@ -1981,12 +2221,52 @@
         }
       }
     },
+    "已加入「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joined \"%@\""
+          }
+        }
+      }
+    },
     "已加入组织空间": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Joined group space"
+          }
+        }
+      }
+    },
+    "已取消视频导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video export cancelled"
+          }
+        }
+      }
+    },
+    "已复制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
+    "已复制视频章节目录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video chapters copied"
           }
         }
       }
@@ -2011,12 +2291,32 @@
         }
       }
     },
+    "已存相册": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        }
+      }
+    },
     "已导入示例旅程": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Demo trips imported"
+          }
+        }
+      }
+    },
+    "已是成员": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already a Member"
           }
         }
       }
@@ -2067,6 +2367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Currency"
+          }
+        }
+      }
+    },
+    "帧缓冲创建失败（%d）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to create pixel buffer (%d)"
           }
         }
       }
@@ -2171,6 +2481,16 @@
         }
       }
     },
+    "开始生成回放视频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate Playback Video"
+          }
+        }
+      }
+    },
     "张照片": {
       "localizations": {
         "en": {
@@ -2227,6 +2547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account"
+          }
+        }
+      }
+    },
+    "当前账号无法访问该旅行空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account does not have access to this space"
           }
         }
       }
@@ -2377,6 +2707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "By time"
+          }
+        }
+      }
+    },
+    "接受邀请并进入空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept Invite & Join"
           }
         }
       }
@@ -2701,6 +3041,36 @@
         }
       }
     },
+    "无法使用此邀请链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite Link Unavailable"
+          }
+        }
+      }
+    },
+    "无法分配帧缓冲区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to allocate pixel buffer pool"
+          }
+        }
+      }
+    },
+    "无法添加视频轨道": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to add video track"
+          }
+        }
+      }
+    },
     "无法获取当前位置": {
       "localizations": {
         "en": {
@@ -2807,6 +3177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No place linked"
+          }
+        }
+      }
+    },
+    "暂不加入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
           }
         }
       }
@@ -2971,6 +3351,16 @@
         }
       }
     },
+    "未获得相册写入权限，请在系统设置中允许访问照片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos permission denied. Enable Photos access in Settings."
+          }
+        }
+      }
+    },
     "未评": {
       "localizations": {
         "en": {
@@ -3101,6 +3491,16 @@
         }
       }
     },
+    "横屏 16:9": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Landscape 16:9"
+          }
+        }
+      }
+    },
     "次": {
       "localizations": {
         "en": {
@@ -3117,6 +3517,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Max uses (optional)"
+          }
+        }
+      }
+    },
+    "正在准备旅程数据…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing trip data…"
+          }
+        }
+      }
+    },
+    "正在准备画布…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing canvas…"
+          }
+        }
+      }
+    },
+    "正在准备高清地图底图…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing map basemap…"
+          }
+        }
+      }
+    },
+    "正在加入…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining…"
           }
         }
       }
@@ -3167,6 +3607,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importing demo trips…"
+          }
+        }
+      }
+    },
+    "正在封装 MP4 视频…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalizing MP4 video…"
+          }
+        }
+      }
+    },
+    "正在校验邀请链接…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifying invite link…"
+          }
+        }
+      }
+    },
+    "正在渲染回放视频（%lld%%）…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rendering playback video (%lld%%)…"
+          }
+        }
+      }
+    },
+    "正在生成回放视频…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generating playback video…"
+          }
+        }
+      }
+    },
+    "正在预加载旅程照片（%lld/%lld）…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preloading trip photos (%1$lld/%2$lld)…"
           }
         }
       }
@@ -3231,6 +3721,16 @@
         }
       }
     },
+    "浅色纸面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light Paper"
+          }
+        }
+      }
+    },
     "测试并应用": {
       "localizations": {
         "en": {
@@ -3247,6 +3747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Light"
+          }
+        }
+      }
+    },
+    "深色暗夜": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark Night"
           }
         }
       }
@@ -3287,6 +3797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap New Note to upload geotagged photos, or import demo trips to explore the map, fog of war, and trip playback."
+          }
+        }
+      }
+    },
+    "点击链接加入「%@」，或在 OurTrips 中输入邀请码 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to join \"%1$@\", or enter invite code %2$@ in OurTrips"
           }
         }
       }
@@ -3371,6 +3891,26 @@
         }
       }
     },
+    "画幅比例": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspect Ratio"
+          }
+        }
+      }
+    },
+    "画面明暗": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
     "留空则使用全站默认或矢量预览模式": {
       "localizations": {
         "en": {
@@ -3431,12 +3971,32 @@
         }
       }
     },
+    "直接进入空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Space"
+          }
+        }
+      }
+    },
     "看全国时平视，靠近街道时倾斜": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Flat when zoomed out, tilted near streets"
+          }
+        }
+      }
+    },
+    "矢量足迹": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vector Map"
           }
         }
       }
@@ -3457,6 +4017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vector Footprint Preview"
+          }
+        }
+      }
+    },
+    "知道了": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
           }
         }
       }
@@ -3641,6 +4211,16 @@
         }
       }
     },
+    "竖屏 9:16": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portrait 9:16"
+          }
+        }
+      }
+    },
     "端午": {
       "localizations": {
         "en": {
@@ -3757,6 +4337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Group Space"
+          }
+        }
+      }
+    },
+    "组织空间邀请": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organization Invite"
           }
         }
       }
@@ -4041,6 +4631,16 @@
         }
       }
     },
+    "节奏倍速": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback Pace"
+          }
+        }
+      }
+    },
     "花费": {
       "localizations": {
         "en": {
@@ -4117,6 +4717,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Perspective"
+          }
+        }
+      }
+    },
+    "视频生成失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video export failed: %@"
+          }
+        }
+      }
+    },
+    "视频章节目录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video Chapters"
+          }
+        }
+      }
+    },
+    "视频编码器初始化失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to initialize video encoder: %@"
           }
         }
       }
@@ -4231,6 +4861,16 @@
         }
       }
     },
+    "该旅程暂无可导出的记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This trip has no moments to export"
+          }
+        }
+      }
+    },
     "请求失败（HTTP %lld）": {
       "localizations": {
         "en": {
@@ -4321,6 +4961,16 @@
         }
       }
     },
+    "跟随地图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match Map"
+          }
+        }
+      }
+    },
     "路名和道路编号": {
       "localizations": {
         "en": {
@@ -4407,6 +5057,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter password"
+          }
+        }
+      }
+    },
+    "输入邀请码或粘贴邀请链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter invite code or paste invite link"
           }
         }
       }
@@ -4631,12 +5291,52 @@
         }
       }
     },
+    "避开右侧点赞栏与底部文案区，适合发布到小红书、抖音与视频号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaves margins for right-hand actions and bottom captions in vertical video apps"
+          }
+        }
+      }
+    },
     "避雷": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Avoid"
+          }
+        }
+      }
+    },
+    "邀请你加入 OurTrips 空间「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're invited to join OurTrips space \"%@\""
+          }
+        }
+      }
+    },
+    "邀请码无效、已过期或已达到使用上限。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite code is invalid, expired, or has reached its usage limit."
+          }
+        }
+      }
+    },
+    "邀请链接来自另一台服务器": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link is from another server"
           }
         }
       }
@@ -4691,6 +5391,16 @@
         }
       }
     },
+    "重新调整比例并导出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust & Export Again"
+          }
+        }
+      }
+    },
     "重试": {
       "localizations": {
         "en": {
@@ -4721,6 +5431,26 @@
         }
       }
     },
+    "链接地址：%@\n当前服务器：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link server: %1$@\nCurrent server: %2$@"
+          }
+        }
+      }
+    },
+    "链接服务器：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link server: %@"
+          }
+        }
+      }
+    },
     "门票": {
       "localizations": {
         "en": {
@@ -4747,6 +5477,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Items / tags (comma separated)"
+          }
+        }
+      }
+    },
+    "预留短视频安全区": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short-Video Safe Area"
+          }
+        }
+      }
+    },
+    "预计约 %lld 秒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. ~%lld sec"
           }
         }
       }

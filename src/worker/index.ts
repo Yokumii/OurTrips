@@ -23,6 +23,33 @@ export function createApp() {
 
   app.get('/api/health', (c) => c.json({ ok: true, service: 'ourtrips' }))
 
+  app.get('/.well-known/apple-app-site-association', (c) => {
+    const explicitAppId = c.env.APPLE_APP_ID?.trim()
+    const teamId = c.env.APPLE_TEAM_ID?.trim()
+    const appID = explicitAppId || (teamId ? `${teamId}.cn.yokumi.ourtrips` : '')
+    if (!appID) {
+      return c.json({ error: 'Universal Links 未配置 APPLE_APP_ID / APPLE_TEAM_ID' }, 404)
+    }
+    return c.json(
+      {
+        applinks: {
+          apps: [],
+          details: [
+            {
+              appIDs: [appID],
+              components: [
+                { '/': '/invite/*', comment: 'OurTrips organization invite links' },
+                { '/': '/s/*', comment: 'OurTrips space deep links' },
+              ],
+            },
+          ],
+        },
+      },
+      200,
+      { 'Cache-Control': 'public, max-age=3600' },
+    )
+  })
+
   app.route('/api/auth', authRoutes)
   app.route('/api/avatar', avatarRoutes)
   app.route('/api/spaces', spaceRoutes)

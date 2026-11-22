@@ -11,6 +11,19 @@
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>OurTrips</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>cn.yokumi.ourtrips</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ourtrips</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,6 +49,8 @@
 	<string>用于在旅行地图中定位当前位置，以及在新建地点时快速填入当前坐标。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于选择旅行照片，并自动读取拍摄时间与地理位置辅助记录（上传前会自动剥离照片中的 GPS 隐私信息）。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于将导出的旅程回放视频与旅行足迹长图保存到你的系统相册。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

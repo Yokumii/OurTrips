@@ -80,6 +80,22 @@ struct AppGlobalModalsModifier: ViewModifier {
                 }
             }
         )
+        let incomingInviteBinding = Binding<PendingInviteLink?>(
+            get: { isActive ? appState.incomingInviteSheet : nil },
+            set: { newValue in
+                if isActive {
+                    appState.incomingInviteSheet = newValue
+                }
+            }
+        )
+        let videoExportBinding = Binding<TripVideoExportContext?>(
+            get: { isActive ? appState.videoExportContext : nil },
+            set: { newValue in
+                if isActive {
+                    appState.videoExportContext = newValue
+                }
+            }
+        )
 
         content
             .sheet(item: momentBinding, onDismiss: {
@@ -97,6 +113,19 @@ struct AppGlobalModalsModifier: ViewModifier {
             }
             .sheet(isPresented: settingsBinding) {
                 SpaceSettingsSheet(initialTab: appState.spaceSettingsInitialTab)
+            }
+            .sheet(item: incomingInviteBinding) { invite in
+                InviteArrivalSheet(invite: invite)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .presentationCornerRadius(28)
+            }
+            .sheet(item: videoExportBinding) { ctx in
+                if let trip = appState.tripsById[ctx.tripId] {
+                    TripVideoExportSheet(trip: trip)
+                        .presentationDragIndicator(.visible)
+                        .presentationCornerRadius(28)
+                }
             }
             .fullScreenCover(item: lightboxBinding) { lb in
                 PhotoLightboxView(media: lb.media, initialIndex: lb.initialIndex)

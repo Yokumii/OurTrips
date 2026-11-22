@@ -21,6 +21,14 @@ enum UITestSupport {
         ProcessInfo.processInfo.arguments.contains("-UITestExpireOnSave")
     }
 
+    static var initialOpenURL: URL? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-UITestOpenURL"), args.indices.contains(idx + 1) else {
+            return nil
+        }
+        return URL(string: args[idx + 1])
+    }
+
     static let testOrigin = "https://uitest.ourtrips.local"
     static let testToken = "uitest-bearer-token-001"
 
@@ -489,6 +497,65 @@ final class UITestMockServer: @unchecked Sendable {
         if method == "POST", path == "/api/auth/logout" {
             isAuthenticated = false
             return json(200, OkResponse(ok: true))
+        }
+
+        // Mock invite preview & accept for deep-link UI tests
+        if path.hasPrefix("/api/auth/invites/") {
+            let parts = path.split(separator: "/").map(String.init)
+            if parts.count == 4, method == "GET" {
+                let code = parts[3].uppercased()
+                if code == "ROAD2026" {
+                    return json(200, InvitePreviewDTO(
+                        code: "ROAD2026",
+                        role: .member,
+                        spaceName: "川西自驾小队",
+                        spaceSlug: "chuanxi-team",
+                        spaceDescription: "和好友一起记录川西高原风光与沿途美食。"
+                    ))
+                }
+                return errorJSON(400, "该邀请链接已过期")
+            }
+            if parts.count == 5, parts[4] == "accept", method == "POST" {
+                let code = parts[3].uppercased()
+                guard code == "ROAD2026" else {
+                    return errorJSON(400, "邀请码无效或已失效")
+                }
+                let joinedSlug = "chuanxi-team"
+                if !spaces.contains(where: { $0.slug == joinedSlug }) {
+                    let joinedSpace = SpaceDTO(
+                        id: "s-chuanxi",
+                        slug: joinedSlug,
+                        name: "川西自驾小队",
+                        type: .organization,
+                        description: "和好友一起记录川西高原风光与沿途美食。",
+                        role: .member,
+                        memberCount: 3,
+                        hasMapboxToken: false,
+                        mapboxToken: nil,
+                        createdAt: "2026-06-01T00:00:00Z"
+                    )
+                    spaces.append(joinedSpace)
+                    snapshots[joinedSlug] = SpaceSnapshotDTO(
+                        space: joinedSpace,
+                        effectiveMapboxToken: "",
+                        members: [
+                            SpaceMemberDTO(
+                                userId: user.id,
+                                name: user.name,
+                                email: user.email,
+                                avatarColor: user.avatarColor,
+                                role: .member,
+                                joinedAt: "2026-06-01T00:00:00Z"
+                            )
+                        ],
+                        places: [],
+                        trips: [],
+                        moments: [],
+                        bills: []
+                    )
+                }
+                return json(200, AcceptInviteResponse(spaceSlug: joinedSlug, spaces: spaces))
+            }
         }
 
         if method == "GET", path == "/api/spaces" {

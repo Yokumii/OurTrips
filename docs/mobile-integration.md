@@ -100,5 +100,5 @@ OurTrips 采用单仓库、单 Cloudflare Worker 部署与同一套 D1/R2 数据
 | 写入幂等键 | 配合离线重试队列一起引入 |
 | 稳定业务错误码 `code` | 需要针对具体错误类型做客户端精细交互分流时 |
 | 账单编辑（`PATCH /bills/{id}`） | 产品需要修改已有账单时 |
-| Universal Links / App Links 唤起邀请页 | 原生工程上架前配合站点 `apple-app-site-association` / `assetlinks.json` 配置 |
-| 旅程剧场播放与视频导出 | 核心读写与日历/回顾稳定后按平台图形能力原生实现 |
+| Universal Links / App Links 唤起邀请页 | iOS 端已支持 `ourtrips://invite/<CODE>` 与 Universal Links（需在 Worker 配置 `APPLE_TEAM_ID` 或 `APPLE_APP_ID` 启用 AASA）；Android 按需补充 `assetlinks.json` |
+| 旅程剧场播放与视频导出 | iOS 端已原生实现旅程回放、沉浸放映与 `AVAssetWriter` H.264 MP4 视频导出（含 9:16 安全区 / 16:9 横屏与视频章节目录）；Android 按平台图形能力补充 |

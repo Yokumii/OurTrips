@@ -662,4 +662,27 @@ describe('OurTrips private multi-user & organization API', () => {
     const afterLogout = await req('/api/spaces', { headers: aliceAuth })
     expect(afterLogout.status).toBe(401)
   })
+
+  it('serves Apple App Site Association when APPLE_TEAM_ID or APPLE_APP_ID is configured', async () => {
+    const app = createApp()
+    const baseEnv: WorkerEnv = {
+      DB: createTestD1(),
+      BUCKET: createTestR2(),
+    }
+
+    const unconfigured = await app.request('http://localhost/.well-known/apple-app-site-association', {}, baseEnv)
+    expect(unconfigured.status).toBe(404)
+
+    const configured = await app.request(
+      'http://localhost/.well-known/apple-app-site-association',
+      {},
+      { ...baseEnv, APPLE_TEAM_ID: 'TEAM123456' },
+    )
+    expect(configured.status).toBe(200)
+    const body = (await configured.json()) as {
+      applinks: { details: Array<{ appIDs: string[]; components: Array<{ '/': string }> }> }
+    }
+    expect(body.applinks.details[0]?.appIDs).toEqual(['TEAM123456.cn.yokumi.ourtrips'])
+    expect(body.applinks.details[0]?.components.map((c) => c['/'])).toContain('/invite/*')
+  })
 })

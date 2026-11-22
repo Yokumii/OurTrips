@@ -13,6 +13,14 @@ struct OurTripsApp: App {
             RootContainerView()
                 .environment(appState)
                 .tint(OTTheme.accent)
+                .onOpenURL { url in
+                    appState.handleIncomingURL(url)
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { userActivity in
+                    if let url = userActivity.webpageURL {
+                        appState.handleIncomingURL(url)
+                    }
+                }
                 .task {
                     await appState.boot()
                 }

@@ -68,6 +68,11 @@ struct BillEditorContext: Identifiable {
     let defaultTripId: String?
 }
 
+struct TripVideoExportContext: Identifiable, Hashable {
+    let id = UUID()
+    let tripId: String
+}
+
 enum SpaceSettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     case general
     case members
@@ -157,11 +162,17 @@ final class AppState {
     var momentEditorContext: MomentEditorContext? = nil
     var tripEditorContext: TripEditorContext? = nil
     var billEditorContext: BillEditorContext? = nil
+    var videoExportContext: TripVideoExportContext? = nil
     var showingSpaceSettings = false
     var spaceSettingsInitialTab: SpaceSettingsTab = .general
     var lightbox: LightboxState? = nil
     var toastMessage: String? = nil
     var errorBanner: String? = nil
+
+    // Incoming Deep Links & Invite Flow (Universal Links + `ourtrips://`)
+    var pendingInvite: PendingInviteLink? = nil
+    var incomingInviteSheet: PendingInviteLink? = nil
+    private var deferredDeepLink: AppDeepLink? = nil
 
     init() {
         #if DEBUG
@@ -303,6 +314,19 @@ final class AppState {
             self.errorBanner = error.localizedDescription
         }
         isBooting = false
+
+        #if DEBUG
+        if deferredDeepLink == nil, let testURL = UITestSupport.initialOpenURL {
+            if let parsed = DeepLinkRouter.parse(testURL) {
+                deferredDeepLink = parsed
+            }
+        }
+        #endif
+
+        if let link = deferredDeepLink {
+            deferredDeepLink = nil
+            await applyDeepLink(link)
+        }
     }
 
     func switchServerOrigin(_ newOrigin: String) async {
@@ -331,6 +355,8 @@ final class AppState {
         self.user = user
         self.spaces = spaces
         self.errorBanner = nil
+        self.pendingInvite = nil
+        self.incomingInviteSheet = nil
 
         let savedSlug = ServerConfig.lastSpaceSlug(origin: serverOrigin, userId: user.id)
         let targetSlug = spaces.first(where: { $0.slug == preferredSlug })?.slug
@@ -384,6 +410,8 @@ final class AppState {
         momentEditorContext = nil
         tripEditorContext = nil
         billEditorContext = nil
+        videoExportContext = nil
+        incomingInviteSheet = nil
         showingSpaceSettings = false
         showingMapSettings = false
         lightbox = nil
@@ -806,6 +834,64 @@ final class AppState {
     func openLightbox(media: [MediaDTO], index: Int) {
         guard !media.isEmpty else { return }
         lightbox = LightboxState(media: media, initialIndex: max(0, min(index, media.count - 1)))
+    }
+
+    func openTripVideoExport(tripId: String) {
+        guard isActiveSpaceReady, tripsById[tripId] != nil else { return }
+        showingMapSettings = false
+        videoExportContext = TripVideoExportContext(tripId: tripId)
+    }
+
+    // MARK: - Deep Link & Invite Handling (Universal Links + Custom URL Scheme)
+
+    func handleIncomingURL(_ url: URL) {
+        guard let link = DeepLinkRouter.parse(url) else { return }
+        if isBooting {
+            deferredDeepLink = link
+            return
+        }
+        Task {
+            await applyDeepLink(link)
+        }
+    }
+
+    private func applyDeepLink(_ link: AppDeepLink) async {
+        switch link {
+        case .invite(let invite):
+            if user == nil {
+                pendingInvite = invite
+            } else {
+                showingMapSettings = false
+                showingSpaceSettings = false
+                incomingInviteSheet = invite
+            }
+
+        case .space(let slug, let tab, _):
+            guard user != nil else { return }
+            if spaces.contains(where: { $0.slug == slug }) {
+                await selectSpace(slug: slug)
+                if let tab {
+                    selectedTab = tab
+                }
+            } else {
+                showToast(String(localized: "当前账号无法访问该旅行空间"))
+            }
+        }
+    }
+
+    func clearPendingInvite() {
+        pendingInvite = nil
+    }
+
+    func switchServerOriginForInvite(_ newOrigin: String, invite: PendingInviteLink) async {
+        guard let normalized = ServerConfig.normalizeOrigin(newOrigin) else { return }
+        let refreshedInvite = PendingInviteLink(
+            code: invite.code,
+            sourceOrigin: normalized,
+            rawURL: invite.rawURL
+        )
+        deferredDeepLink = .invite(refreshedInvite)
+        await switchServerOrigin(normalized)
     }
 
     func showToast(_ message: String) {

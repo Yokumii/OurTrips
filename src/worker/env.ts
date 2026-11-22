@@ -8,6 +8,8 @@ export interface WorkerEnv {
   MAPBOX_TOKEN?: string
   ALLOW_REGISTRATION?: string
   DIVISIONS_URL?: string
+  APPLE_APP_ID?: string
+  APPLE_TEAM_ID?: string
 }
 
 export interface SpaceContext {

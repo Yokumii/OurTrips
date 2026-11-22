@@ -70,8 +70,13 @@ git push origin v1.0.0
 - `Features/`：
   - `Auth/`：登录、注册、邀请码预览与服务器切换。
   - `Root/`：iOS 26 原生 Liquid Glass 4 Tab 主壳与空间切换胶囊。
-  - `Map/`：Mapbox v11 视图、WGS-84 矢量足迹地图、照片相框 Pin 与多档位可拖拽玻璃详情 Sheet。
+  - `Map/`：Mapbox v11 视图、WGS-84 矢量足迹地图、照片相框 Pin、多档位可拖拽玻璃详情 Sheet，以及旅程回放（标准卡片 / 沉浸放映）与本地 H.264 MP4 视频导出（支持 9:16 竖屏安全区 / 16:9 横屏、视频章节目录与一键存相册/分享）。
   - `Trips/`：按年份分组的旅程列表、气泡时间流详情（图文记录 + 账单）与地点详情。
   - `Calendar/`：照片圆角月历网格（含休/班角标）+ 月份时间流。
   - `Review/`：年度/人生回顾（照片镂空大标题、365 天方格墙、城市足迹版图、旅程轨迹轮廓、招牌/家常/避雷美食菜单、组织贡献榜与原生 `ImageRenderer` 长图导出）。
-  - `Editors/`：记一笔（多图 EXIF 上传与取消孤儿清理、地图点选坐标）、创建/编辑旅程、记账单、空间设置与邀请管理、全屏缩放相册。
+  - `Editors/`：记一笔（多图 EXIF 上传与取消孤儿清理、地图点选坐标）、创建/编辑旅程、记账单、空间设置与邀请管理（含原生态分享链接）、受邀加入确认 Sheet、全屏缩放相册。
+
+## 邀请链接（URL Scheme 与 Universal Links）
+
+- **自定义 URL Scheme**：内置 `ourtrips://`，支持 `ourtrips://invite/<CODE>`（及 `?origin=https://...`）直接唤起 App 进入受邀加入流程，同时支持在邀请码输入框直接粘贴完整邀请链接自动提取邀请码。
+- **Universal Links**：工程已配置 `OurTrips.entitlements`（`applinks:trips.yokumi.cn`）与 `onOpenURL` / `onContinueUserActivity` 监听，并由 Worker 在 `/.well-known/apple-app-site-association` 暴露 AASA（需在 Cloudflare Worker 环境变量配置 `APPLE_TEAM_ID` 或 `APPLE_APP_ID`）。若使用个人免费 Apple ID 真机调试，可在 Xcode 的 Signing & Capabilities 中临时移除 Associated Domains，仍可通过 `ourtrips://invite/<CODE>` 正常使用。

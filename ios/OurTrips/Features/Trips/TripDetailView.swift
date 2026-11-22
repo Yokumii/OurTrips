@@ -211,6 +211,14 @@ struct TripDetailView: View {
                         }
                     }
 
+                    if !tripMoments.isEmpty {
+                        Button {
+                            appState.openTripVideoExport(tripId: liveTrip.id)
+                        } label: {
+                            Label("导出回放视频", systemImage: "film")
+                        }
+                    }
+
                     Button {
                         appState.tripEditorContext = TripEditorContext(editingTrip: liveTrip)
                     } label: {

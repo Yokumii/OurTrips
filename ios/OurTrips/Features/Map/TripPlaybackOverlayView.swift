@@ -15,6 +15,7 @@ struct TripPlaybackOverlayView: View {
     let supports3DFlyover: Bool
     let onOpenLightbox: ([MediaDTO], Int) -> Void
     let onOpenCalendarDate: (String) -> Void
+    let onExportVideo: () -> Void
     let onClose: () -> Void
 
     @State private var scrubbingSlideIndex: Int? = nil
@@ -588,14 +589,24 @@ struct TripPlaybackOverlayView: View {
 
                 Spacer(minLength: 8)
 
-                Button {
-                    engine.replay()
-                } label: {
-                    Label("重新播放", systemImage: "arrow.counterclockwise")
-                        .font(.caption.weight(.semibold))
+                HStack(spacing: 6) {
+                    Button {
+                        onExportVideo()
+                    } label: {
+                        Label("导出视频", systemImage: "film")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 11))
+
+                    Button {
+                        engine.replay()
+                    } label: {
+                        Label("重新播放", systemImage: "arrow.counterclockwise")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12))
+                    .accessibilityIdentifier("playback.replayButton")
                 }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12))
-                .accessibilityIdentifier("playback.replayButton")
             }
 
             LazyVGrid(columns: cols, spacing: 6) {
@@ -712,17 +723,17 @@ struct TripPlaybackOverlayView: View {
 
             Spacer(minLength: 4)
 
-            // Right experience cluster: Speed + 3D Flyover + Story Stage Presentation
-            HStack(spacing: 6) {
+            // Right experience cluster: Speed + 3D Flyover + Story Stage Presentation + Video Export
+            HStack(spacing: 5) {
                 Button {
                     engine.cycleSpeed()
                 } label: {
                     Text(engine.speedLabel)
                         .font(.caption.monospaced().weight(.semibold))
                         .contentTransition(.numericText())
-                        .frame(minWidth: 28)
+                        .frame(minWidth: 26)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 10))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 9))
                 .accessibilityLabel("切换回放倍速")
                 .accessibilityValue(engine.speedLabel)
                 .accessibilityIdentifier("playback.speedButton")
@@ -734,7 +745,7 @@ struct TripPlaybackOverlayView: View {
                         Image(systemName: engine.isFlyover ? "mountain.2.fill" : "mountain.2")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(engine.isFlyover ? OTTheme.background : OTTheme.ink)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 32, height: 34)
                             .background(engine.isFlyover ? OTTheme.ink : OTTheme.surface, in: Circle())
                             .overlay(
                                 Circle().strokeBorder(engine.isFlyover ? OTTheme.ink : OTTheme.border, lineWidth: 1)
@@ -750,11 +761,22 @@ struct TripPlaybackOverlayView: View {
                 } label: {
                     Image(systemName: "play.rectangle")
                         .font(.system(size: 13, weight: .medium))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 32, height: 34)
                 }
                 .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 0))
                 .accessibilityLabel("沉浸放映")
                 .accessibilityIdentifier("playback.stageButton")
+
+                Button {
+                    onExportVideo()
+                } label: {
+                    Image(systemName: "film")
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: 32, height: 34)
+                }
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 0))
+                .accessibilityLabel("导出回放视频")
+                .accessibilityIdentifier("playback.exportVideoButton")
             }
         }
     }
@@ -1036,6 +1058,20 @@ struct TripPlaybackOverlayView: View {
                                 }
 
                                 Button {
+                                    wakeStageControls()
+                                    onExportVideo()
+                                } label: {
+                                    Image(systemName: "film")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(OTTheme.ink)
+                                        .frame(width: 40, height: 40)
+                                        .contentShape(.circle)
+                                        .glassEffect(.regular.interactive(), in: .circle)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("导出回放视频")
+
+                                Button {
                                     engine.setStagePresentation(false)
                                 } label: {
                                     Image(systemName: "xmark")
@@ -1207,22 +1243,30 @@ struct TripPlaybackOverlayView: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     engine.replay()
                 } label: {
                     Label("重新播放", systemImage: "arrow.counterclockwise")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                 }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 16))
+                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 14))
+
+                Button {
+                    onExportVideo()
+                } label: {
+                    Label("导出视频", systemImage: "film")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 14))
 
                 Button {
                     engine.setStagePresentation(false)
                 } label: {
                     Text("返回卡片")
-                        .font(.subheadline.weight(.medium))
+                        .font(.footnote.weight(.medium))
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 16))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 12))
             }
         }
         .padding(.horizontal, 22)

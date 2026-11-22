@@ -516,4 +516,75 @@ final class OurTripsUITests: XCTestCase {
         closeBtn.tap()
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 6))
     }
+
+    // MARK: - 12. Trip Playback Native MP4 Video Export & Chapters
+
+    func testTripPlaybackVideoExportGeneratesMP4AndChapters() {
+        let app = launchApp()
+
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["旅程"].firstMatch.tap()
+        let tripCard = app.staticTexts["杭州春游"]
+        XCTAssertTrue(tripCard.waitForExistence(timeout: 8))
+        tripCard.tap()
+
+        let playBtn = app.buttons["tripDetail.playbackButton"]
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 6))
+        playBtn.tap()
+
+        let exportBtn = app.buttons["playback.exportVideoButton"]
+        XCTAssertTrue(exportBtn.waitForExistence(timeout: 6), "Expected video export button in playback dock")
+        exportBtn.tap()
+
+        XCTAssertTrue(app.navigationBars["导出回放视频"].waitForExistence(timeout: 6))
+
+        // Toggle landscape then back to portrait
+        let landscapeBtn = app.buttons["videoExport.ratio.landscape"]
+        XCTAssertTrue(landscapeBtn.waitForExistence(timeout: 4))
+        landscapeBtn.tap()
+        let portraitBtn = app.buttons["videoExport.ratio.portrait"]
+        portraitBtn.tap()
+
+        // Start native AVAssetWriter MP4 export
+        let startBtn = app.buttons["videoExport.startButton"]
+        if !startBtn.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(waitUntilHittable(startBtn, timeout: 4))
+        startBtn.tap()
+
+        // Wait for rendered video preview + Save/Share/Chapters controls
+        XCTAssertTrue(app.buttons["videoExport.saveToPhotosButton"].waitForExistence(timeout: 45), "Expected rendered MP4 result with Save to Photos button")
+        XCTAssertTrue(app.buttons["videoExport.shareButton"].exists)
+        XCTAssertTrue(app.buttons["videoExport.copyChaptersButton"].exists)
+    }
+
+    // MARK: - 13. Invite Deep Link (Logged-Out AuthGate Pre-fill & Preview)
+
+    func testInviteDeepLinkLoggedOutPrefillsAndPreviewsInvite() {
+        let app = launchApp(extraArguments: ["-UITestLoggedOut", "-UITestOpenURL", "ourtrips://invite/ROAD2026"])
+
+        let inviteField = app.textFields["auth.inviteCodeField"]
+        XCTAssertTrue(inviteField.waitForExistence(timeout: 8), "Expected AuthGate to expand invite field automatically")
+        XCTAssertEqual((inviteField.value as? String) ?? "", "ROAD2026")
+        XCTAssertTrue(app.staticTexts["受邀加入「川西自驾小队」"].waitForExistence(timeout: 8), "Expected invite banner to preview organization space")
+    }
+
+    // MARK: - 14. Invite Deep Link (Logged-In Confirmation Sheet & Join)
+
+    func testInviteDeepLinkLoggedInPresentsConfirmationAndJoinsSpace() {
+        let app = launchApp(extraArguments: ["-UITestOpenURL", "https://uitest.ourtrips.local/invite/ROAD2026"])
+
+        XCTAssertTrue(app.navigationBars["受邀加入空间"].waitForExistence(timeout: 10), "Expected InviteArrivalSheet when logged-in user opens invite link")
+        XCTAssertTrue(app.staticTexts["川西自驾小队"].waitForExistence(timeout: 6))
+
+        let acceptBtn = app.buttons["inviteSheet.acceptButton"]
+        XCTAssertTrue(waitUntilHittable(acceptBtn, timeout: 6))
+        acceptBtn.tap()
+
+        // After accepting, switcher should reflect the newly joined space
+        let switcher = app.buttons["spaceSwitcher.menu"]
+        XCTAssertTrue(switcher.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["川西自驾小队"].waitForExistence(timeout: 8))
+    }
 }
