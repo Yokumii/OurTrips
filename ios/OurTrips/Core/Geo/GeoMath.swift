@@ -317,4 +317,36 @@ enum GeoMath {
         let projY = a.y + t * dy
         return hypot(p.x - projX, p.y - projY)
     }
+
+    /// Initial compass bearing in degrees clockwise from true north (`0..<360`).
+    static func bearingDegrees(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) -> Double {
+        let lat1 = from.latitude * .pi / 180.0
+        let lat2 = to.latitude * .pi / 180.0
+        let dLng = (to.longitude - from.longitude) * .pi / 180.0
+        let y = sin(dLng) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLng)
+        let rad = atan2(y, x)
+        let deg = rad * 180.0 / .pi
+        return (deg + 360.0).truncatingRemainder(dividingBy: 360.0)
+    }
+
+    /// 1-based day index of `dateKey` relative to `startDate` (`YYYY-MM-DD`).
+    static func tripDayNumber(dateKey: String, startDate: String) -> Int {
+        let gmt = TimeZone(secondsFromGMT: 0)!
+        guard let start = parseDateKey(startDate, in: gmt),
+              let current = parseDateKey(dateKey, in: gmt) else {
+            return 1
+        }
+        let days = Int((current.timeIntervalSince(start) / 86_400.0).rounded()) + 1
+        return max(1, days)
+    }
+
+    /// Strips parenthetical branch suffixes for compact map labels, matching Web `getShortPlaceName`.
+    static func shortPlaceName(_ name: String) -> String {
+        let stripped = name
+            .replacingOccurrences(of: "[（(][^（）()]*[）)]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? name : stripped
+    }
 }

@@ -18,6 +18,7 @@ struct VectorFootprintMapView: View {
     let selectedPlaceId: String?
     let selectedTripId: String?
     let playingTripId: String?
+    let playbackOverlay: PlaybackMapOverlay?
     let isPickingCoordinate: Bool
     let cameraTarget: MapCameraTarget?
     let focusRevision: Int
@@ -30,6 +31,7 @@ struct VectorFootprintMapView: View {
     @State private var lastScale: CGFloat = 1.0
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
+    @State private var playbackCameraReleased = false
 
     private var cityStore: CityRegionsStore { CityRegionsStore.shared }
 
@@ -175,17 +177,24 @@ struct VectorFootprintMapView: View {
             ZStack {
                 OTTheme.background.ignoresSafeArea()
 
-                // Cartographic Canvas: graticule, cities, fog-of-war fills, trip routes
+                // Cartographic Canvas: graticule, cities, fog-of-war fills, trip routes or animated playback route
                 Canvas { context, canvasSize in
                     drawGraticule(in: &context, size: canvasSize)
                     drawCities(in: &context, size: canvasSize, weights: weights, maxWeight: maxWeight)
-                    drawRoutes(in: &context, size: canvasSize)
+                    if let playback = playbackOverlay {
+                        drawPlaybackOverlay(playback, in: &context, size: canvasSize)
+                    } else {
+                        drawRoutes(in: &context, size: canvasSize)
+                    }
                 }
                 .contentShape(Rectangle())
                 .accessibilityIdentifier("map.vectorCanvas")
                 .gesture(
                     DragGesture(minimumDistance: 4)
                         .onChanged { value in
+                            if playbackOverlay != nil {
+                                playbackCameraReleased = true
+                            }
                             offset = CGSize(
                                 width: lastOffset.width + value.translation.width,
                                 height: lastOffset.height + value.translation.height
@@ -198,6 +207,9 @@ struct VectorFootprintMapView: View {
                 .simultaneousGesture(
                     MagnifyGesture()
                         .onChanged { value in
+                            if playbackOverlay != nil {
+                                playbackCameraReleased = true
+                            }
                             scale = max(0.75, min(16.0, lastScale * value.magnification))
                         }
                         .onEnded { _ in
@@ -221,69 +233,118 @@ struct VectorFootprintMapView: View {
                     if isPickingCoordinate {
                         let coord = unproject(point: location, in: size)
                         onPickCoordinate(coord)
-                    } else if let tappedTripId = hitTestTripRoute(at: location, in: size) {
+                    } else if playbackOverlay == nil, let tappedTripId = hitTestTripRoute(at: location, in: size) {
                         onSelectTrip(tappedTripId)
                     }
                 }
 
-                // User current GPS location indicator
-                if let userLocation {
-                    let pt = project(lng: userLocation.longitude, lat: userLocation.latitude, in: size)
-                    if pt.x > -40 && pt.x < size.width + 40 && pt.y > -40 && pt.y < size.height + 40 {
-                        ZStack {
-                            Circle()
-                                .fill(OTTheme.accent.opacity(0.22))
-                                .frame(width: 28, height: 28)
-                            Circle()
-                                .fill(OTTheme.accent)
-                                .frame(width: 12, height: 12)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                                .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                // Playback Moving Vehicle Head + Active Stop Place Label
+                if let playback = playbackOverlay {
+                    if let label = playback.activeStopLabel {
+                        let pt = project(lng: label.coordinate.longitude, lat: label.coordinate.latitude, in: size)
+                        if pt.x > -80 && pt.x < size.width + 80 && pt.y > -40 && pt.y < size.height + 40 {
+                            Text(label.text)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(OTTheme.ink)
+                                .lineLimit(1)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(OTTheme.surface.opacity(0.94), in: Capsule())
+                                .overlay(Capsule().strokeBorder(OTTheme.border, lineWidth: 1))
+                                .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                                .position(x: pt.x, y: pt.y - 26)
+                                .allowsHitTesting(false)
+                                .zIndex(22)
                         }
-                        .position(x: pt.x, y: pt.y)
-                        .allowsHitTesting(false)
-                        .zIndex(15)
                     }
-                }
 
-                // Place Pins overlay (colored by visit year to match Mapbox, Web & year legend)
-                ForEach(visiblePlaces) { place in
-                    let pt = project(lng: place.longitude, lat: place.latitude, in: size)
-                    if pt.x > -80 && pt.x < size.width + 80 && pt.y > -80 && pt.y < size.height + 80 {
-                        let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
-                        let accent = OTTheme.placeYearColor(
-                            for: place.id,
-                            moments: moments,
-                            trips: trips,
-                            allYears: availableYears,
-                            selectedYear: selectedYear
-                        )
-                        Button {
-                            if isPickingCoordinate {
-                                onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
-                            } else {
-                                onSelectPlace(place.id)
+                    if let tip = playback.activeTip {
+                        let pt = project(lng: tip.longitude, lat: tip.latitude, in: size)
+                        if pt.x > -40 && pt.x < size.width + 40 && pt.y > -40 && pt.y < size.height + 40 {
+                            let accent = Color(hexString: playback.tripColorHex, fallback: OTTheme.ink)
+                            ZStack {
+                                Circle()
+                                    .fill(accent)
+                                    .frame(width: 28, height: 28)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                    .shadow(color: .black.opacity(0.24), radius: 6, y: 2)
+                                Image(systemName: playback.activeMode.sfSymbol)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.white)
                             }
-                        } label: {
-                            PlacePinView(
-                                place: place,
-                                coverMedia: coverMedia(for: place.id),
-                                momentCount: momentCount(for: place.id),
-                                accentColor: accent,
-                                isSelected: selectedPlaceId == place.id,
-                                isDimmed: isDimmed,
-                                showLabel: scale >= 1.2 || selectedPlaceId == place.id || places.count <= 14
-                            )
+                            .position(x: pt.x, y: pt.y)
+                            .allowsHitTesting(false)
+                            .zIndex(25)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("map.pin.\(place.id)")
-                        .position(x: pt.x, y: pt.y - 14)
-                        .zIndex(selectedPlaceId == place.id ? 20 : 5)
+                    }
+                } else {
+                    // User current GPS location indicator
+                    if let userLocation {
+                        let pt = project(lng: userLocation.longitude, lat: userLocation.latitude, in: size)
+                        if pt.x > -40 && pt.x < size.width + 40 && pt.y > -40 && pt.y < size.height + 40 {
+                            ZStack {
+                                Circle()
+                                    .fill(OTTheme.accent.opacity(0.22))
+                                    .frame(width: 28, height: 28)
+                                Circle()
+                                    .fill(OTTheme.accent)
+                                    .frame(width: 12, height: 12)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                                    .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                            }
+                            .position(x: pt.x, y: pt.y)
+                            .allowsHitTesting(false)
+                            .zIndex(15)
+                        }
+                    }
+
+                    // Place Pins overlay (colored by visit year to match Mapbox, Web & year legend)
+                    ForEach(visiblePlaces) { place in
+                        let pt = project(lng: place.longitude, lat: place.latitude, in: size)
+                        if pt.x > -80 && pt.x < size.width + 80 && pt.y > -80 && pt.y < size.height + 80 {
+                            let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
+                            let accent = OTTheme.placeYearColor(
+                                for: place.id,
+                                moments: moments,
+                                trips: trips,
+                                allYears: availableYears,
+                                selectedYear: selectedYear
+                            )
+                            Button {
+                                if isPickingCoordinate {
+                                    onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
+                                } else {
+                                    onSelectPlace(place.id)
+                                }
+                            } label: {
+                                PlacePinView(
+                                    place: place,
+                                    coverMedia: coverMedia(for: place.id),
+                                    momentCount: momentCount(for: place.id),
+                                    accentColor: accent,
+                                    isSelected: selectedPlaceId == place.id,
+                                    isDimmed: isDimmed,
+                                    showLabel: scale >= 1.2 || selectedPlaceId == place.id || places.count <= 14
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("map.pin.\(place.id)")
+                            .position(x: pt.x, y: pt.y - 14)
+                            .zIndex(selectedPlaceId == place.id ? 20 : 5)
+                        }
                     }
                 }
             }
             .onChange(of: focusRevision) { _, _ in
                 applyCameraTarget(in: size)
+            }
+            .onChange(of: playbackOverlay?.slideChangeRevision) { _, _ in
+                playbackCameraReleased = false
+                applyPlaybackCamera(in: size, isSlideTransition: true)
+            }
+            .onChange(of: playbackOverlay?.cameraCommandRevision) { _, _ in
+                guard !playbackCameraReleased else { return }
+                applyPlaybackCamera(in: size, isSlideTransition: false)
             }
             .onChange(of: spaceKey) { _, _ in
                 scale = 1.0
@@ -476,6 +537,142 @@ struct VectorFootprintMapView: View {
                 )
                 context.stroke(path, with: .color(color.opacity(isFocused ? 0.9 : 0.3)), style: style)
             }
+        }
+    }
+
+    private func drawPlaybackOverlay(_ playback: PlaybackMapOverlay, in context: inout GraphicsContext, size: CGSize) {
+        let color = Color(hexString: playback.tripColorHex, fallback: OTTheme.ink)
+
+        // 1. Full planned route (subtle dashed preview)
+        if playback.plannedRoute.count >= 2 {
+            var plannedPath = Path()
+            let first = project(lng: playback.plannedRoute[0].longitude, lat: playback.plannedRoute[0].latitude, in: size)
+            plannedPath.move(to: first)
+            for pt in playback.plannedRoute.dropFirst() {
+                plannedPath.addLine(to: project(lng: pt.longitude, lat: pt.latitude, in: size))
+            }
+            let plannedStyle = StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round, dash: [4, 6])
+            context.stroke(plannedPath, with: .color(color.opacity(0.32)), style: plannedStyle)
+        }
+
+        // 2. Drawn route up to current tip (bold solid)
+        if playback.drawnRoute.count >= 2 {
+            var drawnPath = Path()
+            let first = project(lng: playback.drawnRoute[0].longitude, lat: playback.drawnRoute[0].latitude, in: size)
+            drawnPath.move(to: first)
+            for pt in playback.drawnRoute.dropFirst() {
+                drawnPath.addLine(to: project(lng: pt.longitude, lat: pt.latitude, in: size))
+            }
+            let drawnStyle = StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round)
+            context.stroke(drawnPath, with: .color(color.opacity(0.95)), style: drawnStyle)
+        }
+
+        // 3. Stop dots (upcoming / visited / current)
+        for dot in playback.stopDots {
+            let pt = project(lng: dot.coordinate.longitude, lat: dot.coordinate.latitude, in: size)
+            let radius: CGFloat = switch dot.state {
+            case .current: 7.5
+            case .visited: 5.0
+            case .upcoming: 4.5
+            }
+            if dot.state == .current {
+                let halo = CGRect(x: pt.x - 13, y: pt.y - 13, width: 26, height: 26)
+                context.fill(Path(ellipseIn: halo), with: .color(color.opacity(0.22)))
+            }
+            let rect = CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)
+            let circle = Path(ellipseIn: rect)
+            let fillColor: Color = dot.state == .upcoming ? OTTheme.surface : color
+            let strokeColor: Color = dot.state == .upcoming ? color : OTTheme.surface
+            context.fill(circle, with: .color(fillColor))
+            context.stroke(circle, with: .color(strokeColor), lineWidth: 2)
+        }
+    }
+
+    private func applyPlaybackCamera(in size: CGSize, isSlideTransition: Bool) {
+        guard let playback = playbackOverlay, size.width > 0, size.height > 0 else { return }
+        let bottomPad = max(140, min(size.height * 0.52, playback.bottomInsetHint))
+        let topPad: CGFloat = 96
+
+        switch playback.cameraCommand {
+        case .overview(let points):
+            fitPlaybackCoords(points.map(\.coordinate), in: size, topPad: topPad, bottomPad: bottomPad, duration: 0.5)
+
+        case .follow(let tip, let stretch, _, _, _):
+            let tipCoord = tip.coordinate
+            let stretchCoords = stretch.map(\.coordinate)
+            let isSpread = stretchCoords.contains {
+                abs($0.latitude - tipCoord.latitude) > 1e-5 || abs($0.longitude - tipCoord.longitude) > 1e-5
+            }
+            if isSpread {
+                var mirrored: [CLLocationCoordinate2D] = [tipCoord]
+                for c in stretchCoords {
+                    mirrored.append(c)
+                    mirrored.append(CLLocationCoordinate2D(
+                        latitude: max(-85, min(85, 2 * tipCoord.latitude - c.latitude)),
+                        longitude: max(-180, min(180, 2 * tipCoord.longitude - c.longitude))
+                    ))
+                }
+                fitPlaybackCoords(mirrored, in: size, topPad: topPad, bottomPad: bottomPad, duration: isSlideTransition ? 0.5 : 0.25)
+            } else {
+                let basePt = baseProject(lng: tipCoord.longitude, lat: tipCoord.latitude, in: size)
+                let targetScale = max(scale, 3.2)
+                let cx = size.width / 2
+                let cy = size.height / 2
+                let visibleCenterY = topPad + max(80, size.height - topPad - bottomPad) / 2
+                let newOffset = CGSize(
+                    width: -(basePt.x - cx) * targetScale,
+                    height: -(basePt.y - cy) * targetScale + (visibleCenterY - cy)
+                )
+                withAnimation(.easeInOut(duration: isSlideTransition ? 0.45 : 0.25)) {
+                    scale = targetScale
+                    lastScale = targetScale
+                    offset = newOffset
+                    lastOffset = newOffset
+                }
+            }
+        }
+    }
+
+    private func fitPlaybackCoords(
+        _ coords: [CLLocationCoordinate2D],
+        in size: CGSize,
+        topPad: CGFloat,
+        bottomPad: CGFloat,
+        duration: Double
+    ) {
+        guard !coords.isEmpty else { return }
+        let basePts = coords.map { baseProject(lng: $0.longitude, lat: $0.latitude, in: size) }
+        guard let minX = basePts.map(\.x).min(),
+              let maxX = basePts.map(\.x).max(),
+              let minY = basePts.map(\.y).min(),
+              let maxY = basePts.map(\.y).max() else {
+            return
+        }
+
+        let spanX = max(maxX - minX, 18)
+        let spanY = max(maxY - minY, 18)
+        let sidePad: CGFloat = 44
+        let availW = max(120, size.width - sidePad * 2)
+        let availH = max(120, size.height - topPad - bottomPad)
+
+        let rawScale = min(availW / spanX, availH / spanY) * 0.85
+        let targetScale = max(0.85, min(10.0, rawScale))
+
+        let midX = (minX + maxX) / 2
+        let midY = (minY + maxY) / 2
+        let cx = size.width / 2
+        let cy = size.height / 2
+        let visibleCenterY = topPad + availH / 2
+        let newOffset = CGSize(
+            width: -(midX - cx) * targetScale,
+            height: -(midY - cy) * targetScale + (visibleCenterY - cy)
+        )
+
+        withAnimation(.easeInOut(duration: duration)) {
+            scale = targetScale
+            lastScale = targetScale
+            offset = newOffset
+            lastOffset = newOffset
         }
     }
 }

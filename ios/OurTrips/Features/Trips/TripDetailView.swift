@@ -178,7 +178,7 @@ struct TripDetailView: View {
                                                 appState.openPlaceOnMap(pid)
                                             },
                                             onPlayFromHere: {
-                                                appState.startTripPlayback(tripId: liveTrip.id, startIndex: stopIdx)
+                                                appState.startTripPlayback(tripId: liveTrip.id, startIndex: stopIdx, startMomentId: m.id)
                                             }
                                         )
                                     case .bill(let b):
@@ -324,12 +324,13 @@ struct TripDetailView: View {
             HStack(spacing: 8) {
                 if !tripMoments.isEmpty {
                     Button {
-                        appState.startTripPlayback(tripId: liveTrip.id, startIndex: 0)
+                        appState.startTripPlayback(tripId: liveTrip.id, startIndex: 0, startMomentId: nil)
                     } label: {
                         Label("回放", systemImage: "play.fill")
                             .font(.subheadline.weight(.semibold))
                     }
                     .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 14))
+                    .accessibilityIdentifier("tripDetail.playbackButton")
                 }
 
                 if tripMoments.isEmpty {

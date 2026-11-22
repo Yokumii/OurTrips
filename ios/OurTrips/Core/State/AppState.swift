@@ -139,9 +139,11 @@ final class AppState {
     var mapFocusRevision = 0
     var showingMapSettings = false
 
-    // Lightweight Trip Playback on Map
+    // Trip Playback on Map
     var playingTripId: String? = nil
     var playbackStartIndex: Int = 0
+    var playbackStartMomentId: String? = nil
+    var playbackSessionRevision: Int = 0
 
     // Coordinate Picking Flow & Unified Moment Draft Lifecycle
     var isPickingCoordinate = false
@@ -639,17 +641,20 @@ final class AppState {
         showingSpaceSettings = true
     }
 
-    func startTripPlayback(tripId: String, startIndex: Int = 0) {
+    func startTripPlayback(tripId: String, startIndex: Int = 0, startMomentId: String? = nil) {
         showingMapSettings = false
         mapSelection = nil
         mapSelectedYear = nil
         playbackStartIndex = max(0, startIndex)
+        playbackStartMomentId = startMomentId
         playingTripId = tripId
+        playbackSessionRevision += 1
         selectedTab = .map
     }
 
     func stopTripPlayback() {
         playingTripId = nil
+        playbackStartMomentId = nil
     }
 
     // MARK: - Cross-View Navigation & Coordinate Pick

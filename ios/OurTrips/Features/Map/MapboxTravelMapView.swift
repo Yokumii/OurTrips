@@ -64,6 +64,7 @@ struct MapboxTravelMapView: View {
     let selectedPlaceId: String?
     let selectedTripId: String?
     let playingTripId: String?
+    let playbackOverlay: PlaybackMapOverlay?
     let isPickingCoordinate: Bool
     let cameraTarget: MapCameraTarget?
     let focusRevision: Int
@@ -83,6 +84,7 @@ struct MapboxTravelMapView: View {
     )
     @State private var clockDate = Date()
     @State private var pitchedByHand = false
+    @State private var playbackCameraReleased = false
 
     private static let citiesGeoJSONURL: URL? = Bundle.main.url(forResource: "cities", withExtension: "json")
 
@@ -232,49 +234,79 @@ struct MapboxTravelMapView: View {
                         buildFogLayer()
                     }
 
-                    // Render trip routes with unified solid vs dashed styling (matches Web & VectorFootprintMapView)
-                    GeoJSONSource(id: "ourtrips-routes")
-                        .data(.featureCollection(buildRouteFeatureCollection()))
+                    // Render trip routes or dedicated animated playback layers
+                    if let playback = playbackOverlay {
+                        GeoJSONSource(id: "ourtrips-playback-planned")
+                            .data(.featureCollection(buildPlaybackLineFeatureCollection(points: playback.plannedRoute)))
+                        buildPlaybackPlannedLayer(colorHex: playback.tripColorHex)
 
-                    buildSolidRouteLayer()
-                    buildDashedRouteLayer()
+                        GeoJSONSource(id: "ourtrips-playback-drawn")
+                            .data(.featureCollection(buildPlaybackLineFeatureCollection(points: playback.drawnRoute)))
+                        buildPlaybackDrawnLayer(colorHex: playback.tripColorHex)
 
-                    if showUserLocationPuck {
-                        Puck2D(bearing: .heading)
-                            .showsAccuracyRing(true)
-                    }
+                        GeoJSONSource(id: "ourtrips-playback-stops")
+                            .data(.featureCollection(buildPlaybackStopsFeatureCollection(dots: playback.stopDots)))
+                        buildPlaybackStopsLayer(colorHex: playback.tripColorHex)
 
-                    // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
-                    ForEvery(visiblePlaces) { place in
-                        let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
-                        let color = OTTheme.placeYearColor(
-                            for: place.id,
-                            moments: moments,
-                            trips: trips,
-                            allYears: availableYears,
-                            selectedYear: selectedYear
-                        )
-                        MapViewAnnotation(coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) {
-                            Button {
-                                if isPickingCoordinate {
-                                    onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
-                                } else {
-                                    onSelectPlace(place.id)
-                                }
-                            } label: {
-                                PlacePinView(
-                                    place: place,
-                                    coverMedia: coverMedia(for: place.id),
-                                    momentCount: momentCount(for: place.id),
-                                    accentColor: color,
-                                    isSelected: selectedPlaceId == place.id,
-                                    isDimmed: isDimmed
-                                )
+                        if let tip = playback.activeTip {
+                            MapViewAnnotation(coordinate: tip.coordinate) {
+                                playbackVehicleHeadBadge(mode: playback.activeMode, colorHex: playback.tripColorHex)
                             }
-                            .buttonStyle(.plain)
+                            .allowOverlap(true)
+                            .variableAnchors([ViewAnnotationAnchorConfig(anchor: .center)])
                         }
-                        .allowOverlap(true)
-                        .variableAnchors([ViewAnnotationAnchorConfig(anchor: .bottom)])
+
+                        if let label = playback.activeStopLabel {
+                            MapViewAnnotation(coordinate: label.coordinate.coordinate) {
+                                playbackPlaceLabelPill(text: label.text)
+                            }
+                            .allowOverlap(true)
+                            .variableAnchors([ViewAnnotationAnchorConfig(anchor: .bottom, offsetY: 16)])
+                        }
+                    } else {
+                        GeoJSONSource(id: "ourtrips-routes")
+                            .data(.featureCollection(buildRouteFeatureCollection()))
+
+                        buildSolidRouteLayer()
+                        buildDashedRouteLayer()
+
+                        if showUserLocationPuck {
+                            Puck2D(bearing: .heading)
+                                .showsAccuracyRing(true)
+                        }
+
+                        // Render photo-framed and balloon place pins colored by visit year (matches Web & year legend)
+                        ForEvery(visiblePlaces) { place in
+                            let isDimmed = selectedYear != nil && !activePlaceIds.contains(place.id)
+                            let color = OTTheme.placeYearColor(
+                                for: place.id,
+                                moments: moments,
+                                trips: trips,
+                                allYears: availableYears,
+                                selectedYear: selectedYear
+                            )
+                            MapViewAnnotation(coordinate: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) {
+                                Button {
+                                    if isPickingCoordinate {
+                                        onPickCoordinate(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude))
+                                    } else {
+                                        onSelectPlace(place.id)
+                                    }
+                                } label: {
+                                    PlacePinView(
+                                        place: place,
+                                        coverMedia: coverMedia(for: place.id),
+                                        momentCount: momentCount(for: place.id),
+                                        accentColor: color,
+                                        isSelected: selectedPlaceId == place.id,
+                                        isDimmed: isDimmed
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .allowOverlap(true)
+                            .variableAnchors([ViewAnnotationAnchorConfig(anchor: .bottom)])
+                        }
                     }
                 }
                 .mapStyle(resolvedMapStyle)
@@ -283,6 +315,9 @@ struct MapboxTravelMapView: View {
                     onBegin: { gesture in
                         if gesture == .pitch {
                             pitchedByHand = true
+                        }
+                        if playbackOverlay != nil {
+                            playbackCameraReleased = true
                         }
                     },
                     onEnd: { gesture, willAnimate in
@@ -323,6 +358,14 @@ struct MapboxTravelMapView: View {
             }
             .onChange(of: focusRevision) { _, _ in
                 applyCameraTarget(in: geo.size)
+            }
+            .onChange(of: playbackOverlay?.slideChangeRevision) { _, _ in
+                playbackCameraReleased = false
+                applyPlaybackCamera(in: geo.size, isSlideTransition: true)
+            }
+            .onChange(of: playbackOverlay?.cameraCommandRevision) { _, _ in
+                guard !playbackCameraReleased else { return }
+                applyPlaybackCamera(in: geo.size, isSlideTransition: false)
             }
             .onChange(of: spaceKey) { _, _ in
                 pitchedByHand = false
@@ -511,6 +554,219 @@ struct MapboxTravelMapView: View {
             }
         }
         return FeatureCollection(features: features)
+    }
+
+    // MARK: - Trip Playback Map Layers & Annotations
+
+    private func buildPlaybackLineFeatureCollection(points: [GeoPoint]) -> FeatureCollection {
+        guard points.count >= 2 else { return FeatureCollection(features: []) }
+        let coords = points.map(\.coordinate)
+        let feature = MapboxMaps.Feature(geometry: .lineString(LineString(coords)))
+        return FeatureCollection(features: [feature])
+    }
+
+    private func buildPlaybackStopsFeatureCollection(dots: [PlaybackStopDot]) -> FeatureCollection {
+        let features: [MapboxMaps.Feature] = dots.map { dot in
+            var f = MapboxMaps.Feature(geometry: .point(Point(dot.coordinate.coordinate)))
+            f.properties = [
+                "state": .string(dot.state.rawValue),
+            ]
+            return f
+        }
+        return FeatureCollection(features: features)
+    }
+
+    private func buildPlaybackPlannedLayer(colorHex: String) -> LineLayer {
+        var layer = LineLayer(id: "ourtrips-playback-planned", source: "ourtrips-playback-planned")
+            .lineCap(.round)
+            .lineJoin(.round)
+            .lineColor(StyleColor(UIColor(Color(hexString: colorHex, fallback: OTTheme.ink))))
+            .lineWidth(2.2)
+            .lineOpacity(0.32)
+            .lineEmissiveStrength(1.0)
+        layer.lineDasharray = .constant([1.4, 2.4])
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        return layer
+    }
+
+    private func buildPlaybackDrawnLayer(colorHex: String) -> LineLayer {
+        var layer = LineLayer(id: "ourtrips-playback-drawn", source: "ourtrips-playback-drawn")
+            .lineCap(.round)
+            .lineJoin(.round)
+            .lineColor(StyleColor(UIColor(Color(hexString: colorHex, fallback: OTTheme.ink))))
+            .lineWidth(3.6)
+            .lineOpacity(0.95)
+            .lineEmissiveStrength(1.0)
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        return layer
+    }
+
+    private func buildPlaybackStopsLayer(colorHex: String) -> CircleLayer {
+        let accentHex = colorHex.hasPrefix("#") ? colorHex : "#\(colorHex)"
+        let paperHex = isMapDark ? "#1A1A18" : "#FDFDFC"
+        var layer = CircleLayer(id: "ourtrips-playback-stops", source: "ourtrips-playback-stops")
+            .circleColor(Exp(.match) {
+                Exp(.get) { "state" }
+                "upcoming"
+                paperHex
+                accentHex
+            })
+            .circleRadius(Exp(.match) {
+                Exp(.get) { "state" }
+                "current"
+                7.5
+                "visited"
+                5.0
+                4.5
+            })
+            .circleStrokeColor(Exp(.match) {
+                Exp(.get) { "state" }
+                "upcoming"
+                accentHex
+                paperHex
+            })
+            .circleStrokeWidth(2.0)
+            .circleEmissiveStrength(1.0)
+        if settings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        return layer
+    }
+
+    private func playbackVehicleHeadBadge(mode: RouteMode, colorHex: String) -> some View {
+        let accent = Color(hexString: colorHex, fallback: OTTheme.ink)
+        return ZStack {
+            Circle()
+                .fill(accent)
+                .frame(width: 28, height: 28)
+                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                .shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+            Image(systemName: mode.sfSymbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func playbackPlaceLabelPill(text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(OTTheme.ink)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(OTTheme.surface.opacity(0.94), in: Capsule())
+            .overlay(Capsule().strokeBorder(OTTheme.border, lineWidth: 1))
+            .shadow(color: .black.opacity(0.16), radius: 8, y: 3)
+            .allowsHitTesting(false)
+            .environment(\.colorScheme, isMapDark ? .dark : .light)
+    }
+
+    private func applyPlaybackCamera(in size: CGSize, isSlideTransition: Bool) {
+        guard let playback = playbackOverlay else { return }
+        let duration: Double = isSlideTransition ? 0.65 : 0.28
+        let targetViewport: Viewport
+
+        switch playback.cameraCommand {
+        case .overview(let points):
+            let coords = points.map(\.coordinate)
+            targetViewport = fittedViewport(
+                for: coords,
+                in: size,
+                bottomInset: playback.bottomInsetHint,
+                maxZoom: 11.0
+            )
+
+        case .follow(let tip, let stretch, let heading, let flyover, _):
+            let tipCoord = tip.coordinate
+            let stretchCoords = stretch.map(\.coordinate)
+            let isSpread = stretchCoords.contains {
+                abs($0.latitude - tipCoord.latitude) > 1e-5 || abs($0.longitude - tipCoord.longitude) > 1e-5
+            }
+
+            // Mirror stretch points around tip so both departure & destination stay in frame (matching Web `camera.ts`)
+            var mirrored: [CLLocationCoordinate2D] = [tipCoord]
+            for c in stretchCoords {
+                mirrored.append(c)
+                mirrored.append(CLLocationCoordinate2D(
+                    latitude: max(-85, min(85, 2 * tipCoord.latitude - c.latitude)),
+                    longitude: max(-180, min(180, 2 * tipCoord.longitude - c.longitude))
+                ))
+            }
+
+            let baseZoom: Double
+            if isSpread {
+                let rawZoom = computeZoom(for: mirrored, in: size, bottomInset: playback.bottomInsetHint, maxZoom: 13.0)
+                baseZoom = flyover ? max(rawZoom, min(rawZoom + 0.5, 12.0)) : rawZoom
+            } else {
+                baseZoom = flyover ? 11.5 : 10.5
+            }
+
+            let pitch: CGFloat = (flyover && settings.style.isStandard3D)
+                ? 54.0
+                : settings.targetPitch(forZoom: baseZoom)
+            let bearing: Double = flyover ? heading : 0
+
+            // Shift center slightly south so the moving tip sits comfortably above the bottom card
+            let topInset: CGFloat = 100
+            func mercatorY(_ lat: Double) -> Double {
+                let clamped = max(-85.0, min(85.0, lat))
+                let rad = clamped * .pi / 180.0
+                return log(tan(.pi / 4.0 + rad / 2.0)) / .pi
+            }
+            let tipY = mercatorY(tipCoord.latitude)
+            let shiftFrac = Double(playback.bottomInsetHint - topInset) / (2.0 * 512.0 * pow(2.0, baseZoom))
+            let shiftedY = max(-1.0, min(1.0, tipY - shiftFrac * 1.15))
+            let centerLat = (2.0 * atan(exp(shiftedY * .pi)) - .pi / 2.0) * 180.0 / .pi
+            let shiftedCenter = flyover ? tipCoord : CLLocationCoordinate2D(latitude: centerLat, longitude: tipCoord.longitude)
+
+            targetViewport = .camera(
+                center: shiftedCenter,
+                zoom: baseZoom,
+                bearing: bearing,
+                pitch: pitch
+            )
+        }
+
+        withViewportAnimation(.easeInOut(duration: duration)) {
+            viewport = targetViewport
+        }
+    }
+
+    private func computeZoom(
+        for coords: [CLLocationCoordinate2D],
+        in size: CGSize,
+        bottomInset: CGFloat,
+        maxZoom: Double
+    ) -> Double {
+        guard let first = coords.first, coords.count >= 2 else { return min(maxZoom, 11.0) }
+        let minLat = coords.map(\.latitude).min() ?? first.latitude
+        let maxLat = coords.map(\.latitude).max() ?? first.latitude
+        let minLng = coords.map(\.longitude).min() ?? first.longitude
+        let maxLng = coords.map(\.longitude).max() ?? first.longitude
+
+        let topInset: CGFloat = 100
+        let sideInset: CGFloat = 44
+        let availW = max(160.0, Double(size.width > 0 ? size.width : 390) - Double(sideInset * 2))
+        let availH = max(160.0, Double(size.height > 0 ? size.height : 844) - Double(topInset + bottomInset))
+
+        func mercatorY(_ lat: Double) -> Double {
+            let clamped = max(-85.0, min(85.0, lat))
+            let rad = clamped * .pi / 180.0
+            return log(tan(.pi / 4.0 + rad / 2.0)) / .pi
+        }
+
+        let latFrac = max(abs(mercatorY(maxLat) - mercatorY(minLat)) / 2.0, 1e-6)
+        let lngSpan = max(maxLng - minLng, 1e-6)
+        let lngFrac = min(1.0, lngSpan / 360.0)
+
+        let zoomX = log2(availW / (512.0 * lngFrac))
+        let zoomY = log2(availH / (512.0 * latFrac))
+        return max(1.8, min(maxZoom, min(zoomX, zoomY) - 0.35))
     }
 
     // MARK: - Camera Framing

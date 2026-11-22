@@ -399,4 +399,121 @@ final class OurTripsUITests: XCTestCase {
         revShot.lifetime = .keepAlways
         add(revShot)
     }
+
+    // MARK: - 11. Trip Playback (Intro -> Day -> Stop -> Summary -> Story Stage Mode)
+
+    func testTripPlaybackIntroDayStopSummaryAndStageMode() {
+        let app = launchApp()
+
+        // Wait for initial map load, then navigate to Trips tab and open 杭州春游
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
+        let tripsTab = app.tabBars.buttons["旅程"].firstMatch
+        XCTAssertTrue(waitUntilHittable(tripsTab, timeout: 6))
+        tripsTab.tap()
+        let tripCard = app.staticTexts["杭州春游"]
+        if !tripCard.waitForExistence(timeout: 4) {
+            tripsTab.tap()
+        }
+        XCTAssertTrue(tripCard.waitForExistence(timeout: 8))
+        tripCard.tap()
+
+        // Start playback from TripDetailView
+        let playBtn = app.buttons["tripDetail.playbackButton"]
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 6))
+        playBtn.tap()
+
+        // Verify Playback card appears and pause immediately for deterministic stepping
+        XCTAssertTrue(app.otherElements["playback.card"].waitForExistence(timeout: 6))
+        let playPauseBtn = app.buttons["playback.playPauseButton"]
+        XCTAssertTrue(playPauseBtn.waitForExistence(timeout: 4))
+        if app.staticTexts["暂停"].exists {
+            playPauseBtn.tap()
+        }
+
+        // Rewind to slide 0 (Intro) in case autoplay advanced while simulator settled
+        let prevBtn = app.buttons["playback.prevButton"]
+        for _ in 0..<5 where prevBtn.exists && prevBtn.isEnabled {
+            prevBtn.tap()
+        }
+        XCTAssertTrue(app.staticTexts["旅程回放"].waitForExistence(timeout: 4))
+
+        let introShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        introShot.name = "playback_intro"
+        introShot.lifetime = .keepAlways
+        add(introShot)
+
+        // Step Intro -> Day 1 Opener -> Stop 1 (西湖断桥) -> Summary
+        let nextBtn = app.buttons["playback.nextButton"]
+        XCTAssertTrue(nextBtn.waitForExistence(timeout: 4))
+        nextBtn.tap() // Day 1 opener
+        XCTAssertTrue(app.staticTexts["4 月 10 日"].waitForExistence(timeout: 4))
+
+        let dayShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        dayShot.name = "playback_day"
+        dayShot.lifetime = .keepAlways
+        add(dayShot)
+
+        nextBtn.tap() // Stop 1 (西湖断桥)
+        XCTAssertTrue(app.staticTexts["西湖断桥"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["1 / 2"].waitForExistence(timeout: 4))
+
+        let stopShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        stopShot.name = "playback_stop"
+        stopShot.lifetime = .keepAlways
+        add(stopShot)
+
+        // Toggle speed 1× -> 1.5× (resetting back to 1× at end so UserDefaults stays clean)
+        let speedBtn = app.buttons["playback.speedButton"]
+        XCTAssertTrue(speedBtn.waitForExistence(timeout: 4))
+        let initialSpeed = (speedBtn.value as? String) ?? ""
+        speedBtn.tap()
+        let nextSpeed = (speedBtn.value as? String) ?? ""
+        XCTAssertNotEqual(nextSpeed, initialSpeed, "Speed button value should cycle on tap")
+
+        // Enter Full-Screen Story Presentation Mode ("沉浸放映") on Stop 1 to verify Polaroid Stage
+        let stageBtn = app.buttons["playback.stageButton"]
+        XCTAssertTrue(stageBtn.waitForExistence(timeout: 4))
+        stageBtn.tap()
+        XCTAssertTrue(app.otherElements["playback.stageOverlay"].waitForExistence(timeout: 5))
+
+        let stageShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        stageShot.name = "playback_stage_polaroid"
+        stageShot.lifetime = .keepAlways
+        add(stageShot)
+
+        // Exit Stage Mode back to standard Playback Card
+        let exitStageBtn = app.buttons["playback.exitStageButton"]
+        XCTAssertTrue(exitStageBtn.waitForExistence(timeout: 5))
+        exitStageBtn.tap()
+        XCTAssertTrue(app.otherElements["playback.card"].waitForExistence(timeout: 5))
+
+        nextBtn.tap() // Summary
+        XCTAssertTrue(app.staticTexts["旅程回顾"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["playback.replayButton"].waitForExistence(timeout: 4))
+
+        let summaryShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        summaryShot.name = "playback_summary"
+        summaryShot.lifetime = .keepAlways
+        add(summaryShot)
+
+        // Collapse and re-expand playback card
+        let collapseBtn = app.buttons["playback.collapseButton"]
+        XCTAssertTrue(collapseBtn.waitForExistence(timeout: 4))
+        collapseBtn.tap()
+        XCTAssertTrue(app.otherElements["playback.miniBar"].waitForExistence(timeout: 4))
+
+        let miniShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        miniShot.name = "playback_mini"
+        miniShot.lifetime = .keepAlways
+        add(miniShot)
+
+        collapseBtn.tap()
+        XCTAssertTrue(app.otherElements["playback.card"].waitForExistence(timeout: 4))
+
+        // Close playback and verify Map chrome returns
+        let closeBtn = app.buttons["playback.closeButton"]
+        XCTAssertTrue(closeBtn.waitForExistence(timeout: 4))
+        closeBtn.tap()
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 6))
+    }
 }
