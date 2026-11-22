@@ -22,5 +22,5 @@
       "@client/*": ["src/client/*"]
     }
   },
-  "include": ["src/client", "src/vendor", "src/shared"]
+  "include": ["src/client", "src/vendor", "src/shared", "test/client-*.test.ts"]
 }

@@ -21,5 +21,6 @@
       "@worker/*": ["src/worker/*"]
     }
   },
-  "include": ["src/worker", "src/shared", "test", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src/worker", "src/shared", "test", "vite.config.ts", "vitest.config.ts"],
+  "exclude": ["test/client-*.test.ts"]
 }
