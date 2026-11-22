@@ -525,7 +525,9 @@ final class OurTripsUITests: XCTestCase {
         let app = launchApp()
 
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["旅程"].firstMatch.tap()
+        let tripsTab = app.tabBars.buttons["旅程"].firstMatch
+        XCTAssertTrue(waitUntilHittable(tripsTab, timeout: 6))
+        tripsTab.tap()
         let tripCard = app.staticTexts["杭州春游"]
         XCTAssertTrue(tripCard.waitForExistence(timeout: 8))
         tripCard.tap()
