@@ -157,6 +157,7 @@ struct TripDetailView: View {
                                     Text("\(GeoMath.formatDateZh(day.dateKey)) · \(GeoMath.weekdayShortZh(day.dateKey))")
                                         .font(.caption2.monospaced().weight(.medium))
                                         .foregroundStyle(OTTheme.inkSecondary)
+                                        .lineLimit(1)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 5)
                                         .background(OTTheme.bubbleFill, in: Capsule())
@@ -300,21 +301,23 @@ struct TripDetailView: View {
                             .font(.subheadline.monospacedDigit().weight(.bold))
                             .foregroundStyle(OTTheme.ink)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.65)
                         if !item.unit.isEmpty {
                             Text(item.unit)
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                     Text(item.note)
                         .font(.caption2)
                         .foregroundStyle(OTTheme.inkTertiary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.78)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 10)
 
                 if idx < items.count - 1 {
@@ -337,7 +340,8 @@ struct TripDetailView: View {
                         Label("回放", systemImage: "play.fill")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 14))
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12))
+                    .fixedSize(horizontal: true, vertical: false)
                     .accessibilityIdentifier("tripDetail.playbackButton")
                 }
 
@@ -348,7 +352,7 @@ struct TripDetailView: View {
                         Label("追加记录", systemImage: "plus")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 10, fullWidth: true))
                 } else {
                     Button {
                         appState.openNewMoment(defaultTripId: liveTrip.id)
@@ -356,7 +360,7 @@ struct TripDetailView: View {
                         Label("追加记录", systemImage: "plus")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 10, fullWidth: true))
                 }
 
                 Button {
@@ -365,7 +369,7 @@ struct TripDetailView: View {
                     Label("记花销", systemImage: "yensign.circle")
                         .font(.subheadline.weight(.medium))
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 12, fullWidth: true))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .rounded(12), height: 40, horizontalPadding: 10, fullWidth: true))
             }
 
             HStack(spacing: 8) {
@@ -376,7 +380,7 @@ struct TripDetailView: View {
                         Label("地图路线", systemImage: "map")
                             .font(.caption.weight(.medium))
                     }
-                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12, fullWidth: true))
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 10, fullWidth: true))
                 }
 
                 Button {
@@ -392,7 +396,7 @@ struct TripDetailView: View {
                     }
                     .font(.caption.weight(.medium))
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12, fullWidth: true))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 10, fullWidth: true))
                 .disabled(appState.isSyncingRoutes)
             }
         }

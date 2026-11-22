@@ -206,6 +206,8 @@ struct OTPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(OTTheme.background)
             .padding(.horizontal, horizontalPadding)
             .frame(maxWidth: fullWidth ? .infinity : nil)
@@ -244,6 +246,8 @@ struct OTSecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(OTTheme.ink)
             .padding(.horizontal, horizontalPadding)
             .frame(maxWidth: fullWidth ? .infinity : nil)
@@ -364,6 +368,8 @@ struct YearFilterBar: View {
                 }
                 Text(title)
                     .font(.caption.monospaced().weight(isActive ? .semibold : .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(isActive ? OTTheme.background : OTTheme.inkSecondary)
             .padding(.horizontal, 12)

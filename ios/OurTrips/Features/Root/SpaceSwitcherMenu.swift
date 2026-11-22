@@ -68,6 +68,7 @@ struct SpaceSwitcherMenu: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(OTTheme.ink)
                         .lineLimit(1)
+                        .truncationMode(.tail)
 
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10.5, weight: .semibold))
@@ -85,6 +86,7 @@ struct SpaceSwitcherMenu: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(OTTheme.ink)
                         .lineLimit(1)
+                        .truncationMode(.tail)
 
                     Image(systemName: "chevron.down")
                         .font(.system(size: 11, weight: .semibold))

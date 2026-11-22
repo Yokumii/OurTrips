@@ -163,10 +163,13 @@ struct TripVideoExportSheet: View {
                                 Text(ratio.title)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(selected ? OTTheme.background : OTTheme.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                                 Text(ratio.subtitle)
                                     .font(.caption2)
                                     .foregroundStyle(selected ? OTTheme.background.opacity(0.76) : OTTheme.inkTertiary)
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                         }
                         .padding(12)
@@ -345,6 +348,13 @@ struct TripVideoExportSheet: View {
                     )
                     context.stroke(drawn, with: .color(tripAccent), style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
                 }
+                .rotation3DEffect(
+                    .degrees(config.flyover ? 28 : 0),
+                    axis: (x: 1, y: 0, z: 0),
+                    perspective: 0.55
+                )
+                .rotationEffect(.degrees(config.flyover ? -8 : 0))
+                .animation(.spring(duration: 0.35, bounce: 0.12), value: config.flyover)
 
                 // Mini Header + Card Composition
                 VStack(alignment: .leading, spacing: 6) {
@@ -465,7 +475,7 @@ struct TripVideoExportSheet: View {
                 .font(.caption2.monospaced().weight(.medium))
                 .foregroundStyle(OTTheme.inkSecondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.72)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 8)
@@ -498,7 +508,8 @@ struct TripVideoExportSheet: View {
                     }
                 }
             }
-            .frame(width: previewW, height: previewH)
+            .frame(maxWidth: previewW)
+            .aspectRatio(previewW / previewH, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -618,7 +629,8 @@ struct TripVideoExportSheet: View {
                         Label("视频章节目录", systemImage: "list.bullet.rectangle")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(OTTheme.ink)
-                        Spacer()
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
                         Button {
                             UIPasteboard.general.string = res.chapterCopyText
                             copiedChapters = true
@@ -628,6 +640,7 @@ struct TripVideoExportSheet: View {
                                 .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 28, horizontalPadding: 10))
+                        .fixedSize(horizontal: true, vertical: false)
                         .accessibilityIdentifier("videoExport.copyChaptersButton")
                     }
 
@@ -637,6 +650,8 @@ struct TripVideoExportSheet: View {
                                 Text(chapter.timestamp)
                                     .font(.caption.monospaced().weight(.semibold))
                                     .foregroundStyle(tripAccent)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                                     .frame(width: 44, alignment: .leading)
                                 Text(chapter.title)
                                     .font(.caption)
@@ -698,6 +713,8 @@ struct TripVideoExportSheet: View {
                     fogWeights: fog.weights,
                     showFog: appState.mapSettings.showFog,
                     isMapDark: isMapDark,
+                    mapSettings: appState.mapSettings,
+                    systemDark: colorScheme == .dark,
                     config: config
                 ) { update in
                     self.progress = update

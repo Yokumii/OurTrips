@@ -82,14 +82,17 @@ struct AuthGateView: View {
                     // Invite Banner / First-Run Hint
                     if let invitePreview {
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 8) {
+                            HStack(alignment: .top, spacing: 8) {
                                 Label("受邀加入「\(invitePreview.spaceName)」", systemImage: "person.2.fill")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(OTTheme.ink)
+                                    .lineLimit(2)
                                 Spacer(minLength: 4)
                                 Text(invitePreview.role.displayName)
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(OTTheme.accent)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
                                     .background(OTTheme.accent.opacity(0.12), in: Capsule())

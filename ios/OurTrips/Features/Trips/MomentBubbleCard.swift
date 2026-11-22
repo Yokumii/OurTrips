@@ -84,6 +84,7 @@ struct CostChipsView: View {
                 Text(verdict.label(for: cost.kind))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(color)
+                    .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(color.opacity(0.15), in: Capsule())
@@ -97,6 +98,7 @@ struct CostChipsView: View {
                     Text(cost.items.joined(separator: " · "))
                         .font(.caption2)
                         .foregroundStyle(OTTheme.inkSecondary)
+                        .lineLimit(1)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -112,6 +114,7 @@ struct CostChipsView: View {
                 Text(label)
                     .font(.caption2.monospaced().weight(.medium))
                     .foregroundStyle(OTTheme.ink)
+                    .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(OTTheme.surface, in: Capsule())
@@ -151,10 +154,14 @@ struct TripChatMomentBubble: View {
                         Text(moment.authorName)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(OTTheme.inkSecondary)
-                        Spacer()
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 6)
                         Text(GeoMath.formatTimeHM(moment.occurredAt))
                             .font(.caption2.monospaced())
                             .foregroundStyle(OTTheme.inkTertiary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 10)
@@ -209,6 +216,8 @@ struct TripChatMomentBubble: View {
                             Text(GeoMath.formatTimeHM(moment.occurredAt))
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(OTTheme.inkTertiary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
 
                         Spacer(minLength: 6)
@@ -268,16 +277,22 @@ struct BillContentBody: View {
                 Text(BillCategories.displayName(for: bill.category))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(OTTheme.ink)
-                if !bill.note.isEmpty {
-                    Text(bill.note)
-                        .font(.caption)
-                        .foregroundStyle(OTTheme.inkSecondary)
-                        .lineLimit(2)
-                }
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 8)
                 Text("\(bill.kind == .refund ? "+" : "-")\(GeoMath.formatCurrency(bill.amount, currency: bill.currency))")
                     .font(.subheadline.monospaced().weight(.semibold))
                     .foregroundStyle(bill.kind == .refund ? OTTheme.good : OTTheme.ink)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+
+            if !bill.note.isEmpty {
+                Text(bill.note)
+                    .font(.caption)
+                    .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: 6) {
@@ -291,11 +306,15 @@ struct BillContentBody: View {
                     Text(bill.authorName)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(OTTheme.inkSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 Text(GeoMath.formatTimeHM(bill.occurredAt))
                     .font(.caption2.monospaced())
                     .foregroundStyle(OTTheme.inkTertiary)
-                Spacer()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 6)
                 if canDelete {
                     RecordActionMenu(
                         deleteLabel: String(localized: "删除账单"),
@@ -414,19 +433,25 @@ struct EditorialMomentCard: View {
                     Text(moment.authorName)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(OTTheme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
 
                 if showDateInHeader {
                     Text(GeoMath.formatDateZh(moment.dateKey, includeYear: true))
                         .font(.caption.monospaced())
                         .foregroundStyle(OTTheme.inkSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
 
                 Text(GeoMath.formatTimeHM(moment.occurredAt))
                     .font(.caption.monospaced())
                     .foregroundStyle(OTTheme.inkTertiary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 if canModify {
                     RecordActionMenu(
@@ -464,6 +489,7 @@ struct EditorialMomentCard: View {
                             Label(place.name, systemImage: "mappin")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 5)
                                 .background(OTTheme.inlineFill, in: Capsule())
@@ -478,6 +504,7 @@ struct EditorialMomentCard: View {
                             Label(trip.title, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 5)
                                 .background(OTTheme.inlineFill, in: Capsule())
@@ -498,18 +525,30 @@ struct EditorialMomentCard: View {
 }
 
 /// Lightweight native SwiftUI flow/wrap layout for tags and chips.
+/// Clamps individual wide items to the container width so long chips truncate/wrap instead of overflowing.
 struct FlowWrapLayout: Layout {
     var spacing: CGFloat = 6
+
+    private func measuredSize(for subview: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let natural = subview.sizeThatFits(.unspecified)
+        if maxWidth.isFinite, natural.width > maxWidth {
+            let clamped = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+            return CGSize(width: min(clamped.width, maxWidth), height: clamped.height)
+        }
+        return natural
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxW = proposal.width ?? .infinity
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowH: CGFloat = 0
+        var maxRowW: CGFloat = 0
 
         for subview in subviews {
-            let sz = subview.sizeThatFits(.unspecified)
+            let sz = measuredSize(for: subview, maxWidth: maxW)
             if x + sz.width > maxW && x > 0 {
+                maxRowW = max(maxRowW, x - spacing)
                 x = 0
                 y += rowH + spacing
                 rowH = 0
@@ -517,22 +556,30 @@ struct FlowWrapLayout: Layout {
             rowH = max(rowH, sz.height)
             x += sz.width + spacing
         }
-        return CGSize(width: min(maxW, x > 0 ? maxW : 0), height: y + rowH)
+        if x > 0 {
+            maxRowW = max(maxRowW, x - spacing)
+        }
+        let finalW = maxW.isFinite ? maxW : maxRowW
+        return CGSize(width: subviews.isEmpty ? 0 : finalW, height: y + rowH)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let maxW = bounds.width
         var x = bounds.minX
         var y = bounds.minY
         var rowH: CGFloat = 0
 
         for subview in subviews {
-            let sz = subview.sizeThatFits(.unspecified)
-            if x + sz.width > bounds.maxX && x > bounds.minX {
+            let sz = measuredSize(for: subview, maxWidth: maxW)
+            if x + sz.width > bounds.maxX + 0.5 && x > bounds.minX {
                 x = bounds.minX
                 y += rowH + spacing
                 rowH = 0
             }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
+            subview.place(
+                at: CGPoint(x: x, y: y),
+                proposal: ProposedViewSize(width: sz.width, height: sz.height)
+            )
             rowH = max(rowH, sz.height)
             x += sz.width + spacing
         }

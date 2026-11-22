@@ -44,6 +44,8 @@ struct PlaceDetailView: View {
                         Label(BuiltInPlaceKind.label(for: livePlace.kind), systemImage: BuiltInPlaceKind.sfSymbol(for: livePlace.kind))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(OTTheme.colorForPlaceKind(livePlace.kind), in: Capsule())
@@ -52,11 +54,15 @@ struct PlaceDetailView: View {
                             Text(livePlace.regionText)
                                 .font(.caption)
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                         }
 
                         Text("· \(placeMoments.count) 条记录")
                             .font(.caption.monospaced())
                             .foregroundStyle(OTTheme.inkTertiary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
 
                     Text(livePlace.name)

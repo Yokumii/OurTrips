@@ -67,7 +67,8 @@ struct TripsTabView: View {
                                 }
                             }
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.top, 12)
+                            .padding(.bottom, 24)
                         }
                         .refreshable {
                             await appState.refreshSnapshot()
@@ -137,6 +138,8 @@ struct TripsTabView: View {
                 Text(String(localized: "\(trips.count) 段旅程 · \(totalDays) 天\(kmSuffix)"))
                     .font(.caption.monospaced())
                     .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Spacer()
             }
 
@@ -240,29 +243,45 @@ struct TripsTabView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 28)
 
-            HStack(spacing: 12) {
-                Button {
-                    appState.tripEditorContext = TripEditorContext(editingTrip: nil)
-                } label: {
-                    Label("创建旅程", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    emptyCreateTripButton(fullWidth: false)
+                    emptySeedDemoButton(fullWidth: false)
                 }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 18))
+                .fixedSize(horizontal: true, vertical: false)
 
-                Button {
-                    Task { await appState.seedDemo() }
-                } label: {
-                    if appState.isSeedingDemo {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("导入演示旅程", systemImage: "sparkles")
-                            .font(.subheadline.weight(.medium))
-                    }
+                VStack(spacing: 10) {
+                    emptyCreateTripButton(fullWidth: true)
+                    emptySeedDemoButton(fullWidth: true)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 16))
-                .disabled(appState.isSeedingDemo)
+                .frame(maxWidth: 260)
             }
         }
         .padding(24)
+    }
+
+    private func emptyCreateTripButton(fullWidth: Bool) -> some View {
+        Button {
+            appState.tripEditorContext = TripEditorContext(editingTrip: nil)
+        } label: {
+            Label("创建旅程", systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 18, fullWidth: fullWidth))
+    }
+
+    private func emptySeedDemoButton(fullWidth: Bool) -> some View {
+        Button {
+            Task { await appState.seedDemo() }
+        } label: {
+            if appState.isSeedingDemo {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("导入演示旅程", systemImage: "sparkles")
+                    .font(.subheadline.weight(.medium))
+            }
+        }
+        .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 42, horizontalPadding: 16, fullWidth: fullWidth))
+        .disabled(appState.isSeedingDemo)
     }
 }

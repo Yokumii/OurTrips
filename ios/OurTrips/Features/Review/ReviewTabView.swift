@@ -426,6 +426,8 @@ struct ReviewTabView: View {
                 Text(subtitle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(OTTheme.inkTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 HeroCutoutTitleView(
                     text: heroText,
@@ -451,6 +453,7 @@ struct ReviewTabView: View {
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(OTTheme.inkTertiary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .otCard(padding: 13, cornerRadius: 15)
@@ -484,6 +487,8 @@ struct ReviewTabView: View {
                                     .font(.title2.monospacedDigit().weight(.bold))
                                     .tracking(-0.5)
                                     .foregroundStyle(OTTheme.ink)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
 
                                 Spacer(minLength: 8)
 
@@ -493,7 +498,7 @@ struct ReviewTabView: View {
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(OTTheme.inkSecondary)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
+                                    .minimumScaleFactor(0.78)
 
                                 Image(systemName: "chevron.right")
                                     .font(.caption2.weight(.semibold))
@@ -546,6 +551,8 @@ struct ReviewTabView: View {
                         Text(GeoMath.formatMonthCompact(month: m))
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(OTTheme.inkTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .frame(width: 26, alignment: .trailing)
 
                         HStack(spacing: 2) {
@@ -609,6 +616,8 @@ struct ReviewTabView: View {
                         Text(monthTotal > 0 ? "\(monthTotal)" : "")
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundStyle(OTTheme.inkTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .frame(width: 20, alignment: .trailing)
                     }
                 }
@@ -643,6 +652,7 @@ struct ReviewTabView: View {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(OTTheme.inkTertiary)
+                .lineLimit(1)
         }
     }
 
@@ -847,6 +857,8 @@ struct ReviewTabView: View {
                                     .font(.caption2.weight(.semibold))
                                 Text(fitFootprintToVisited ? String(localized: "全国") : String(localized: "聚焦"))
                                     .font(.caption2.weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize()
                             }
                             .foregroundStyle(OTTheme.inkSecondary)
                             .padding(.horizontal, 9)
@@ -877,6 +889,7 @@ struct ReviewTabView: View {
                                         .foregroundStyle(isHighlighted ? OTTheme.accent : OTTheme.ink)
                                         .frame(width: 68, alignment: .leading)
                                         .lineLimit(1)
+                                        .minimumScaleFactor(0.82)
 
                                     GeometryReader { g in
                                         let ratio = CGFloat(city.count) / CGFloat(maxCount)
@@ -894,6 +907,8 @@ struct ReviewTabView: View {
                                     Text("\(city.count) 条")
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(OTTheme.inkSecondary)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                                 .opacity(isDimmed ? 0.35 : 1.0)
                                 .contentShape(Rectangle())
@@ -1079,12 +1094,16 @@ struct ReviewTabView: View {
                                     .font(.system(size: 16, weight: .bold, design: .serif))
                                     .tracking(AppLocale.isChinese ? 3 : 0.5)
                                     .foregroundStyle(OTTheme.ink)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                 Rectangle()
                                     .fill(OTTheme.border)
                                     .frame(height: 1)
                                 Text(String(localized: "\(course.items.count) 道"))
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(OTTheme.inkTertiary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
 
                             VStack(spacing: 10) {
@@ -1148,6 +1167,8 @@ struct ReviewTabView: View {
                                                 }
                                                 .font(.caption2.monospacedDigit())
                                                 .foregroundStyle(OTTheme.inkTertiary)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.85)
                                             }
                                             .layoutPriority(1)
 
@@ -1230,17 +1251,23 @@ struct ReviewTabView: View {
                                     Text(row.member.name)
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(OTTheme.ink)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
                                     Text("\(row.moments) 条记录 · \(row.photos) 张照片")
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(OTTheme.inkSecondary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
                                 }
-                                Spacer()
+                                Spacer(minLength: 6)
                                 if !row.spendingTotals.isEmpty {
                                     VStack(alignment: .trailing, spacing: 2) {
                                         ForEach(row.spendingTotals, id: \.currency) { entry in
                                             Text(GeoMath.formatCurrency(entry.total, currency: entry.currency))
                                                 .font(.caption.monospacedDigit().weight(.semibold))
                                                 .foregroundStyle(OTTheme.ink)
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
                                         }
                                     }
                                 }
@@ -1278,11 +1305,14 @@ struct ReviewTabView: View {
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.8)
                     .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(1)
                 if let detail {
-                    Spacer()
+                    Spacer(minLength: 8)
                     Text(detail)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(OTTheme.inkTertiary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
 
@@ -1294,9 +1324,13 @@ struct ReviewTabView: View {
                                 .font(.system(size: 32, weight: .bold).monospacedDigit())
                                 .tracking(-1)
                                 .foregroundStyle(OTTheme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                             Text(lead.unit)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }
@@ -2186,12 +2220,16 @@ private struct ReviewLongImageExportView: View {
                                 Text(String(row.year))
                                     .font(.headline.monospacedDigit().weight(.bold))
                                     .foregroundStyle(ink)
-                                Spacer()
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                Spacer(minLength: 8)
                                 let baseSummary = String(localized: "\(row.moments) 时刻 · \(row.days) 天 · \(row.cities) 城")
                                 let tripsSuffix = row.trips == 0 ? "" : " · " + String(localized: "\(row.trips) 旅程")
                                 Text(baseSummary + tripsSuffix)
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(ink2)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
@@ -2288,6 +2326,8 @@ private struct ReviewLongImageExportView: View {
                                     Text(city.name)
                                         .font(.caption.weight(.medium))
                                         .foregroundStyle(ink)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.82)
                                         .frame(width: 58, alignment: .leading)
                                     ZStack(alignment: .leading) {
                                         Capsule().fill(inlineBg).frame(height: 7)
@@ -2296,10 +2336,12 @@ private struct ReviewLongImageExportView: View {
                                             .frame(width: max(8, 190 * ratio), height: 7)
                                     }
                                     .frame(width: 190, alignment: .leading)
-                                    Spacer()
+                                    Spacer(minLength: 4)
                                     Text("\(city.count) 条")
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(ink2)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
                         }
@@ -2436,10 +2478,14 @@ private struct ReviewLongImageExportView: View {
                                     .font(.system(size: 14, weight: .bold, design: .serif))
                                     .tracking(AppLocale.isChinese ? 2.5 : 0.5)
                                     .foregroundStyle(ink)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                 Rectangle().fill(borderColor).frame(height: 1)
                                 Text(String(localized: "\(course.items.count) 道"))
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(ink3)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
 
                             ForEach(course.items) { m in

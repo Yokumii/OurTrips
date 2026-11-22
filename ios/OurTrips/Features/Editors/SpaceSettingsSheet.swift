@@ -160,9 +160,13 @@ struct SpaceSettingsSheet: View {
                                 Text(mem.name)
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(OTTheme.ink)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
                                 Text(mem.role.displayName)
                                     .font(.caption2)
                                     .foregroundStyle(OTTheme.inkSecondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 1)
                                     .background(OTTheme.inlineFill, in: Capsule())
@@ -170,13 +174,17 @@ struct SpaceSettingsSheet: View {
                             Text(mem.email)
                                 .font(.caption2)
                                 .foregroundStyle(OTTheme.inkTertiary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
-                        Spacer()
+                        Spacer(minLength: 6)
                         if isAdmin && mem.role != .owner && mem.userId != appState.user?.id {
                             Button("移除", role: .destructive) {
                                 Task { await removeMember(userId: mem.userId) }
                             }
                             .font(.caption)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }
@@ -233,10 +241,12 @@ struct SpaceSettingsSheet: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(inv.code)
                                     .font(.subheadline.monospaced().weight(.bold))
+                                    .lineLimit(1)
                                 let limitSuffix = inv.maxUses.map { "/\($0)" } ?? ""
                                 Text("\(inv.role.displayName) · 已用 \(inv.usedCount)\(limitSuffix) 次")
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(OTTheme.inkSecondary)
+                                    .lineLimit(1)
                             }
                             Spacer()
                             if let inviteURL = URL(string: "\(appState.serverOrigin)/invite/\(inv.code)") {
@@ -306,6 +316,8 @@ struct SpaceSettingsSheet: View {
                 Button(joiningOrg ? String(localized: "加入中…") : String(localized: "加入")) {
                     Task { await joinByCode() }
                 }
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .disabled(joiningOrg || joinCode.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }

@@ -79,6 +79,8 @@ struct TripEditorSheet: View {
                                         ForEach(places) { p in Text(p.name).tag(p.id) }
                                     }
                                     .labelsHidden()
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     Image(systemName: "arrow.right")
                                         .font(.caption)
                                         .foregroundStyle(OTTheme.inkTertiary)
@@ -86,6 +88,8 @@ struct TripEditorSheet: View {
                                         ForEach(places) { p in Text(p.name).tag(p.id) }
                                     }
                                     .labelsHidden()
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
                                 }
                                 HStack {
                                     Picker("方式", selection: $straightLegs[idx].mode) {

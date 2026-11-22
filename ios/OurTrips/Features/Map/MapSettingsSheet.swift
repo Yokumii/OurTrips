@@ -203,7 +203,10 @@ struct MapSettingsSheet: View {
                         } label: {
                             Text("恢复默认")
                                 .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .foregroundStyle(OTTheme.ink)
+                                .padding(.horizontal, 10)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)
                                 .background(OTTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -398,7 +401,9 @@ struct MapSettingsSheet: View {
                     Text(title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(isSelected ? OTTheme.accent : OTTheme.ink)
-                    Spacer()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 4)
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.subheadline)
@@ -409,6 +414,7 @@ struct MapSettingsSheet: View {
                     .font(.caption2)
                     .foregroundStyle(OTTheme.inkTertiary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 11)
@@ -437,6 +443,9 @@ struct MapSettingsSheet: View {
             Text(title)
                 .font(.footnote.weight(isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? OTTheme.background : OTTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
                 .background(
@@ -467,6 +476,7 @@ struct MapSettingsSheet: View {
                 Text(hint)
                     .font(.caption2)
                     .foregroundStyle(OTTheme.inkTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .tint(OTTheme.accent)

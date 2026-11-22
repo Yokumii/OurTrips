@@ -80,10 +80,13 @@ private struct RootContainerView: View {
                     Text(toast)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(OTTheme.ink)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .glassEffect(.regular, in: .capsule)
                         .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                        .padding(.horizontal, 20)
                         .padding(.top, 10)
                     Spacer()
                 }

@@ -102,18 +102,22 @@ struct TripPlaybackOverlayView: View {
                                 .font(.caption2.monospaced().weight(.semibold))
                                 .foregroundStyle(OTTheme.ink)
                                 .contentTransition(.numericText())
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
 
                             Text(clock.formattedDateAndTime)
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(OTTheme.inkSecondary)
                                 .contentTransition(.numericText())
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     } else if let trip = engine.trip {
                         Text(trip.title)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(OTTheme.ink)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
 
                     if let stop = engine.currentStop {
@@ -124,6 +128,7 @@ struct TripPlaybackOverlayView: View {
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(OTTheme.ink)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
                 .padding(.leading, 6)
@@ -335,6 +340,8 @@ struct TripPlaybackOverlayView: View {
             Text(String(localized: "第 \(day) 天"))
                 .font(.caption.monospaced().weight(.semibold))
                 .foregroundStyle(tripAccent)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(tripAccent.opacity(0.12), in: Capsule())
@@ -344,9 +351,13 @@ struct TripPlaybackOverlayView: View {
                     .font(.title3.weight(.bold))
                     .tracking(-0.3)
                     .foregroundStyle(OTTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(GeoMath.weekdayShortZh(dateKey))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
 
             if !placeNames.isEmpty {
@@ -361,6 +372,8 @@ struct TripPlaybackOverlayView: View {
                             Text(name)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
+                                .lineLimit(1)
+                                .fixedSize()
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(OTTheme.inlineFill, in: Capsule())
@@ -390,12 +403,14 @@ struct TripPlaybackOverlayView: View {
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(OTTheme.inkTertiary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
 
                         if engine.isOrganization {
                             Text("· \(stop.moment.authorName)")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(OTTheme.inkSecondary)
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                     }
                 }
@@ -551,6 +566,8 @@ struct TripPlaybackOverlayView: View {
                 Text(verdict.label(for: cost.kind))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(OTTheme.colorForVerdict(verdict))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1.5)
                     .background(OTTheme.colorForVerdict(verdict).opacity(0.12), in: Capsule())
@@ -562,6 +579,8 @@ struct TripPlaybackOverlayView: View {
                 Text(GeoMath.formatCurrency(amount, currency: cost.currency))
                     .font(.caption2.monospacedDigit().weight(.semibold))
                     .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
         .padding(.horizontal, 9)
@@ -575,37 +594,48 @@ struct TripPlaybackOverlayView: View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: colCount)
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("旅程回顾")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(tripAccent)
-                    Text(trip.title)
-                        .font(.title3.weight(.bold))
-                        .tracking(-0.3)
-                        .foregroundStyle(OTTheme.ink)
-                        .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("旅程回顾")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(tripAccent)
+                            .lineLimit(1)
+                        Text(trip.title)
+                            .font(.title3.weight(.bold))
+                            .tracking(-0.3)
+                            .foregroundStyle(OTTheme.ink)
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+
+                    Spacer(minLength: 8)
+
+                    HStack(spacing: 6) {
+                        summaryExportVideoButton(fullWidth: false)
+                        summaryReplayButton(fullWidth: false)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
 
-                Spacer(minLength: 8)
-
-                HStack(spacing: 6) {
-                    Button {
-                        onExportVideo()
-                    } label: {
-                        Label("导出视频", systemImage: "film")
-                            .font(.caption.weight(.semibold))
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("旅程回顾")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(tripAccent)
+                            .lineLimit(1)
+                        Text(trip.title)
+                            .font(.title3.weight(.bold))
+                            .tracking(-0.3)
+                            .foregroundStyle(OTTheme.ink)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 11))
 
-                    Button {
-                        engine.replay()
-                    } label: {
-                        Label("重新播放", systemImage: "arrow.counterclockwise")
-                            .font(.caption.weight(.semibold))
+                    HStack(spacing: 8) {
+                        summaryExportVideoButton(fullWidth: true)
+                        summaryReplayButton(fullWidth: true)
                     }
-                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12))
-                    .accessibilityIdentifier("playback.replayButton")
                 }
             }
 
@@ -621,6 +651,7 @@ struct TripPlaybackOverlayView: View {
                             .font(.system(size: 10.5))
                             .foregroundStyle(OTTheme.inkTertiary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10)
@@ -635,6 +666,27 @@ struct TripPlaybackOverlayView: View {
             }
         }
         .padding(.top, 2)
+    }
+
+    private func summaryExportVideoButton(fullWidth: Bool) -> some View {
+        Button {
+            onExportVideo()
+        } label: {
+            Label("导出视频", systemImage: "film")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 11, fullWidth: fullWidth))
+    }
+
+    private func summaryReplayButton(fullWidth: Bool) -> some View {
+        Button {
+            engine.replay()
+        } label: {
+            Label("重新播放", systemImage: "arrow.counterclockwise")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12, fullWidth: fullWidth))
+        .accessibilityIdentifier("playback.replayButton")
     }
 
     private func coverMosaicRow(media: [MediaDTO]) -> some View {
@@ -656,9 +708,9 @@ struct TripPlaybackOverlayView: View {
     // MARK: - Footer Control Dock
 
     private var footerControlDock: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             // Left transport cluster
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Button {
                     engine.previousSlide()
                 } label: {
@@ -692,8 +744,9 @@ struct TripPlaybackOverlayView: View {
                         Text(engine.isPlaying ? String(localized: "暂停") : (engine.slideIndex >= engine.slides.count - 1 ? String(localized: "重播") : String(localized: "播放")))
                             .font(.caption.weight(.semibold))
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 14))
+                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 12))
                 .accessibilityIdentifier("playback.playPauseButton")
 
                 Button {
@@ -724,16 +777,17 @@ struct TripPlaybackOverlayView: View {
             Spacer(minLength: 4)
 
             // Right experience cluster: Speed + 3D Flyover + Story Stage Presentation + Video Export
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Button {
                     engine.cycleSpeed()
                 } label: {
                     Text(engine.speedLabel)
                         .font(.caption.monospaced().weight(.semibold))
                         .contentTransition(.numericText())
-                        .frame(minWidth: 26)
+                        .frame(minWidth: 24)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 9))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 8))
                 .accessibilityLabel("切换回放倍速")
                 .accessibilityValue(engine.speedLabel)
                 .accessibilityIdentifier("playback.speedButton")
@@ -745,7 +799,7 @@ struct TripPlaybackOverlayView: View {
                         Image(systemName: engine.isFlyover ? "mountain.2.fill" : "mountain.2")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(engine.isFlyover ? OTTheme.background : OTTheme.ink)
-                            .frame(width: 32, height: 34)
+                            .frame(width: 32, height: 32)
                             .background(engine.isFlyover ? OTTheme.ink : OTTheme.surface, in: Circle())
                             .overlay(
                                 Circle().strokeBorder(engine.isFlyover ? OTTheme.ink : OTTheme.border, lineWidth: 1)
@@ -761,9 +815,9 @@ struct TripPlaybackOverlayView: View {
                 } label: {
                     Image(systemName: "play.rectangle")
                         .font(.system(size: 13, weight: .medium))
-                        .frame(width: 32, height: 34)
+                        .frame(width: 32, height: 32)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 0))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 0))
                 .accessibilityLabel("沉浸放映")
                 .accessibilityIdentifier("playback.stageButton")
 
@@ -772,9 +826,9 @@ struct TripPlaybackOverlayView: View {
                 } label: {
                     Image(systemName: "film")
                         .font(.system(size: 13, weight: .medium))
-                        .frame(width: 32, height: 34)
+                        .frame(width: 32, height: 32)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 0))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 0))
                 .accessibilityLabel("导出回放视频")
                 .accessibilityIdentifier("playback.exportVideoButton")
             }
@@ -920,11 +974,14 @@ struct TripPlaybackOverlayView: View {
                                 .tracking(1.6)
                                 .foregroundStyle(OTTheme.inkTertiary)
                                 .contentTransition(.numericText())
+                                .lineLimit(1)
                             Text(clock.formattedDateAndTime)
                                 .font(.title2.weight(.bold).monospacedDigit())
                                 .tracking(-0.4)
                                 .foregroundStyle(OTTheme.ink)
                                 .contentTransition(.numericText())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
 
@@ -983,8 +1040,8 @@ struct TripPlaybackOverlayView: View {
                 // Auto-hiding floating Stage Controls + Bottom Progress Bar
                 VStack(spacing: 12) {
                     if stageControlsVisible || !engine.isPlaying {
-                        GlassEffectContainer(spacing: 8) {
-                            HStack(spacing: 8) {
+                        GlassEffectContainer(spacing: 6) {
+                            HStack(spacing: 6) {
                                 Button {
                                     wakeStageControls()
                                     engine.previousSlide()
@@ -992,7 +1049,7 @@ struct TripPlaybackOverlayView: View {
                                     Image(systemName: "chevron.left")
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(OTTheme.ink)
-                                        .frame(width: 40, height: 40)
+                                        .frame(width: 38, height: 38)
                                         .contentShape(.circle)
                                         .glassEffect(.regular.interactive(), in: .circle)
                                 }
@@ -1007,7 +1064,7 @@ struct TripPlaybackOverlayView: View {
                                     Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(OTTheme.background)
-                                        .frame(width: 48, height: 40)
+                                        .frame(width: 44, height: 38)
                                         .contentShape(.capsule)
                                         .glassEffect(.regular.tint(OTTheme.ink).interactive(), in: .capsule)
                                 }
@@ -1020,7 +1077,7 @@ struct TripPlaybackOverlayView: View {
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(OTTheme.ink)
-                                        .frame(width: 40, height: 40)
+                                        .frame(width: 38, height: 38)
                                         .contentShape(.circle)
                                         .glassEffect(.regular.interactive(), in: .circle)
                                 }
@@ -1035,7 +1092,9 @@ struct TripPlaybackOverlayView: View {
                                     Text(engine.speedLabel)
                                         .font(.caption.monospaced().weight(.semibold))
                                         .foregroundStyle(OTTheme.ink)
-                                        .frame(minWidth: 42, minHeight: 40)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .frame(minWidth: 38, minHeight: 38)
                                         .padding(.horizontal, 4)
                                         .contentShape(.capsule)
                                         .glassEffect(.regular.interactive(), in: .capsule)
@@ -1050,7 +1109,7 @@ struct TripPlaybackOverlayView: View {
                                         Image(systemName: engine.isFlyover ? "mountain.2.fill" : "mountain.2")
                                             .font(.system(size: 14, weight: .medium))
                                             .foregroundStyle(engine.isFlyover ? tripAccent : OTTheme.ink)
-                                            .frame(width: 40, height: 40)
+                                            .frame(width: 38, height: 38)
                                             .contentShape(.circle)
                                             .glassEffect(.regular.interactive(), in: .circle)
                                     }
@@ -1064,7 +1123,7 @@ struct TripPlaybackOverlayView: View {
                                     Image(systemName: "film")
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundStyle(OTTheme.ink)
-                                        .frame(width: 40, height: 40)
+                                        .frame(width: 38, height: 38)
                                         .contentShape(.circle)
                                         .glassEffect(.regular.interactive(), in: .circle)
                                 }
@@ -1077,7 +1136,7 @@ struct TripPlaybackOverlayView: View {
                                     Image(systemName: "xmark")
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(OTTheme.ink)
-                                        .frame(width: 40, height: 40)
+                                        .frame(width: 38, height: 38)
                                         .contentShape(.circle)
                                         .glassEffect(.regular.interactive(), in: .circle)
                                 }
@@ -1091,7 +1150,7 @@ struct TripPlaybackOverlayView: View {
 
                     segmentedProgressBar(includeDayOpeners: false, height: 3, showsTooltip: true)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 14)
                 .padding(.bottom, 14)
             }
         }
@@ -1114,6 +1173,7 @@ struct TripPlaybackOverlayView: View {
             Text(meta)
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(OTTheme.inkSecondary)
+                .multilineTextAlignment(.center)
 
             if !covers.isEmpty {
                 HStack(spacing: -14) {
@@ -1235,6 +1295,8 @@ struct TripPlaybackOverlayView: View {
                         Text(stat.label)
                             .font(.caption2)
                             .foregroundStyle(OTTheme.inkTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
@@ -1243,22 +1305,24 @@ struct TripPlaybackOverlayView: View {
                 }
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    engine.replay()
-                } label: {
-                    Label("重新播放", systemImage: "arrow.counterclockwise")
-                        .font(.footnote.weight(.semibold))
-                }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 14))
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button {
+                        engine.replay()
+                    } label: {
+                        Label("重新播放", systemImage: "arrow.counterclockwise")
+                            .font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 12, fullWidth: true))
 
-                Button {
-                    onExportVideo()
-                } label: {
-                    Label("导出视频", systemImage: "film")
-                        .font(.footnote.weight(.medium))
+                    Button {
+                        onExportVideo()
+                    } label: {
+                        Label("导出视频", systemImage: "film")
+                            .font(.footnote.weight(.medium))
+                    }
+                    .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 12, fullWidth: true))
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 14))
 
                 Button {
                     engine.setStagePresentation(false)
@@ -1266,7 +1330,7 @@ struct TripPlaybackOverlayView: View {
                     Text("返回卡片")
                         .font(.footnote.weight(.medium))
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 38, horizontalPadding: 12))
+                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 34, horizontalPadding: 14, fullWidth: true))
             }
         }
         .padding(.horizontal, 22)

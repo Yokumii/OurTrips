@@ -322,6 +322,8 @@ struct MapTabView: View {
                     Label("记一笔", systemImage: "square.and.pencil")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(OTTheme.background)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 13)
                         .frame(height: 38)
                         .glassEffect(.regular.tint(OTTheme.ink).interactive(), in: .capsule)
@@ -346,11 +348,15 @@ struct MapTabView: View {
             Text("轻点地图任意位置选取坐标")
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(OTTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Button("取消") {
                 appState.cancelPickCoordinate()
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(OTTheme.danger)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -377,11 +383,15 @@ struct MapTabView: View {
                 Text("矢量足迹预览模式")
                     .font(.caption2)
                     .foregroundStyle(OTTheme.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
                 Button("配置 Mapbox Token") {
                     appState.openSpaceSettings(tab: .general)
                 }
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(OTTheme.ink)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .padding(.horizontal, 12)
@@ -402,6 +412,8 @@ struct MapTabView: View {
                         Text(String(localized: "已点亮 \(fogResult.provincesCount) 省 · \(fogResult.citiesCount) 城"))
                             .font(.caption2.monospaced().weight(.medium))
                             .foregroundStyle(OTTheme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)
@@ -631,27 +643,17 @@ struct MapTabView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
 
-            HStack(spacing: 10) {
-                Button {
-                    appState.openNewMoment()
-                } label: {
-                    Label("记一笔", systemImage: "square.and.pencil")
-                        .font(.caption.weight(.semibold))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    emptyWelcomeRecordButton(fullWidth: false)
+                    emptyWelcomeDemoButton(fullWidth: false)
                 }
-                .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 14))
+                .fixedSize(horizontal: true, vertical: false)
 
-                Button {
-                    Task { await appState.seedDemo() }
-                } label: {
-                    if appState.isSeedingDemo {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("导入演示旅程", systemImage: "sparkles")
-                            .font(.caption.weight(.medium))
-                    }
+                VStack(spacing: 8) {
+                    emptyWelcomeRecordButton(fullWidth: true)
+                    emptyWelcomeDemoButton(fullWidth: true)
                 }
-                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 14))
-                .disabled(appState.isSeedingDemo)
             }
             .padding(.top, 2)
         }
@@ -663,6 +665,31 @@ struct MapTabView: View {
                 .strokeBorder(OTTheme.border, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.12), radius: 18, y: 6)
+    }
+
+    private func emptyWelcomeRecordButton(fullWidth: Bool) -> some View {
+        Button {
+            appState.openNewMoment()
+        } label: {
+            Label("记一笔", systemImage: "square.and.pencil")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 12, fullWidth: fullWidth))
+    }
+
+    private func emptyWelcomeDemoButton(fullWidth: Bool) -> some View {
+        Button {
+            Task { await appState.seedDemo() }
+        } label: {
+            if appState.isSeedingDemo {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("导入演示旅程", systemImage: "sparkles")
+                    .font(.caption.weight(.medium))
+            }
+        }
+        .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 36, horizontalPadding: 12, fullWidth: fullWidth))
+        .disabled(appState.isSeedingDemo)
     }
 
     private func syncPlaybackEngineWithAppState() {

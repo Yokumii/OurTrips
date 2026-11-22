@@ -20,6 +20,18 @@ final class OurTripsUITests: XCTestCase {
         return XCTWaiter.wait(for: [exp], timeout: timeout) == .completed
     }
 
+    /// iOS 26 Liquid Glass `UITabBar` exposes duplicate accessibility button layers (base + glass lens),
+    /// so always select `.firstMatch` when asserting or tapping a tab bar item.
+    private func tabButton(_ label: String, in app: XCUIApplication) -> XCUIElement {
+        app.tabBars.buttons[label].firstMatch
+    }
+
+    private func tapTab(_ label: String, in app: XCUIApplication, timeout: TimeInterval = 6) {
+        let button = tabButton(label, in: app)
+        XCTAssertTrue(waitUntilHittable(button, timeout: timeout), "Expected tab bar button '\(label)' to be hittable")
+        button.tap()
+    }
+
     // MARK: - 1. Auth Login Flow
 
     func testAuthLoginFlow() {
@@ -209,7 +221,7 @@ final class OurTripsUITests: XCTestCase {
         let app = launchApp()
 
         // Switch to Trips tab and filter by 2024
-        app.tabBars.buttons["旅程"].tap()
+        tapTab("旅程", in: app)
         XCTAssertTrue(app.staticTexts["杭州春游"].waitForExistence(timeout: 6))
 
         let filter2024 = app.buttons["yearFilter.2024"]
@@ -231,7 +243,7 @@ final class OurTripsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["厦门五一"].waitForExistence(timeout: 8))
 
         // Switch to Review tab and verify organization member contributions keep CNY and USD separate
-        app.tabBars.buttons["回顾"].tap()
+        tapTab("回顾", in: app)
         XCTAssertTrue(app.staticTexts["一家人的旅途 · 2 人共建"].waitForExistence(timeout: 6))
 
         // Scroll down to 同行贡献
@@ -270,7 +282,7 @@ final class OurTripsUITests: XCTestCase {
     func testCalendarIncludesBillOnlyYearInMonthPicker() {
         let app = launchApp()
 
-        app.tabBars.buttons["日历"].tap()
+        tapTab("日历", in: app, timeout: 10)
         XCTAssertTrue(app.buttons["calendar.monthPickerButton"].waitForExistence(timeout: 8))
 
         // Current latest month (2026-04) shows full-width EditorialBillCard for 高铁二等座
@@ -299,7 +311,7 @@ final class OurTripsUITests: XCTestCase {
     func testReviewSpendingAggregationFoodMenuAndLongImageExport() {
         let app = launchApp()
 
-        app.tabBars.buttons["回顾"].tap()
+        tapTab("回顾", in: app, timeout: 10)
 
         // 268 CNY + 100 RMB + 88 CNY (2022) = 456 CNY; 50 USD separate; 1800 JPY separate
         XCTAssertTrue(app.staticTexts["456"].waitForExistence(timeout: 8), "Expected CNY + RMB merged total (456)")
@@ -349,7 +361,7 @@ final class OurTripsUITests: XCTestCase {
     func testUnauthorized401FromBillEditorLogsOutGlobally() {
         let app = launchApp(extraArguments: ["-UITestExpireOnSave"])
 
-        app.tabBars.buttons["旅程"].tap()
+        tapTab("旅程", in: app, timeout: 10)
         let tripCard = app.staticTexts["杭州春游"]
         XCTAssertTrue(tripCard.waitForExistence(timeout: 8))
         tripCard.tap()
@@ -377,12 +389,12 @@ final class OurTripsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Map"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Trips"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Calendar"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Review"].exists)
+        XCTAssertTrue(tabButton("Map", in: app).exists)
+        XCTAssertTrue(tabButton("Trips", in: app).exists)
+        XCTAssertTrue(tabButton("Calendar", in: app).exists)
+        XCTAssertTrue(tabButton("Review", in: app).exists)
 
-        app.tabBars.buttons["Calendar"].tap()
+        tapTab("Calendar", in: app)
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["Month"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Feed"].exists)
@@ -392,7 +404,7 @@ final class OurTripsUITests: XCTestCase {
         calShot.lifetime = .keepAlways
         add(calShot)
 
-        app.tabBars.buttons["Review"].tap()
+        tapTab("Review", in: app)
         XCTAssertTrue(app.navigationBars["Review"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["yearFilter.Life"].waitForExistence(timeout: 5))
 
@@ -409,7 +421,7 @@ final class OurTripsUITests: XCTestCase {
 
         // Wait for initial map load, then navigate to Trips tab and open 杭州春游
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
-        let tripsTab = app.tabBars.buttons["旅程"].firstMatch
+        let tripsTab = tabButton("旅程", in: app)
         XCTAssertTrue(waitUntilHittable(tripsTab, timeout: 6))
         tripsTab.tap()
         let tripCard = app.staticTexts["杭州春游"]
@@ -525,7 +537,7 @@ final class OurTripsUITests: XCTestCase {
         let app = launchApp()
 
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
-        let tripsTab = app.tabBars.buttons["旅程"].firstMatch
+        let tripsTab = tabButton("旅程", in: app)
         XCTAssertTrue(waitUntilHittable(tripsTab, timeout: 6))
         tripsTab.tap()
         let tripCard = app.staticTexts["杭州春游"]

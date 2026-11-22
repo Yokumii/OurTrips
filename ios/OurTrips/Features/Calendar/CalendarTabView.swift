@@ -173,7 +173,8 @@ struct CalendarTabView: View {
                                 }
                             }
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .padding(.top, 10)
+                            .padding(.bottom, 24)
                         }
                         .refreshable {
                             await appState.refreshSnapshot()
@@ -305,7 +306,7 @@ struct CalendarTabView: View {
                                 .font(.subheadline.monospacedDigit().weight(.semibold))
                                 .foregroundStyle(OTTheme.ink)
                                 .lineLimit(1)
-                                .fixedSize()
+                                .minimumScaleFactor(0.82)
                             Image(systemName: "chevron.down")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(OTTheme.inkSecondary)
@@ -329,6 +330,7 @@ struct CalendarTabView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .layoutPriority(1)
 
             Spacer(minLength: 4)
 
@@ -339,12 +341,13 @@ struct CalendarTabView: View {
                     .font(.caption.monospacedDigit().weight(.medium))
                     .foregroundStyle(OTTheme.ink)
                     .lineLimit(1)
-                    .fixedSize()
+                    .minimumScaleFactor(0.82)
                     .padding(.horizontal, 11)
                     .frame(height: 32)
                     .glassEffect(.regular.interactive(), in: .capsule)
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -404,10 +407,12 @@ struct CalendarTabView: View {
                 }
                 .overlay {
                     VStack(spacing: 0) {
-                        HStack(alignment: .top, spacing: 2) {
+                        HStack(alignment: .top, spacing: 1) {
                             Text("\(dayNumber)")
                                 .font(.caption.monospacedDigit().weight(isToday || hasActivity ? .bold : .medium))
                                 .foregroundStyle(cell.thumbMedia != nil ? .white : (hasActivity ? OTTheme.ink : OTTheme.inkSecondary))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
 
                             Spacer(minLength: 0)
 
@@ -415,6 +420,8 @@ struct CalendarTabView: View {
                                 Text(chinaDay.badgeText)
                                     .font(.system(size: 8.5, weight: .bold))
                                     .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                    .fixedSize()
                                     .padding(.horizontal, 3)
                                     .padding(.vertical, 1)
                                     .background(
@@ -443,11 +450,12 @@ struct CalendarTabView: View {
                                     Text("\(cell.moments.count)")
                                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                                         .foregroundStyle(cell.thumbMedia != nil ? .white : OTTheme.inkSecondary)
+                                        .lineLimit(1)
                                 }
                             }
                         }
                     }
-                    .padding(5)
+                    .padding(4)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(
@@ -472,21 +480,65 @@ struct CalendarTabView: View {
             let dayTrip = (appState.snapshot?.trips ?? []).first { $0.startDate <= dk && dk <= $0.endDate }
 
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         HStack(spacing: 6) {
                             Text("\(GeoMath.formatDateZh(dk, includeYear: true)) · \(GeoMath.weekdayShortZh(dk))")
                                 .font(.headline)
                                 .foregroundStyle(OTTheme.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                             if let chinaDay {
                                 Text(chinaDay.descriptionText)
                                     .font(.caption2.weight(.medium))
                                     .foregroundStyle(chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
                                     .background((chinaDay.kind == .dayOff ? OTTheme.good : OTTheme.warn).opacity(0.16), in: Capsule())
                             }
                         }
+
+                        Spacer(minLength: 4)
+
+                        if prevActiveDateKey != nil || nextActiveDateKey != nil {
+                            HStack(spacing: 6) {
+                                if let prev = prevActiveDateKey {
+                                    Button {
+                                        jumpToDate(prev)
+                                    } label: {
+                                        Image(systemName: "chevron.left")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(OTTheme.ink)
+                                            .frame(width: 28, height: 28)
+                                            .background(OTTheme.surface, in: Circle())
+                                            .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("上一个有记录的日子")
+                                }
+
+                                if let next = nextActiveDateKey {
+                                    Button {
+                                        jumpToDate(next)
+                                    } label: {
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(OTTheme.ink)
+                                            .frame(width: 28, height: 28)
+                                            .background(OTTheme.surface, in: Circle())
+                                            .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("下一个有记录的日子")
+                                }
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+
+                    HStack(alignment: .center, spacing: 8) {
                         if let dayTrip {
                             Button {
                                 appState.openTripOnMap(dayTrip.id)
@@ -494,43 +546,22 @@ struct CalendarTabView: View {
                                 Label("属于旅程：\(dayTrip.title)", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(OTTheme.accent)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
                             }
                             .buttonStyle(.plain)
-                        }
-                    }
-
-                    Spacer()
-
-                    HStack(spacing: 6) {
-                        if let prev = prevActiveDateKey {
-                            Button {
-                                jumpToDate(prev)
-                            } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(OTTheme.ink)
-                                    .frame(width: 28, height: 28)
-                                    .background(OTTheme.surface, in: Circle())
-                                    .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("上一个有记录的日子")
+                        } else if !dayMoments.isEmpty || !dayBills.isEmpty {
+                            let summaryParts: [String] = [
+                                dayMoments.isEmpty ? nil : String(localized: "\(dayMoments.count) 条记录"),
+                                dayBills.isEmpty ? nil : String(localized: "\(dayBills.count) 笔花销"),
+                            ].compactMap { $0 }
+                            Text(summaryParts.joined(separator: " · "))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(OTTheme.inkTertiary)
+                                .lineLimit(1)
                         }
 
-                        if let next = nextActiveDateKey {
-                            Button {
-                                jumpToDate(next)
-                            } label: {
-                                Image(systemName: "chevron.right")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(OTTheme.ink)
-                                    .frame(width: 28, height: 28)
-                                    .background(OTTheme.surface, in: Circle())
-                                    .overlay(Circle().strokeBorder(OTTheme.border, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("下一个有记录的日子")
-                        }
+                        Spacer(minLength: 6)
 
                         Button {
                             appState.openNewMoment(defaultDateKey: dk)
@@ -539,6 +570,7 @@ struct CalendarTabView: View {
                                 .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 28, horizontalPadding: 10))
+                        .fixedSize(horizontal: true, vertical: false)
                         .disabled(!appState.isActiveSpaceReady)
                     }
                 }
@@ -567,10 +599,13 @@ struct CalendarTabView: View {
                 Text("\(GeoMath.formatMonthLabel(month: month)) 动态")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(OTTheme.inkSecondary)
-                Spacer()
+                    .lineLimit(1)
+                Spacer(minLength: 8)
                 Text("\(activeDaysInMonth.count) 天有记录")
                     .font(.caption.monospaced())
                     .foregroundStyle(OTTheme.inkTertiary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             // Quick day index pills in agenda feed mode (matching Web .calendar-agenda__index)
@@ -624,10 +659,12 @@ struct CalendarTabView: View {
                                     Text("\(GeoMath.formatDateZh(dk)) · \(GeoMath.weekdayShortZh(dk))")
                                         .font(.caption.monospaced().weight(.semibold))
                                         .foregroundStyle(OTTheme.inkSecondary)
+                                        .lineLimit(1)
                                     if let china = day.chinaDay {
                                         Text(china.localizedName)
                                             .font(.caption2)
                                             .foregroundStyle(china.kind == .dayOff ? OTTheme.good : OTTheme.warn)
+                                            .lineLimit(1)
                                     }
                                     Spacer()
                                 }
@@ -718,6 +755,8 @@ struct CalendarTabView: View {
                                         HStack(spacing: 4) {
                                             Text(GeoMath.formatMonthLabel(month: m))
                                                 .font(.subheadline.monospacedDigit().weight(isCurrent ? .bold : .medium))
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.8)
                                             if hasData {
                                                 Circle()
                                                     .fill(isCurrent ? OTTheme.background : OTTheme.accent)

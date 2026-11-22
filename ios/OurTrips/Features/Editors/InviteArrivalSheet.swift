@@ -115,10 +115,11 @@ struct InviteArrivalSheet: View {
                     .tracking(-0.4)
                     .foregroundStyle(OTTheme.ink)
 
-                HStack(spacing: 8) {
+                FlowWrapLayout(spacing: 8) {
                     Label(String(localized: "受邀身份：\(preview.role.displayName)"), systemImage: "person.badge.key")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(OTTheme.inkSecondary)
+                        .lineLimit(1)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(OTTheme.inlineFill, in: Capsule())
@@ -127,6 +128,7 @@ struct InviteArrivalSheet: View {
                         Label("已是成员", systemImage: "checkmark.circle.fill")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(OTTheme.good)
+                            .lineLimit(1)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
                             .background(OTTheme.good.opacity(0.12), in: Capsule())
