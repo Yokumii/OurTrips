@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -14,7 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { YEAR_COLORS } from '../../shared/geo.ts'
+import { normalizeCurrency, YEAR_COLORS } from '../../shared/geo.ts'
 import { UserAvatar } from './UserAvatar.tsx'
 import {
   BILL_CATEGORIES,
@@ -38,19 +38,20 @@ function nowLocalInput(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function toIsoWithOffset(localDatetime: string): string {
+function toIsoWithOffset(localDatetime: string, offset?: string): string {
   const d = new Date(localDatetime)
   const pad = (n: number) => String(n).padStart(2, '0')
   const tzMin = -d.getTimezoneOffset()
   const sign = tzMin >= 0 ? '+' : '-'
   const abs = Math.abs(tzMin)
   const tz = `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
-  return `${localDatetime.length === 16 ? `${localDatetime}:00` : localDatetime}${tz}`
+  return `${localDatetime.length === 16 ? `${localDatetime}:00` : localDatetime}${offset ?? tz}`
 }
 
 // ── Moment Editor Modal (Multi-photo EXIF + Place + Cost) ───────────────────
 
 interface MomentEditorModalProps {
+  hidden?: boolean
   spaceSlug: string
   places: PlaceDTO[]
   trips: TripDTO[]
@@ -65,6 +66,7 @@ interface MomentEditorModalProps {
 }
 
 export function MomentEditorModal({
+  hidden = false,
   spaceSlug,
   places,
   trips,
@@ -82,6 +84,9 @@ export function MomentEditorModal({
     if (defaultDateKey) return `${defaultDateKey}T12:00`
     return nowLocalInput()
   })
+  const [timeModified, setTimeModified] = useState(false)
+  const [timeOffset, setTimeOffset] = useState(() => initialMoment?.occurredAt.match(/(Z|[+-]\d{2}:?\d{2})$/i)?.[1])
+  const timeWasEdited = useRef(false)
   const [text, setText] = useState(initialMoment?.text ?? '')
   const [kind, setKind] = useState<'moment' | 'checkin'>(initialMoment?.kind ?? 'moment')
   const [tripId, setTripId] = useState<string>(initialMoment?.tripId ?? defaultTripId ?? '')
@@ -92,26 +97,52 @@ export function MomentEditorModal({
   const [newPlaceLat, setNewPlaceLat] = useState('')
   const [newPlaceLng, setNewPlaceLng] = useState('')
   const [newPlaceNote, setNewPlaceNote] = useState('')
+  const [createdPlace, setCreatedPlace] = useState<PlaceDTO | null>(null)
 
   // Cost / food verdict state
   const [hasCost, setHasCost] = useState(Boolean(initialMoment?.cost))
   const [costKind, setCostKind] = useState<'food' | 'general'>(initialMoment?.cost?.kind ?? 'food')
   const [costVerdict, setCostVerdict] = useState<'good' | 'ok' | 'bad' | ''>(
-    initialMoment?.cost?.verdict ?? 'good',
+    initialMoment?.cost?.verdict ?? '',
   )
   const [costItems, setCostItems] = useState(initialMoment?.cost?.items.join('、') ?? '')
   const [costAmount, setCostAmount] = useState(
     initialMoment?.cost?.amount !== undefined ? String(initialMoment.cost.amount) : '',
   )
   const [costPeople, setCostPeople] = useState(
-    initialMoment?.cost?.people !== undefined ? String(initialMoment.cost.people) : '2',
+    initialMoment?.cost?.people !== undefined ? String(initialMoment.cost.people) : '',
   )
+  const [costCurrency, setCostCurrency] = useState(initialMoment?.cost?.currency ?? 'CNY')
+  const [costModified, setCostModified] = useState(false)
+  const [mediaModified, setMediaModified] = useState(false)
 
   const [uploadedMedia, setUploadedMedia] = useState<MediaDTO[]>(initialMoment?.media ?? [])
   const [uploading, setUploading] = useState(false)
   const [exifHint, setExifHint] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const draft = useRef({ active: true, uploading: false, saving: false, committing: false, uploadedIds: new Set<string>() })
+
+  function deleteUnboundMedia(mediaId: string) {
+    void api.deleteUnboundMedia(spaceSlug, mediaId).catch((err: unknown) => {
+      console.error('清理未发布图片失败:', mediaId, err)
+    })
+  }
+
+  function cleanupUploads() {
+    for (const id of draft.current.uploadedIds) deleteUnboundMedia(id)
+    draft.current.uploadedIds.clear()
+  }
+
+  useEffect(() => {
+    const session = draft.current
+    session.active = true
+    return () => {
+      session.active = false
+      // A submitted request may already have bound the media. Resolve it before cleanup.
+      if (!session.committing) cleanupUploads()
+    }
+  }, [])
 
   useEffect(() => {
     if (pickedCoords) {
@@ -122,15 +153,21 @@ export function MomentEditorModal({
   }, [pickedCoords])
 
   async function handleFiles(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return
+    if (!fileList || fileList.length === 0 || draft.current.uploading || draft.current.saving) return
+    draft.current.uploading = true
     setUploading(true)
     setError('')
     try {
       let detectedExif = ''
+      let detectedTime = false
       for (const file of Array.from(fileList)) {
+        if (!draft.current.active) break
         const prepared = await preparePhotoForUpload(file)
-        if (prepared.takenAt && !initialMoment) {
+        if (!draft.current.active) break
+        if (prepared.takenAt && !initialMoment && !timeWasEdited.current && !detectedTime) {
           setOccurredAt(prepared.takenAt.slice(0, 16))
+          setTimeOffset(prepared.takenAt.match(/(Z|[+-]\d{2}:?\d{2})$/i)?.[1])
+          detectedTime = true
           detectedExif = '已从照片 EXIF 自动读取拍摄时间'
         }
         if (
@@ -154,18 +191,27 @@ export function MomentEditorModal({
         form.append('height', String(prepared.height))
 
         const res = await api.uploadMedia(spaceSlug, form)
+        if (!draft.current.active) {
+          deleteUnboundMedia(res.media.id)
+          break
+        }
+        draft.current.uploadedIds.add(res.media.id)
+        setMediaModified(true)
         setUploadedMedia((prev) => [...prev, res.media])
       }
       if (detectedExif) setExifHint(detectedExif)
     } catch (err) {
       setError(err instanceof Error ? err.message : '图片上传失败')
     } finally {
+      draft.current.uploading = false
       setUploading(false)
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (draft.current.saving || draft.current.uploading) return
+    draft.current.saving = true
     setError('')
     setSaving(true)
     try {
@@ -173,10 +219,9 @@ export function MomentEditorModal({
       if (creatingPlace) {
         const lat = Number(newPlaceLat)
         const lng = Number(newPlaceLng)
-        if (!newPlaceName.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-          setError('新建地点请填写名称以及有效的纬度、经度（或点击地图选点）')
-          setSaving(false)
-          return
+        if (!newPlaceName.trim() || !newPlaceLat.trim() || !newPlaceLng.trim() ||
+          !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+          throw new Error('新建地点请填写名称以及有效的纬度、经度（或点击地图选点）')
         }
         const created = await api.createPlace(spaceSlug, {
           name: newPlaceName.trim(),
@@ -185,7 +230,12 @@ export function MomentEditorModal({
           kind: newPlaceKind,
           note: newPlaceNote.trim(),
         })
+        if (!draft.current.active) return
         finalPlaceId = created.place.id
+        // A failed record submission can retry without creating the same place again.
+        setPlaceId(finalPlaceId)
+        setCreatedPlace(created.place)
+        setCreatingPlace(false)
       }
 
       let cost: CostInfo | null = null
@@ -201,7 +251,7 @@ export function MomentEditorModal({
           items,
           verdict: costVerdict || undefined,
           amount: parsedAmt !== undefined && Number.isFinite(parsedAmt) ? parsedAmt : undefined,
-          currency: 'CNY',
+          currency: normalizeCurrency(costCurrency),
           people: parsedPpl !== undefined && parsedPpl > 0 ? parsedPpl : undefined,
         }
       }
@@ -210,31 +260,46 @@ export function MomentEditorModal({
         tripId: tripId || null,
         placeId: finalPlaceId,
         kind,
-        occurredAt: toIsoWithOffset(occurredAt),
+        occurredAt: toIsoWithOffset(occurredAt, timeOffset),
         text,
         cost,
         mediaIds: uploadedMedia.map((m) => m.id),
       }
 
+      draft.current.committing = true
       if (initialMoment) {
-        await api.updateMoment(spaceSlug, initialMoment.id, payload)
+        await api.updateMoment(spaceSlug, initialMoment.id, {
+          ...(payload.tripId !== initialMoment.tripId && { tripId: payload.tripId }),
+          ...(payload.placeId !== initialMoment.placeId && { placeId: payload.placeId }),
+          ...(kind !== initialMoment.kind && { kind }),
+          ...(timeModified && { occurredAt: payload.occurredAt }),
+          ...(text !== initialMoment.text && { text }),
+          ...(costModified && { cost }),
+          ...(mediaModified && { mediaIds: payload.mediaIds }),
+        })
       } else {
         await api.createMoment(spaceSlug, payload)
       }
-      onSaved()
+      draft.current.uploadedIds.clear()
+      if (draft.current.active) onSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '保存失败')
+      setError(err instanceof Error ? err.message : '保存失败')
     } finally {
+      draft.current.committing = false
+      draft.current.saving = false
+      if (!draft.current.active) cleanupUploads()
       setSaving(false)
     }
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" style={{ display: hidden ? 'none' : undefined }}
+      onClick={() => { if (!saving) onClose() }}
+      onKeyDown={(event) => { if (saving && event.key === 'Escape') event.stopPropagation() }}>
       <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="modal-dialog__header">
           <h3>{initialMoment ? '编辑旅行记录' : '记一笔旅行记录'}</h3>
-          <button type="button" className="icon-btn" onClick={onClose}>
+          <button type="button" className="icon-btn" onClick={onClose} disabled={saving}>
             <X size={15} />
           </button>
         </div>
@@ -256,6 +321,7 @@ export function MomentEditorModal({
                   type="file"
                   accept="image/*"
                   multiple
+                  disabled={uploading || saving}
                   hidden
                   onChange={(e) => handleFiles(e.target.files)}
                 />
@@ -275,7 +341,12 @@ export function MomentEditorModal({
                       <button
                         type="button"
                         className="upload-thumb__remove"
-                        onClick={() => setUploadedMedia((prev) => prev.filter((x) => x.id !== m.id))}
+                        disabled={saving}
+                        onClick={() => {
+                          setUploadedMedia((prev) => prev.filter((x) => x.id !== m.id))
+                          setMediaModified(true)
+                          if (draft.current.uploadedIds.delete(m.id)) deleteUnboundMedia(m.id)
+                        }}
                         aria-label="移除图片"
                       >
                         ×
@@ -305,9 +376,14 @@ export function MomentEditorModal({
                   className="input mono"
                   type="datetime-local"
                   value={occurredAt}
-                  onChange={(e) => setOccurredAt(e.target.value)}
+                  onChange={(e) => {
+                    setOccurredAt(e.target.value)
+                    setTimeModified(true)
+                    timeWasEdited.current = true
+                  }}
                   required
                 />
+                {timeOffset && <small>保留记录时区 {timeOffset === 'Z' ? 'UTC' : `UTC${timeOffset}`}</small>}
               </div>
               <div className="field">
                 <label htmlFor="mom-trip">归属旅程</label>
@@ -353,6 +429,9 @@ export function MomentEditorModal({
                   onChange={(e) => setPlaceId(e.target.value)}
                 >
                   <option value="">暂不关联地点</option>
+                  {createdPlace && !places.some((place) => place.id === createdPlace.id) && (
+                    <option value={createdPlace.id}>{createdPlace.name}</option>
+                  )}
                   {places.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} {p.city ? `(${p.city})` : ''}
@@ -417,6 +496,7 @@ export function MomentEditorModal({
                     <button
                       type="button"
                       className="btn btn-sm"
+                      disabled={uploading || saving}
                       onClick={onRequestPickOnMap}
                     >
                       <Crosshair size={13} />
@@ -436,6 +516,7 @@ export function MomentEditorModal({
 
             {/* Food / Cost evaluation toggle */}
             <div
+              onChange={() => setCostModified(true)}
               style={{
                 padding: '0.75rem',
                 borderRadius: '0.75rem',
@@ -484,6 +565,7 @@ export function MomentEditorModal({
                           setCostVerdict(e.target.value as 'good' | 'ok' | 'bad' | '')
                         }
                       >
+                        <option value="">未评价</option>
                         <option value="good">{costKind === 'food' ? '好吃' : '值'}</option>
                         <option value="ok">还行</option>
                         <option value="bad">{costKind === 'food' ? '踩雷' : '不值'}</option>
@@ -501,7 +583,7 @@ export function MomentEditorModal({
                   </div>
                   <div className="form-row">
                     <div className="field" style={{ marginBottom: 0 }}>
-                      <label>总金额 (CNY)</label>
+                      <label>总金额 ({costCurrency})</label>
                       <input
                         className="input mono"
                         type="number"
@@ -522,6 +604,14 @@ export function MomentEditorModal({
                         onChange={(e) => setCostPeople(e.target.value)}
                       />
                     </div>
+                  </div>
+                  <div className="field" style={{ marginTop: '0.6rem', marginBottom: 0 }}>
+                    <label>币种</label>
+                    <select className="select mono" value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)}>
+                      {[...new Set([costCurrency, 'CNY', 'USD', 'EUR', 'JPY', 'HKD', 'GBP', 'KRW'])].map((currency) => (
+                        <option key={currency} value={currency}>{currency}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               )}
@@ -548,7 +638,7 @@ export function MomentEditorModal({
           </div>
 
           <div className="modal-dialog__footer">
-            <button type="button" className="btn" onClick={onClose}>
+            <button type="button" className="btn" onClick={onClose} disabled={saving}>
               取消
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving || uploading}>

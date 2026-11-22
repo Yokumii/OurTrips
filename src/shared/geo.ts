@@ -3,6 +3,8 @@
  * Portions adapted from @hyoban/trip-map (MIT License, Copyright (c) 2026 Stephen Zhou).
  */
 
+import type { BillDTO, MomentDTO } from './types.ts'
+
 export type Coordinates = readonly [number, number] // [longitude, latitude]
 
 export const EARTH_RADIUS_KM = 6371
@@ -230,7 +232,33 @@ export function formatTimeHM(occurredAt: string): string {
   return match ? match[1]! : ''
 }
 
+export function normalizeCurrency(currency?: string): string {
+  const code = (currency ?? '').trim().toUpperCase()
+  return !code || code === 'RMB' || code === '¥' || code === '￥' ? 'CNY' : code
+}
+
+export function aggregateSpending(
+  moments: readonly MomentDTO[],
+  bills: readonly BillDTO[],
+): [string, number][] {
+  const totals = new Map<string, number>()
+  const add = (currency: string, amount: number) => {
+    const code = normalizeCurrency(currency)
+    totals.set(code, (totals.get(code) ?? 0) + amount)
+  }
+  for (const bill of bills) add(bill.currency, bill.kind === 'refund' ? -bill.amount : bill.amount)
+  for (const moment of moments) {
+    if (moment.cost?.amount) add(moment.cost.currency, moment.cost.amount)
+  }
+  return [...totals].sort(([a, av], [b, bv]) => {
+    if (a === 'CNY' && av > 0 && b !== 'CNY') return -1
+    if (b === 'CNY' && bv > 0 && a !== 'CNY') return 1
+    return bv - av || a.localeCompare(b)
+  })
+}
+
 export function formatCurrency(amount: number, currency = 'CNY'): string {
+  currency = normalizeCurrency(currency)
   const symbols: Record<string, string> = {
     CNY: '¥',
     RMB: '¥',

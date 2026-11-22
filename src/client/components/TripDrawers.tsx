@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  aggregateSpending,
   formatCurrency,
   formatDateRangeZh,
   formatDateZh,
@@ -238,20 +239,8 @@ export function TripDetailsDrawer({
     )
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
 
-  // Compute total spending (bills + moment inline costs without duplicate bill)
-  const spendByCurrency = new Map<string, number>()
-  for (const b of tripBills) {
-    const cur = b.currency || 'CNY'
-    const delta = b.kind === 'refund' ? -b.amount : b.amount
-    spendByCurrency.set(cur, (spendByCurrency.get(cur) ?? 0) + delta)
-  }
-  for (const m of tripMoments) {
-    if (m.cost?.amount) {
-      const cur = m.cost.currency || 'CNY'
-      spendByCurrency.set(cur, (spendByCurrency.get(cur) ?? 0) + m.cost.amount)
-    }
-  }
-  const primarySpend = [...spendByCurrency.entries()].sort((a, b) => b[1] - a[1])[0]
+  const spendingTotals = aggregateSpending(tripMoments, tripBills)
+  const primarySpend = spendingTotals.find(([, total]) => total > 0.004)
 
   const collagePhotos = tripMoments.flatMap((m) => m.media).slice(0, 6)
 
@@ -390,7 +379,7 @@ export function TripDetailsDrawer({
               <span className="trip-figures__val">
                 {formatCurrency(primarySpend[1], primarySpend[0])}
               </span>
-              <span className="trip-figures__note">累计花销</span>
+              <span className="trip-figures__note">{spendingTotals.length > 1 ? `${spendingTotals.length} 币种` : '累计花销'}</span>
             </li>
           )}
         </ul>

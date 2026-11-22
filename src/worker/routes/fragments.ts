@@ -2,6 +2,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getQQAvatarProxyPath } from '../../shared/avatar.ts'
 import {
+  aggregateSpending,
   countDaysInclusive,
   formatCurrency,
   formatDateZh,
@@ -308,19 +309,8 @@ fragmentRoutes.get('/:slug/fragments/trip/:tripId', async (c) => {
   const isAdmin = space.role === 'owner' || space.role === 'admin'
   const canDeleteTrip = isAdmin || trip.createdBy === user.id
 
-  // Total spending
-  const spendMap = new Map<string, number>()
-  for (const b of tripBills) {
-    const cur = b.currency || 'CNY'
-    spendMap.set(cur, (spendMap.get(cur) ?? 0) + (b.kind === 'refund' ? -b.amount : b.amount))
-  }
-  for (const m of tripMoments) {
-    if (m.cost?.amount) {
-      const cur = m.cost.currency || 'CNY'
-      spendMap.set(cur, (spendMap.get(cur) ?? 0) + m.cost.amount)
-    }
-  }
-  const primarySpend = [...spendMap.entries()].sort((a, b) => b[1] - a[1])[0]
+  const spendingTotals = aggregateSpending(tripMoments, tripBills)
+  const primarySpend = spendingTotals.find(([, total]) => total > 0.004)
 
   // Cover collage
   const covers = tripMoments.flatMap((m) => m.media).slice(0, 3)
@@ -355,7 +345,7 @@ fragmentRoutes.get('/:slug/fragments/trip/:tripId', async (c) => {
   if (primarySpend && primarySpend[1] > 0) {
     figures.push({
       value: formatCurrency(primarySpend[1], primarySpend[0]),
-      note: `${tripBills.length} 笔账单`,
+      note: spendingTotals.length > 1 ? `${spendingTotals.length} 币种` : `${tripBills.length} 笔账单`,
     })
   }
 

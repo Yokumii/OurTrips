@@ -53,6 +53,8 @@ export type TripMap = {
 }
 
 export type TripMapOptions = {
+  /** Fetches private trip data and fragments through the host application's session handling. */
+  fetchContent?: (url: string, init?: RequestInit) => Promise<Response>
   /** Who made a video, on the presentation stage's corner. */
   brand?: Brand | undefined
   /**
@@ -139,6 +141,7 @@ const MARKER_FADE = 200
 /** Sets the map up on `page`. One map per page: its shortcuts listen on the window. */
 export function createTripMap(options: TripMapOptions): TripMap {
   const { page } = options
+  const fetchContent = options.fetchContent ?? fetch
   const messages = resolveMessages(options.messages)
   const urls: Urls = { ...defaultUrls, ...options.urls }
   const elements = collectMapElements(page)
@@ -218,7 +221,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     brand: options.brand,
     carModel: options.carModel,
     fetchTrip: (id) =>
-      fetch(urls.getTripDataUrl(id), { signal })
+      fetchContent(urls.getTripDataUrl(id), { signal })
         .then((response) => {
           if (!response.ok) {
             throw new Error(`${response.status} ${response.statusText}`)
@@ -298,6 +301,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     signal,
   })
   const drawer = createPlaceDrawer({
+    fetchContent,
     createLightboxMedia: options.createLightboxMedia,
     elements,
     getPlaceUrl: urls.getPlaceUrl,
@@ -365,6 +369,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     elements.tripDetails &&
     elements.tripDetailsContent &&
     createTripDetails({
+      fetchContent,
       closeButton: elements.tripDetailsClose,
       content: elements.tripDetailsContent,
       eyebrow: elements.tripDetailsEyebrow,
@@ -430,6 +435,7 @@ export function createTripMap(options: TripMapOptions): TripMap {
     elements.moments &&
     elements.momentsContent &&
     createMomentList({
+      fetchContent,
       closeButton: elements.momentsClose,
       content: elements.momentsContent,
       eyebrow: elements.momentsEyebrow,

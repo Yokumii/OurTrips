@@ -14,6 +14,7 @@ export type LightboxMedia = { show: (item: HTMLElement) => void }
 export type PlaceDrawer = ReturnType<typeof createPlaceDrawer>
 
 export function createPlaceDrawer({
+  fetchContent = fetch,
   createLightboxMedia,
   elements,
   getPlaceUrl,
@@ -27,6 +28,7 @@ export function createPlaceDrawer({
   parent,
   signal,
 }: {
+  fetchContent?: (url: string, init?: RequestInit) => Promise<Response>
   createLightboxMedia?:
     | ((dialog: HTMLDialogElement, signal: AbortSignal) => LightboxMedia)
     | undefined
@@ -110,7 +112,7 @@ export function createPlaceDrawer({
     let request = requests.get(url)
 
     if (!request) {
-      request = fetch(url, { signal })
+      request = fetchContent(url, { signal })
         .then((response) => {
           if (!response.ok) {
             throw new Error(`${response.status} ${response.statusText}`)

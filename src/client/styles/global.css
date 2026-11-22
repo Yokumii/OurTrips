@@ -1,5 +1,25 @@
 /* OurTrips collaborative chrome & fallback map styles (layered above design-system.css) */
 
+.app-notice {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 4rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-tx);
+  box-shadow: var(--shadow-md);
+}
+
 :root {
   color-scheme: light;
   --font-sans:

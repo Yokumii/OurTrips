@@ -16,6 +16,7 @@ import {
 } from '../../vendor/trip-map/index.ts'
 import { PLACE_KINDS } from '../../shared/types.ts'
 import { Compass, Sparkles } from 'lucide-react'
+import { fetchApi } from '../lib/api.ts'
 
 const mapStyles = [
   { id: 'standard', label: '标准', hint: '3D 地形与建筑' },
@@ -296,6 +297,7 @@ export function TripMapHost({
     }
 
     const tripMap: TripMap = createTripMap({
+      fetchContent: fetchApi,
       page,
       mapboxToken,
       places: placeMarkers,

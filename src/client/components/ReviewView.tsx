@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { domToPng } from 'modern-screenshot'
 import { Download, Users } from 'lucide-react'
-import { formatDateZh } from '../../shared/geo.ts'
+import { aggregateSpending, formatCurrency, formatDateZh } from '../../shared/geo.ts'
 import type { BillDTO, MomentDTO, PlaceDTO, SpaceMemberDTO, TripDTO } from '../../shared/types.ts'
 import { UserAvatar } from './UserAvatar.tsx'
 import { buildFogOfWar, type FogRegions } from '../../vendor/trip-map/index.ts'
@@ -229,20 +229,10 @@ export function ReviewView({
     ).size
   }, [footprintData, filteredMoments, placesById])
 
-  const totalSpendCny = useMemo(() => {
-    let sum = 0
-    for (const b of filteredBills) {
-      if (b.currency === 'CNY' || b.currency === 'RMB') {
-        sum += b.kind === 'refund' ? -b.amount : b.amount
-      }
-    }
-    for (const m of filteredMoments) {
-      if (m.cost?.amount && (!m.cost.currency || m.cost.currency === 'CNY')) {
-        sum += m.cost.amount
-      }
-    }
-    return Math.max(0, Math.round(sum))
-  }, [filteredBills, filteredMoments])
+  const spendingTotals = useMemo(
+    () => aggregateSpending(filteredMoments, filteredBills).filter(([, total]) => total > 0.004),
+    [filteredBills, filteredMoments],
+  )
 
   const stats = [
     { value: filteredMoments.length, label: '个时刻' },
@@ -250,7 +240,10 @@ export function ReviewView({
     { value: dayCount, label: '天有记录' },
     { value: cityCount, label: '个城市' },
     ...(totalKm > 0 ? [{ value: drivingKm > 0 ? drivingKm : totalKm, label: drivingKm > 0 ? '公里自驾' : '公里旅程' }] : []),
-    ...(totalSpendCny > 0 ? [{ value: totalSpendCny, label: '元累计花销' }] : []),
+    ...spendingTotals.map(([currency, total]) => ({
+      value: currency === 'CNY' ? Math.round(total) : formatCurrency(total, currency),
+      label: currency === 'CNY' ? '元累计花销' : `${currency} 花销`,
+    })),
   ]
 
   // Life view: per-year summary rows
@@ -467,23 +460,22 @@ export function ReviewView({
   // Organization Member Contributions
   const memberStats = useMemo(() => {
     if (!isOrganization) return []
-    const map = new Map<string, { name: string; color: string; email: string; moments: number; photos: number; spend: number }>()
-    for (const mem of members) {
-      map.set(mem.userId, { name: mem.name, color: mem.avatarColor, email: mem.email, moments: 0, photos: 0, spend: 0 })
-    }
-    for (const m of filteredMoments) {
-      const entry = map.get(m.authorId)
-      if (entry) {
-        entry.moments += 1
-        entry.photos += m.media.length
-        if (m.cost?.amount) entry.spend += m.cost.amount
+    return members.map((member) => {
+      const authoredMoments = filteredMoments.filter((moment) => moment.authorId === member.userId)
+      const authoredBills = filteredBills.filter((bill) => bill.authorId === member.userId)
+      return {
+        id: member.userId,
+        name: member.name,
+        color: member.avatarColor,
+        email: member.email,
+        moments: authoredMoments.length,
+        photos: authoredMoments.reduce((sum, moment) => sum + moment.media.length, 0),
+        spending: aggregateSpending(authoredMoments, authoredBills)
+          .filter(([, total]) => total > 0.004)
+          .map(([currency, total]) => `${currency} ${formatCurrency(total, currency)}`)
+          .join(' · '),
       }
-    }
-    for (const b of filteredBills) {
-      const entry = map.get(b.authorId)
-      if (entry) entry.spend += b.kind === 'refund' ? -b.amount : b.amount
-    }
-    return [...map.values()].sort((a, b) => b.moments - a.moments)
+    }).sort((a, b) => b.moments - a.moments)
   }, [isOrganization, members, filteredMoments, filteredBills])
 
   async function handleExportShare() {
@@ -557,9 +549,9 @@ export function ReviewView({
                 <dd>
                   <span className="year-stats__value">
                     <span className="year-stats__final" aria-hidden="true">
-                      {fmt(stat.value)}
+                      {typeof stat.value === 'number' ? fmt(stat.value) : stat.value}
                     </span>
-                    <span>{fmt(stat.value)}</span>
+                    <span>{typeof stat.value === 'number' ? fmt(stat.value) : stat.value}</span>
                   </span>
                 </dd>
               </div>
@@ -892,7 +884,7 @@ export function ReviewView({
             <ol className="year-cities">
               {memberStats.map((ms, index) => (
                 <li
-                  key={ms.name}
+                  key={ms.id}
                   style={
                     {
                       '--share': Math.max(0.08, ms.moments / Math.max(1, memberStats[0]!.moments)),
@@ -907,6 +899,7 @@ export function ReviewView({
                   <span className="year-cities__bar" />
                   <span className="year-cities__count">
                     {ms.moments} 条 · {ms.photos} 图
+                    {ms.spending && <small style={{ display: 'block' }}>{ms.spending}</small>}
                   </span>
                 </li>
               ))}

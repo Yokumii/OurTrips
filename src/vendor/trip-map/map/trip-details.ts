@@ -13,6 +13,7 @@ import { createSheet } from './sheet.ts'
 export type TripDetails = ReturnType<typeof createTripDetails>
 
 export function createTripDetails({
+  fetchContent = fetch,
   closeButton,
   content,
   eyebrow,
@@ -26,6 +27,7 @@ export function createTripDetails({
   signal,
   title,
 }: {
+  fetchContent?: (url: string, init?: RequestInit) => Promise<Response>
   closeButton: HTMLButtonElement | null
   content: HTMLElement
   eyebrow: HTMLElement | null
@@ -81,7 +83,7 @@ export function createTripDetails({
     let request = requests.get(id)
 
     if (!request) {
-      request = fetch(getUrl(id), { signal })
+      request = fetchContent(getUrl(id), { signal })
         .then((response) => {
           if (!response.ok) {
             throw new Error(`${response.status} ${response.statusText}`)

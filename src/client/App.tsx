@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MomentDTO, SpaceDTO, SpaceSnapshotDTO, TripDTO, UserDTO } from '../shared/types.ts'
 import { AuthGate } from './components/AuthGate.tsx'
 import { BrandIcon } from './components/BrandIcon.tsx'
@@ -16,7 +16,7 @@ import { PlaceDrawer } from './components/PlaceDrawer.tsx'
 import { ReviewView } from './components/ReviewView.tsx'
 import { TopBar, type AppView } from './components/TopBar.tsx'
 import { TripDetailsDrawer, TripListDrawer } from './components/TripDrawers.tsx'
-import { api } from './lib/api.ts'
+import { api, ApiError, invalidateApiSession, subscribeApiErrors } from './lib/api.ts'
 
 function parseInitialRoute(): { inviteCode?: string; spaceSlug?: string; view: AppView } {
   const path = window.location.pathname
@@ -57,6 +57,14 @@ export function App() {
   const [view, setView] = useState<AppView>(initialRoute.view)
   const [snapshot, setSnapshot] = useState<SpaceSnapshotDTO | null>(null)
   const [revision, setRevision] = useState(1)
+  const activeSpaceRef = useRef(activeSlug)
+  const spaceGeneration = useRef(0)
+  const snapshotRequest = useRef(0)
+  const [spaceRevision, setSpaceRevision] = useState(0)
+  const [snapshotError, setSnapshotError] = useState('')
+  const [sessionMessage, setSessionMessage] = useState('')
+  const [bootError, setBootError] = useState('')
+  const [bootAttempt, setBootAttempt] = useState(0)
 
   // Cross-view deep links (Review -> Calendar day, Calendar -> Year review, Review -> Map trip)
   const [calendarFocusDate, setCalendarFocusDate] = useState<string | null>(null)
@@ -96,11 +104,83 @@ export function App() {
   const [syncingRoutes, setSyncingRoutes] = useState(false)
   const [seeding, setSeeding] = useState(false)
 
+  const selectSpace = useCallback((slug: string | null) => {
+    activeSpaceRef.current = slug
+    spaceGeneration.current += 1
+    snapshotRequest.current += 1
+    setActiveSlug(slug)
+    setSpaceRevision((value) => value + 1)
+    setSnapshot(null)
+    setSnapshotError('')
+    setSessionMessage('')
+    setSelectedPlaceId(null)
+    setSelectedTripId(null)
+    setHoveredTripId(null)
+    setPlayingTripId(null)
+    setSelectedYear(null)
+    setCalendarFocusDate(null)
+    setReviewFocusYear('all')
+    setMomentEditor({ open: false })
+    setTripEditor({ open: false })
+    setBillEditor({ open: false })
+    setSpaceSettings({ open: false, tab: 'general' })
+    setPickingCoordinate(false)
+    setPickedCoords(null)
+    setLightbox(null)
+    setSyncingRoutes(false)
+    setSeeding(false)
+  }, [])
+
+  const clearSession = useCallback(() => {
+    invalidateApiSession()
+    selectSpace(null)
+    setUser(null)
+    setSpaces([])
+    setView('map')
+    window.history.replaceState(null, '', '/')
+  }, [selectSpace])
+
+  useEffect(() => {
+    let disposed = false
+    const recovering = new Set<string>()
+    const unsubscribe = subscribeApiErrors((error, url) => {
+      if (error.status === 401) {
+        clearSession()
+        setSessionMessage('登录状态已过期，请重新登录')
+        return
+      }
+      const match = url.match(/^\/api\/spaces\/([^/]+)\//)
+      const slug = match ? decodeURIComponent(match[1]!) : null
+      if (slug && slug !== activeSpaceRef.current) return
+      setSessionMessage(error.message)
+      if (error.status !== 403 || !slug || slug !== activeSpaceRef.current || recovering.has(slug)) return
+      recovering.add(slug)
+      const generation = spaceGeneration.current
+      void api.listSpaces().then(({ spaces: available }) => {
+        if (disposed || generation !== spaceGeneration.current) return
+        setSpaces(available)
+        if (available.some((space) => space.slug === slug)) return
+        const fallback = available[0]
+        selectSpace(fallback?.slug ?? null)
+        setSessionMessage(fallback ? `已失去原空间访问权限，已切换至「${fallback.name}」` : '当前没有可访问的空间')
+      }).catch((err: unknown) => {
+        if (!disposed && generation === spaceGeneration.current) {
+          setSessionMessage(err instanceof Error ? err.message : '无法刷新空间列表')
+        }
+      }).finally(() => recovering.delete(slug))
+    })
+    return () => { disposed = true; unsubscribe() }
+  }, [clearSession, selectSpace])
+
   // Boot session check
   useEffect(() => {
+    let cancelled = false
+    setBooting(true)
+    setBootError('')
     api
       .me()
       .then(async (res) => {
+        if (cancelled) return
         setAllowRegistration(res.allowRegistration)
         setHasUsers(res.hasUsers)
         if (res.user) {
@@ -111,6 +191,7 @@ export function App() {
           if (initialRoute.inviteCode) {
             try {
               const joined = await api.acceptInvite(initialRoute.inviteCode)
+              if (cancelled) return
               nextSpaces = joined.spaces
               targetSlug = joined.spaceSlug
               setInviteCode(undefined)
@@ -119,35 +200,45 @@ export function App() {
             }
           }
 
+          if (cancelled) return
           setSpaces(nextSpaces)
           const resolved =
             nextSpaces.find((s) => s.slug === targetSlug)?.slug ?? nextSpaces[0]?.slug ?? null
-          setActiveSlug(resolved)
+          if (cancelled) return
+          selectSpace(resolved)
         }
       })
-      .finally(() => setBooting(false))
-  }, [initialRoute.inviteCode, initialRoute.spaceSlug])
+      .catch((err: unknown) => {
+        if (!cancelled) setBootError(err instanceof Error ? err.message : '无法加载登录状态')
+      })
+      .finally(() => { if (!cancelled) setBooting(false) })
+    return () => { cancelled = true }
+  }, [initialRoute.inviteCode, initialRoute.spaceSlug, bootAttempt, selectSpace])
 
   const refreshSnapshot = useCallback(async (slug: string) => {
+    if (slug !== activeSpaceRef.current) return
+    const generation = spaceGeneration.current
+    const request = ++snapshotRequest.current
+    const isCurrent = () => generation === spaceGeneration.current &&
+      slug === activeSpaceRef.current && request === snapshotRequest.current
     try {
       const data = await api.getSnapshot(slug)
+      if (!isCurrent()) return
       setSnapshot(data)
+      setSnapshotError('')
+      setSpaces((current) => current.map((space) => space.slug === slug ? data.space : space))
       setRevision((r) => r + 1)
     } catch (err) {
-      console.error('Failed to fetch space snapshot:', err)
+      if (!isCurrent()) return
+      if (err instanceof ApiError && err.status === 403) setSnapshot(null)
+      setSnapshotError(err instanceof Error ? err.message : '空间数据加载失败')
     }
   }, [])
 
   useEffect(() => {
     if (!user || !activeSlug) return
-    setSelectedPlaceId(null)
-    setSelectedTripId(null)
-    setPlayingTripId(null)
-    setSelectedYear(null)
-    setCalendarFocusDate(null)
-    setReviewFocusYear('all')
-    refreshSnapshot(activeSlug)
-  }, [user, activeSlug, refreshSnapshot])
+    void refreshSnapshot(activeSlug)
+  }, [user, activeSlug, spaceRevision, refreshSnapshot])
 
   // Sync non-map routes into browser URL (Map view URL is managed by trip-map when active)
   useEffect(() => {
@@ -162,7 +253,7 @@ export function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
-    if (!user) return
+    if (!user || !snapshot || snapshot.space.slug !== activeSlug) return
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
@@ -188,6 +279,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [
     user,
+    snapshot,
+    activeSlug,
     pickingCoordinate,
     lightbox,
     momentEditor.open,
@@ -196,7 +289,7 @@ export function App() {
     spaceSettings.open,
   ])
 
-  const currentSpace = spaces.find((s) => s.slug === activeSlug) ?? snapshot?.space ?? null
+  const currentSpace = spaces.find((s) => s.slug === activeSlug) ?? null
   const placesById = useMemo(
     () => new Map((snapshot?.places ?? []).map((p) => [p.id, p])),
     [snapshot?.places],
@@ -222,33 +315,43 @@ export function App() {
 
   async function handleSeedDemo() {
     if (!activeSlug) return
+    const generation = spaceGeneration.current
     setSeeding(true)
     try {
       await api.seedDemo(activeSlug)
       await refreshSnapshot(activeSlug)
+    } catch (err) {
+      if (generation === spaceGeneration.current) setSessionMessage(err instanceof Error ? err.message : '导入示例旅程失败')
     } finally {
-      setSeeding(false)
+      if (generation === spaceGeneration.current) setSeeding(false)
     }
   }
 
   async function handleSyncRoutes() {
     if (!activeSlug) return
+    const generation = spaceGeneration.current
     setSyncingRoutes(true)
     try {
       await api.syncRoutes(activeSlug)
       await refreshSnapshot(activeSlug)
+    } catch (err) {
+      if (generation === spaceGeneration.current) setSessionMessage(err instanceof Error ? err.message : '同步路线失败')
     } finally {
-      setSyncingRoutes(false)
+      if (generation === spaceGeneration.current) setSyncingRoutes(false)
     }
   }
 
   async function handleLogout() {
-    await api.logout()
-    setUser(null)
-    setSpaces([])
-    setSnapshot(null)
-    setActiveSlug(null)
-    window.history.replaceState(null, '', '/')
+    const pendingLogout = api.logout()
+    clearSession()
+    const generation = spaceGeneration.current
+    try {
+      await pendingLogout
+    } catch (err) {
+      if (generation === spaceGeneration.current) {
+        setSessionMessage(err instanceof Error ? `已退出本地登录，服务端退出失败：${err.message}` : '已退出本地登录，服务端退出失败')
+      }
+    }
   }
 
   if (booting) {
@@ -265,27 +368,41 @@ export function App() {
 
   if (!user) {
     return (
+      <>
+      {(bootError || sessionMessage) && <div className="app-notice" role="alert">
+        {bootError || sessionMessage}
+        {bootError && <button type="button" className="btn" onClick={() => setBootAttempt((attempt) => attempt + 1)}>重试连接</button>}
+      </div>}
       <AuthGate
         allowRegistration={allowRegistration}
         hasUsers={hasUsers}
         inviteCode={inviteCode}
         onAuthenticated={(u, userSpaces, preferredSlug) => {
+          invalidateApiSession()
+          setSessionMessage('')
+          setBootError('')
           setUser(u)
           setSpaces(userSpaces)
-          setActiveSlug(preferredSlug ?? userSpaces[0]?.slug ?? null)
+          selectSpace(preferredSlug ?? userSpaces[0]?.slug ?? null)
           setInviteCode(undefined)
         }}
       />
+      </>
     )
   }
 
-  if (!currentSpace || !snapshot) {
+  if (!currentSpace || !snapshot || snapshot.space.slug !== activeSlug) {
     return (
       <div className="auth-shell">
         <div className="boot-splash">
           <BrandIcon size={60} variant="badge" animated loop title="OurTrips" />
           <div className="boot-splash__title">OurTrips</div>
-          <div className="boot-splash__caption">正在同步地图与旅程数据…</div>
+          <div className="boot-splash__caption" role={snapshotError || !currentSpace ? 'alert' : undefined}>
+            {snapshotError || (!currentSpace ? sessionMessage || '当前没有可访问的空间' : '正在同步地图与旅程数据…')}
+          </div>
+          {activeSlug && snapshotError && <button type="button" className="btn" onClick={() => void refreshSnapshot(activeSlug)}>重试加载</button>}
+          {!currentSpace && spaces.length > 0 && <button type="button" className="btn" onClick={() => selectSpace(spaces[0]!.slug)}>进入可用空间</button>}
+          {(snapshotError || !currentSpace) && <button type="button" className="btn" onClick={handleLogout}>退出登录</button>}
         </div>
       </div>
     )
@@ -301,9 +418,15 @@ export function App() {
     (view === 'map' || view === 'trips') &&
     Boolean(selectedPlace || selectedTrip || view === 'trips') &&
     !playingTripId
+  const renderedSpaceGeneration = spaceGeneration.current
 
   return (
     <>
+      {(snapshotError || sessionMessage) && <div className="app-notice" role="alert">
+        {snapshotError || sessionMessage}
+        {snapshotError && <button type="button" className="btn" onClick={() => void refreshSnapshot(currentSpace.slug)}>重试加载</button>}
+        <button type="button" className="btn" onClick={() => { setSnapshotError(''); setSessionMessage('') }}>关闭</button>
+      </div>}
       <TopBar
         user={user}
         spaces={spaces}
@@ -316,7 +439,7 @@ export function App() {
             setSelectedTripId(null)
           }
         }}
-        onSelectSpace={(slug) => setActiveSlug(slug)}
+        onSelectSpace={selectSpace}
         onOpenNewMoment={() => {
           setPickedCoords(null)
           setMomentEditor({
@@ -557,8 +680,10 @@ export function App() {
       )}
 
       {/* Modals */}
-      {momentEditor.open && !pickingCoordinate && (
+      {momentEditor.open && (
         <MomentEditorModal
+          key={`${currentSpace.slug}:${momentEditor.moment?.id ?? 'new'}`}
+          hidden={pickingCoordinate}
           spaceSlug={currentSpace.slug}
           places={snapshot.places}
           trips={snapshot.trips}
@@ -576,6 +701,7 @@ export function App() {
             setPickedCoords(null)
           }}
           onSaved={async () => {
+            if (renderedSpaceGeneration !== spaceGeneration.current) return
             setMomentEditor({ open: false })
             setPickedCoords(null)
             await refreshSnapshot(currentSpace.slug)
@@ -590,6 +716,7 @@ export function App() {
           initialTrip={tripEditor.trip}
           onClose={() => setTripEditor({ open: false })}
           onSaved={async () => {
+            if (renderedSpaceGeneration !== spaceGeneration.current) return
             setTripEditor({ open: false })
             await refreshSnapshot(currentSpace.slug)
           }}
@@ -603,6 +730,7 @@ export function App() {
           defaultTripId={billEditor.tripId}
           onClose={() => setBillEditor({ open: false })}
           onSaved={async () => {
+            if (renderedSpaceGeneration !== spaceGeneration.current) return
             setBillEditor({ open: false })
             await refreshSnapshot(currentSpace.slug)
           }}
@@ -616,9 +744,10 @@ export function App() {
           initialTab={spaceSettings.tab}
           onClose={() => setSpaceSettings((s) => ({ ...s, open: false }))}
           onSpacesChanged={(nextSpaces, switchToSlug) => {
+            if (renderedSpaceGeneration !== spaceGeneration.current) return
             setSpaces(nextSpaces)
             if (switchToSlug) {
-              setActiveSlug(switchToSlug)
+              selectSpace(switchToSlug)
               setView('map')
             }
           }}

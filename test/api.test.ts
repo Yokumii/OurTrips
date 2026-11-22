@@ -538,8 +538,9 @@ describe('OurTrips private multi-user & organization API', () => {
         tripId,
         placeId,
         kind: 'checkin',
-        occurredAt: '2026-05-01T18:00:00+08:00',
+        occurredAt: '2026-05-01T18:00:35+09:00',
         text: '初始文案',
+        cost: { kind: 'food', items: ['晚饭'], amount: 100, currency: 'USD' },
         mediaIds: [media1.id],
       }),
     })
@@ -600,13 +601,37 @@ describe('OurTrips private multi-user & organization API', () => {
     ).json()) as {
       places: Array<{ id: string; name: string; kind: string; province: string; note: string }>
       trips: Array<{ id: string; title: string; description: string; waypoints: string[] }>
-      moments: Array<{ id: string; kind: string; text: string; media: Array<{ id: string }> }>
+      moments: Array<{
+        id: string; kind: string; text: string; occurredAt: string; dateKey: string
+        cost: { currency: string; amount: number; verdict?: string; people?: number }
+        media: Array<{ id: string }>
+      }>
     }
 
     const patchedMoment = snapAfterPatch.moments.find((m) => m.id === momentId)!
     expect(patchedMoment.text).toBe('修改后的文案')
     expect(patchedMoment.kind).toBe('checkin')
     expect(patchedMoment.media.map((m) => m.id)).toEqual([media1.id])
+    expect(patchedMoment.occurredAt).toBe('2026-05-01T18:00:35+09:00')
+    expect(patchedMoment.dateKey).toBe('2026-05-01')
+    expect(patchedMoment.cost).toEqual({ kind: 'food', items: ['晚饭'], amount: 100, currency: 'USD' })
+
+    for (const data of [
+      { amount: 20, currency: 'RMB', kind: 'expense' },
+      { amount: 5, currency: 'CNY', kind: 'refund' },
+    ]) {
+      const billRes = await req(`/api/spaces/${orgSlug}/bills`, {
+        method: 'POST', headers: { ...aliceAuth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, tripId, occurredAt: '2026-05-01T19:00:00+09:00' }),
+      })
+      expect(billRes.status).toBe(201)
+    }
+    const tripFragment = await req(`/api/spaces/${orgSlug}/fragments/trip/${tripId}`, { headers: aliceAuth })
+    expect(tripFragment.status).toBe(200)
+    const tripHtml = await tripFragment.text()
+    expect(tripHtml).toContain('¥15')
+    expect(tripHtml).toContain('2 币种')
+    expect(tripHtml).toContain('$100')
 
     const patchedPlace = snapAfterPatch.places.find((p) => p.id === placeId)!
     expect(patchedPlace.name).toBe('老门东历史街区')

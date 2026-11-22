@@ -18,9 +18,47 @@ export class ApiError extends Error {
   }
 }
 
+type ApiErrorListener = (error: ApiError, url: string) => void
+const errorListeners = new Set<ApiErrorListener>()
+let sessionRevision = 0
+
+export function invalidateApiSession() {
+  sessionRevision += 1
+}
+
+export function subscribeApiErrors(listener: ApiErrorListener) {
+  errorListeners.add(listener)
+  return () => { errorListeners.delete(listener) }
+}
+
+// HTML fragments and JSON requests share authentication failure handling.
+export async function fetchApi(url: string, init?: RequestInit): Promise<Response> {
+  const revision = sessionRevision
+  const notify = (error: ApiError) => {
+    if (revision === sessionRevision && url.startsWith('/api/spaces')) {
+      for (const listener of errorListeners) listener(error, url)
+    }
+  }
+  let res: Response
+  try {
+    res = await fetch(url, { credentials: 'include', ...init })
+  } catch (cause) {
+    if (!init?.signal?.aborted) {
+      notify(new ApiError(cause instanceof Error ? cause.message : '网络请求失败', 0))
+    }
+    throw cause
+  }
+  if (!res.ok) {
+    const data = await res.clone().json().catch(() => ({})) as { error?: string }
+    const error = new ApiError(data.error || `请求失败 (${res.status})`, res.status)
+    notify(error)
+    throw error
+  }
+  return res
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    credentials: 'include',
+  const res = await fetchApi(url, {
     ...init,
     headers:
       init?.body instanceof FormData
@@ -30,11 +68,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
             ...(init?.headers ?? {}),
           },
   })
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T
-  if (!res.ok) {
-    throw new ApiError(data.error || `请求失败 (${res.status})`, res.status)
-  }
-  return data
+  return await res.json() as T
 }
 
 export interface AuthMeResponse {
@@ -75,6 +109,7 @@ export const api = {
     ),
 
   // Spaces
+  listSpaces: () => request<{ spaces: SpaceDTO[] }>('/api/spaces'),
   createSpace: (payload: { name: string; description?: string }) =>
     request<{ space: SpaceDTO; spaces: SpaceDTO[] }>('/api/spaces', {
       method: 'POST',
@@ -273,4 +308,9 @@ export const api = {
       method: 'POST',
       body: formData,
     }),
+  deleteUnboundMedia: (slug: string, mediaId: string) =>
+    request<{ ok: boolean }>(
+      `/api/spaces/${encodeURIComponent(slug)}/media/${encodeURIComponent(mediaId)}`,
+      { method: 'DELETE' },
+    ),
 }

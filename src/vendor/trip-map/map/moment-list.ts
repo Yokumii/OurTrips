@@ -17,6 +17,7 @@ import { createSheet } from './sheet.ts'
 export type MomentList = ReturnType<typeof createMomentList>
 
 export function createMomentList({
+  fetchContent = fetch,
   closeButton,
   content,
   eyebrow,
@@ -33,6 +34,7 @@ export function createMomentList({
   signal,
   title,
 }: {
+  fetchContent?: (url: string, init?: RequestInit) => Promise<Response>
   closeButton: HTMLButtonElement | null
   content: HTMLElement
   eyebrow: HTMLElement | null
@@ -100,7 +102,7 @@ export function createMomentList({
     }
 
     if (!request) {
-      request = fetch(getMomentsUrl(year), { signal })
+      request = fetchContent(getMomentsUrl(year), { signal })
         .then((response) => {
           if (!response.ok) {
             throw new Error(`${response.status} ${response.statusText}`)
