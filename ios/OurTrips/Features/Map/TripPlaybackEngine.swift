@@ -616,6 +616,16 @@ final class TripPlaybackEngine {
         emitMapOverlay(cameraRefresh: true, snap: false)
     }
 
+    func syncFlyoverFromDefaults() {
+        let saved = UserDefaults.standard.bool(forKey: Self.flyoverKey)
+        guard saved != isFlyover else { return }
+        isFlyover = saved
+        if isActive {
+            slideChangeRevision += 1
+            emitMapOverlay(cameraRefresh: true, snap: false)
+        }
+    }
+
     func toggleStagePresentation() {
         setStagePresentation(!isPresentingStage)
     }

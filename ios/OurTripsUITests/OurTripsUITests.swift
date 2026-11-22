@@ -549,6 +549,13 @@ final class OurTripsUITests: XCTestCase {
         let portraitBtn = app.buttons["videoExport.ratio.portrait"]
         portraitBtn.tap()
 
+        // Enable 3D Flyover for video export
+        let flyoverToggle = app.switches["videoExport.flyoverToggle"]
+        XCTAssertTrue(flyoverToggle.waitForExistence(timeout: 4), "Expected 3D Flyover toggle in video export sheet")
+        if (flyoverToggle.value as? String) != "1" {
+            flyoverToggle.tap()
+        }
+
         // Start native AVAssetWriter MP4 export
         let startBtn = app.buttons["videoExport.startButton"]
         if !startBtn.isHittable {

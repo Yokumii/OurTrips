@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreGraphics
+import CoreImage
 import CoreLocation
 import CoreVideo
 import Foundation
@@ -7,6 +8,11 @@ import Photos
 import SwiftUI
 import UIKit
 import WebKit
+
+#if canImport(MapboxMaps)
+import MapboxCommon
+@_spi(Restricted) import MapboxMaps
+#endif
 
 // MARK: - Video Export Configuration & Output Models
 
@@ -87,6 +93,7 @@ enum TripVideoAppearance: String, CaseIterable, Identifiable, Sendable {
 struct TripVideoExportConfig: Equatable, Sendable {
     var aspectRatio: TripVideoAspectRatio = .portrait
     var respectsSafeArea: Bool = true
+    var flyover: Bool = false
     var speed: Double = 1.0
     var appearance: TripVideoAppearance = .auto
 
@@ -95,20 +102,30 @@ struct TripVideoExportConfig: Equatable, Sendable {
     private static let ratioKey = "ourtrips.videoExport.ratio.v1"
     private static let safeAreaKey = "ourtrips.videoExport.safeArea.v1"
     private static let speedKey = "ourtrips.videoExport.speed.v1"
+    /// Shared with `TripPlaybackEngine` so enabling 3D Flyover in playback carries directly into video export.
+    static let flyoverKey = "ourtrips.playback.flyover.v1"
 
     static func loadDefaults() -> TripVideoExportConfig {
         let defaults = UserDefaults.standard
         let ratio = defaults.string(forKey: ratioKey).flatMap(TripVideoAspectRatio.init(rawValue:)) ?? .portrait
         let safeArea = defaults.object(forKey: safeAreaKey) == nil ? true : defaults.bool(forKey: safeAreaKey)
+        let flyover = defaults.bool(forKey: flyoverKey)
         let savedSpeed = defaults.double(forKey: speedKey)
         let speed = supportedSpeeds.contains(savedSpeed) ? savedSpeed : 1.0
-        return TripVideoExportConfig(aspectRatio: ratio, respectsSafeArea: safeArea, speed: speed, appearance: .auto)
+        return TripVideoExportConfig(
+            aspectRatio: ratio,
+            respectsSafeArea: safeArea,
+            flyover: flyover,
+            speed: speed,
+            appearance: .auto
+        )
     }
 
     func saveDefaults() {
         let defaults = UserDefaults.standard
         defaults.set(aspectRatio.rawValue, forKey: Self.ratioKey)
         defaults.set(respectsSafeArea, forKey: Self.safeAreaKey)
+        defaults.set(flyover, forKey: Self.flyoverKey)
         defaults.set(speed, forKey: Self.speedKey)
     }
 }
@@ -168,6 +185,8 @@ struct TripVideoExportResult: Identifiable, Sendable {
     let chapters: [TripVideoChapter]
     let tripTitle: String
     let usedMapboxTiles: Bool
+    let used3DFlyover: Bool
+    let usedMapbox3D: Bool
 
     var formattedDuration: String {
         let total = max(1, Int(durationSeconds.rounded()))
@@ -556,6 +575,349 @@ private struct RenderAssetsBundle: Sendable {
     let receiptIcon: CGImage?
 }
 
+// MARK: - External 3D Map Frame & Mapbox Snapshotter Backend
+
+private struct ExternalMapFrame: @unchecked Sendable {
+    let mapImage: CGImage
+    let plannedRoute: [CGPoint?]
+    let drawnRoute: [CGPoint?]
+    let stopPoints: [Int: CGPoint]
+    let activeTip: CGPoint?
+    let activePlaceLabel: CGPoint?
+}
+
+#if canImport(MapboxMaps)
+@MainActor
+private final class MapboxSnapshot3DBackend {
+    private let snapshotter: Snapshotter
+    private let canvasSize: CGSize
+    private let scale: CGFloat = 2.0
+    private let mapSettings: MapSettings
+    private let appearance: TripVideoAppearance
+    private let systemDark: Bool
+    private let isMapDark: Bool
+    private let fogWeights: [String: Int]
+    private let showFog: Bool
+    private var isCancelled = false
+
+    private static let citiesGeoJSONURL: URL? = Bundle.main.url(forResource: "cities", withExtension: "json")
+
+    init(
+        canvasSize: CGSize,
+        token: String,
+        mapSettings: MapSettings,
+        appearance: TripVideoAppearance,
+        systemDark: Bool,
+        isMapDark: Bool,
+        fogWeights: [String: Int],
+        showFog: Bool
+    ) {
+        MapboxTravelMapView.configureLocalizationIfNeeded()
+        if MapboxOptions.accessToken != token {
+            MapboxOptions.accessToken = token
+        }
+
+        self.canvasSize = canvasSize
+        self.mapSettings = mapSettings
+        self.appearance = appearance
+        self.systemDark = systemDark
+        self.isMapDark = isMapDark
+        self.fogWeights = fogWeights
+        self.showFog = showFog
+
+        let pointSize = CGSize(
+            width: max(1, (canvasSize.width / scale).rounded()),
+            height: max(1, (canvasSize.height / scale).rounded())
+        )
+        let options = MapSnapshotOptions(
+            size: pointSize,
+            pixelRatio: scale,
+            showsLogo: false,
+            showsAttribution: false
+        )
+        self.snapshotter = Snapshotter(options: options)
+    }
+
+    func cancel() {
+        isCancelled = true
+        snapshotter.cancel()
+    }
+
+    private var resolvedMapStyle: MapStyle {
+        let darkOverride: Bool? = switch appearance {
+        case .auto: nil
+        case .light: false
+        case .dark: true
+        }
+
+        switch mapSettings.style {
+        case .classic:
+            let dark = darkOverride ?? systemDark
+            return dark ? .dark : .light
+        case .standard, .faded, .monochrome:
+            let theme: StandardTheme = switch mapSettings.style {
+            case .standard, .classic: .default
+            case .faded: .faded
+            case .monochrome: .monochrome
+            }
+            let preset: StandardLightPreset
+            if let darkOverride {
+                preset = darkOverride ? .night : .day
+            } else {
+                switch mapSettings.light.resolve(systemDark: systemDark) {
+                case .day: preset = .day
+                case .dawn: preset = .dawn
+                case .dusk: preset = .dusk
+                case .night: preset = .night
+                }
+            }
+            return .standard(
+                theme: theme,
+                lightPreset: preset,
+                showPointOfInterestLabels: mapSettings.showPOIs,
+                showTransitLabels: mapSettings.showTransit,
+                showRoadLabels: mapSettings.showRoads,
+                showPedestrianRoads: false,
+                show3dObjects: mapSettings.showBuildings,
+                showLandmarkIconLabels: mapSettings.showLandmarks,
+                showLandmarkIcons: mapSettings.showLandmarks
+            )
+        }
+    }
+
+    /// Loads the Mapbox 3D style, configures projection/fog/localization, and runs a quick warmup frame.
+    func prepare(initialCamera: VideoCamera) async -> Bool {
+        let loaded = await loadStyleWithTimeout(seconds: 8.0)
+        guard loaded, !isCancelled else { return false }
+
+        try? snapshotter.setProjection(StyleProjection(name: mapSettings.projection == .globe ? .globe : .mercator))
+        addFogLayerIfNeeded()
+        localizeClassicStyleLabelsIfNeeded()
+
+        // Run one warmup render to verify GPU/network readiness before committing to the 3D backend
+        let warmup = await renderFrame(
+            camera: initialCamera,
+            plannedRoute: [],
+            drawnRoute: [],
+            stops: [],
+            activeTip: nil,
+            activePlaceLabel: nil,
+            timeoutSeconds: 10.0
+        )
+        return warmup != nil && !isCancelled
+    }
+
+    private func loadStyleWithTimeout(seconds: Double) async -> Bool {
+        await withCheckedContinuation { cont in
+            var resumed = false
+            let finish: @MainActor (Bool) -> Void = { ok in
+                guard !resumed else { return }
+                resumed = true
+                cont.resume(returning: ok)
+            }
+
+            let timeoutTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seconds))
+                finish(false)
+            }
+
+            snapshotter.load(mapStyle: resolvedMapStyle) { error in
+                Task { @MainActor in
+                    timeoutTask.cancel()
+                    finish(error == nil)
+                }
+            }
+        }
+    }
+
+    private func addFogLayerIfNeeded() {
+        guard showFog, let citiesURL = Self.citiesGeoJSONURL else { return }
+        var source = GeoJSONSource(id: "ourtrips-export-fog")
+        source.data = .string(citiesURL.absoluteString)
+        source.maxzoom = 10
+        try? snapshotter.addSource(source)
+
+        let effectiveDark = appearance.resolveDark(mapIsDark: isMapDark)
+        let inkColor = effectiveDark
+            ? UIColor(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 239.0 / 255.0, alpha: 1.0)
+            : UIColor(red: 33.0 / 255.0, green: 32.0 / 255.0, blue: 28.0 / 255.0, alpha: 1.0)
+
+        let baseOpacity = CityRegionsStore.fogBaseOpacity
+        let litEntries = fogWeights.filter { $0.value > 0 }.sorted { $0.key < $1.key }
+        let opacityExp: Exp
+        if litEntries.isEmpty {
+            opacityExp = Exp(.literal) { baseOpacity }
+        } else {
+            var args: [Exp.Argument] = [.expression(Exp(.get) { "id" })]
+            args.reserveCapacity(litEntries.count * 2 + 2)
+            for (cityId, weight) in litEntries {
+                args.append(.string(cityId))
+                args.append(.number(CityRegionsStore.fogOpacity(forWeight: weight)))
+            }
+            args.append(.number(baseOpacity))
+            opacityExp = Exp(operator: .match, arguments: args)
+        }
+
+        var layer = FillLayer(id: "ourtrips-export-fog", source: "ourtrips-export-fog")
+            .fillAntialias(false)
+            .fillEmissiveStrength(1.0)
+            .fillColor(inkColor)
+            .fillOpacity(opacityExp)
+        if mapSettings.style.isStandard3D {
+            layer = layer.slot(.middle)
+        }
+        try? snapshotter.addLayer(layer)
+    }
+
+    private func localizeClassicStyleLabelsIfNeeded() {
+        let lang = AppLocale.mapboxLanguageCode
+        guard mapSettings.style == .classic, lang != "en" else { return }
+        guard let nameRegex = try? NSRegularExpression(
+            pattern: "\\[\"get\",\\s*\"name_(?:en|ar|de|es|fr|it|ja|ko|pt|ru|vi|zh|zh-Hans|zh-Hant)\"\\]",
+            options: .caseInsensitive
+        ),
+              let abbrRegex = try? NSRegularExpression(
+            pattern: "\\[\"get\",\\s*\"abbr\"\\]",
+            options: .caseInsensitive
+        ) else {
+            return
+        }
+        let replacement = "[\"get\",\"name_\(lang)\"]"
+        for layer in snapshotter.allLayerIdentifiers where layer.type == .symbol {
+            let prop = snapshotter.layerProperty(for: layer.id, property: "text-field")
+            guard prop.kind == .expression,
+                  let expr = prop.value as? [Any],
+                  let jsonData = try? JSONSerialization.data(withJSONObject: expr),
+                  var jsonString = String(data: jsonData, encoding: .utf8) else {
+                continue
+            }
+            let original = jsonString
+            let nameRange = NSRange(location: 0, length: (jsonString as NSString).length)
+            jsonString = nameRegex.stringByReplacingMatches(in: jsonString, options: [], range: nameRange, withTemplate: replacement)
+            let abbrRange = NSRange(location: 0, length: (jsonString as NSString).length)
+            jsonString = abbrRegex.stringByReplacingMatches(in: jsonString, options: [], range: abbrRange, withTemplate: replacement)
+            if jsonString != original,
+               let updatedData = jsonString.data(using: .utf8),
+               let updatedExpr = try? JSONSerialization.jsonObject(with: updatedData) {
+                try? snapshotter.setLayerProperty(for: layer.id, property: "text-field", value: updatedExpr)
+            }
+        }
+    }
+
+    private func cameraOptions(for camera: VideoCamera) -> CameraOptions {
+        let ptW = canvasSize.width / scale
+        let ptH = canvasSize.height / scale
+        let anchorPtX = CGFloat(camera.anchorX) / scale
+        let anchorPtY = CGFloat(camera.anchorY) / scale
+
+        let dx = anchorPtX - ptW / 2.0
+        let dy = anchorPtY - ptH / 2.0
+        let maxPadX = ptW * 0.72
+        let maxPadY = ptH * 0.72
+
+        let left = min(maxPadX, max(0, dx * 2.0))
+        let right = min(maxPadX, max(0, -dx * 2.0))
+        let top = min(maxPadY, max(0, dy * 2.0))
+        let bottom = min(maxPadY, max(0, -dy * 2.0))
+
+        let mapboxZoom = max(1.0, camera.zoom - log2(Double(scale)))
+        return CameraOptions(
+            center: camera.coordinate,
+            padding: UIEdgeInsets(top: top, left: left, bottom: bottom, right: right),
+            zoom: CGFloat(mapboxZoom),
+            bearing: camera.bearing,
+            pitch: CGFloat(camera.pitch)
+        )
+    }
+
+    func renderFrame(
+        camera: VideoCamera,
+        plannedRoute: [GeoPoint],
+        drawnRoute: [GeoPoint],
+        stops: [(stopIndex: Int, coordinate: CLLocationCoordinate2D)],
+        activeTip: GeoPoint?,
+        activePlaceLabel: GeoPoint?,
+        timeoutSeconds: Double = 6.0
+    ) async -> ExternalMapFrame? {
+        guard !isCancelled else { return nil }
+        snapshotter.setCamera(to: cameraOptions(for: camera))
+
+        let scaleFactor = self.scale
+        let maxCoord: CGFloat = 14_000
+
+        return await withCheckedContinuation { cont in
+            var resumed = false
+            var projectedPlanned: [CGPoint?] = []
+            var projectedDrawn: [CGPoint?] = []
+            var projectedStops: [Int: CGPoint] = [:]
+            var projectedTip: CGPoint?
+            var projectedLabel: CGPoint?
+
+            let finish: @MainActor (ExternalMapFrame?) -> Void = { frame in
+                guard !resumed else { return }
+                resumed = true
+                cont.resume(returning: frame)
+            }
+
+            let timeoutTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(timeoutSeconds))
+                self.snapshotter.cancel()
+                finish(nil)
+            }
+
+            let sanitize: (CGPoint) -> CGPoint? = { pt in
+                let x = pt.x * scaleFactor
+                let y = pt.y * scaleFactor
+                guard x.isFinite, y.isFinite, abs(x) < maxCoord, abs(y) < maxCoord else {
+                    return nil
+                }
+                return CGPoint(x: x, y: y)
+            }
+
+            snapshotter.start { overlay in
+                projectedPlanned = plannedRoute.map { sanitize(overlay.pointForCoordinate($0.coordinate)) }
+                projectedDrawn = drawnRoute.map { sanitize(overlay.pointForCoordinate($0.coordinate)) }
+                var stopMap: [Int: CGPoint] = [:]
+                stopMap.reserveCapacity(stops.count)
+                for item in stops {
+                    if let pt = sanitize(overlay.pointForCoordinate(item.coordinate)) {
+                        stopMap[item.stopIndex] = pt
+                    }
+                }
+                projectedStops = stopMap
+                if let tip = activeTip {
+                    projectedTip = sanitize(overlay.pointForCoordinate(tip.coordinate))
+                }
+                if let label = activePlaceLabel {
+                    projectedLabel = sanitize(overlay.pointForCoordinate(label.coordinate))
+                }
+            } completion: { result in
+                Task { @MainActor in
+                    timeoutTask.cancel()
+                    switch result {
+                    case .success(let image):
+                        guard let cg = image.cgImage else {
+                            finish(nil)
+                            return
+                        }
+                        finish(ExternalMapFrame(
+                            mapImage: cg,
+                            plannedRoute: projectedPlanned,
+                            drawnRoute: projectedDrawn,
+                            stopPoints: projectedStops,
+                            activeTip: projectedTip,
+                            activePlaceLabel: projectedLabel
+                        ))
+                    case .failure:
+                        finish(nil)
+                    }
+                }
+            }
+        }
+    }
+}
+#endif
+
 // MARK: - Native H.264 MP4 Video Exporter
 
 enum TripPlaybackVideoExporter {
@@ -567,6 +929,8 @@ enum TripPlaybackVideoExporter {
         fogWeights: [String: Int],
         showFog: Bool,
         isMapDark: Bool,
+        mapSettings: MapSettings = .default,
+        systemDark: Bool = false,
         config: TripVideoExportConfig,
         onProgress: @escaping @MainActor (TripVideoExportProgress) -> Void
     ) async throws -> TripVideoExportResult {
@@ -621,12 +985,45 @@ enum TripPlaybackVideoExporter {
         let foodIcon = renderSFSymbolCGImage(name: "fork.knife", pointSize: 18, weight: .semibold, color: iconTint)
         let receiptIcon = renderSFSymbolCGImage(name: "receipt", pointSize: 18, weight: .semibold, color: iconTint)
 
-        // 3. Pre-fetch Mapbox Raster Tiles if token is available (graceful fallback to vector map if offline/empty)
+        // 3. Prepare Mapbox 3D Snapshotter when token & SDK are available, with graceful fallback to raster tiles / vector map
         onProgress(TripVideoExportProgress(phase: .preparingMap, fraction: 0.15, previewImage: nil))
         let cities = CityRegionsStore.shared.cities
         let token = snapshot.effectiveMapboxToken.trimmingCharacters(in: .whitespacesAndNewlines)
+
         var mapTiles: [MapTileKey: CGImage] = [:]
+        var usedMapbox3D = false
+
+        #if canImport(MapboxMaps)
+        var mapbox3DBackend: MapboxSnapshot3DBackend? = nil
         if !token.isEmpty {
+            let allPoints = plan.plannedRoute.isEmpty
+                ? plan.stops.compactMap { $0.coordinate.map(GeoPoint.init) }
+                : plan.plannedRoute
+            let initialCam = VideoCamera.overview(
+                for: allPoints,
+                in: config.aspectRatio.size,
+                mapRect: CGRect(origin: .zero, size: config.aspectRatio.size)
+            )
+            let candidate = MapboxSnapshot3DBackend(
+                canvasSize: config.aspectRatio.size,
+                token: token,
+                mapSettings: mapSettings,
+                appearance: config.appearance,
+                systemDark: systemDark,
+                isMapDark: isMapDark,
+                fogWeights: fogWeights,
+                showFog: showFog
+            )
+            if await candidate.prepare(initialCamera: initialCam) {
+                mapbox3DBackend = candidate
+                usedMapbox3D = true
+            } else {
+                candidate.cancel()
+            }
+        }
+        #endif
+
+        if !usedMapbox3D && !token.isEmpty {
             mapTiles = await prefetchMapboxTiles(
                 plan: plan,
                 token: token,
@@ -659,15 +1056,46 @@ enum TripPlaybackVideoExporter {
 
         // 5. Render & encode frames on a dedicated background task
         let totalFrames = plan.totalFrames
-        let usedMapbox = !mapTiles.isEmpty
+        let usedMapbox = usedMapbox3D || !mapTiles.isEmpty
+
+        let externalFrameProvider: (@Sendable (
+            VideoCamera,
+            [GeoPoint],
+            [GeoPoint],
+            [(stopIndex: Int, coordinate: CLLocationCoordinate2D)],
+            GeoPoint?,
+            GeoPoint?
+        ) async -> ExternalMapFrame?)?
+
+        #if canImport(MapboxMaps)
+        if let backend = mapbox3DBackend {
+            externalFrameProvider = { camera, planned, drawn, stops, tip, label in
+                await backend.renderFrame(
+                    camera: camera,
+                    plannedRoute: planned,
+                    drawnRoute: drawn,
+                    stops: stops,
+                    activeTip: tip,
+                    activePlaceLabel: label
+                )
+            }
+        } else {
+            externalFrameProvider = nil
+        }
+        #else
+        externalFrameProvider = nil
+        #endif
 
         let renderTask = Task.detached(priority: .userInitiated) {
             try await Self.encodeVideoFile(
                 outputURL: outputURL,
                 plan: plan,
                 config: config,
+                mapSettings: mapSettings,
+                use3DBasemap: usedMapbox3D,
                 isDark: darkCanvas,
                 assets: assets,
+                externalFrameProvider: externalFrameProvider,
                 onProgress: onProgress
             )
         }
@@ -675,9 +1103,15 @@ enum TripPlaybackVideoExporter {
         do {
             try await renderTask.value
         } catch is CancellationError {
+            #if canImport(MapboxMaps)
+            mapbox3DBackend?.cancel()
+            #endif
             try? FileManager.default.removeItem(at: outputURL)
             throw TripVideoExportError.cancelled
         } catch {
+            #if canImport(MapboxMaps)
+            mapbox3DBackend?.cancel()
+            #endif
             try? FileManager.default.removeItem(at: outputURL)
             throw error
         }
@@ -699,7 +1133,9 @@ enum TripPlaybackVideoExporter {
             fileSizeBytes: fileSize,
             chapters: plan.chapters,
             tripTitle: trip.title,
-            usedMapboxTiles: usedMapbox
+            usedMapboxTiles: usedMapbox,
+            used3DFlyover: config.flyover,
+            usedMapbox3D: usedMapbox3D
         )
     }
 
@@ -933,8 +1369,18 @@ enum TripPlaybackVideoExporter {
         outputURL: URL,
         plan: TripVideoPlan,
         config: TripVideoExportConfig,
+        mapSettings: MapSettings,
+        use3DBasemap: Bool,
         isDark: Bool,
         assets: RenderAssetsBundle,
+        externalFrameProvider: (@Sendable (
+            VideoCamera,
+            [GeoPoint],
+            [GeoPoint],
+            [(stopIndex: Int, coordinate: CLLocationCoordinate2D)],
+            GeoPoint?,
+            GeoPoint?
+        ) async -> ExternalMapFrame?)?,
         onProgress: @escaping @MainActor (TripVideoExportProgress) -> Void
     ) async throws {
         let width = config.aspectRatio.width
@@ -988,11 +1434,18 @@ enum TripPlaybackVideoExporter {
         let renderer = TripVideoFrameRenderer(
             plan: plan,
             config: config,
+            mapSettings: mapSettings,
+            use3DBasemap: use3DBasemap,
             isDark: isDark,
             assets: assets
         )
+        let stopCoords: [(stopIndex: Int, coordinate: CLLocationCoordinate2D)] = plan.stops.compactMap { stop in
+            guard let c = stop.coordinate else { return nil }
+            return (stop.stopIndex, c)
+        }
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        var lastExternalFrame: ExternalMapFrame? = nil
 
         for frameIdx in 0..<totalFrames {
             try Task.checkCancellation()
@@ -1013,6 +1466,25 @@ enum TripPlaybackVideoExporter {
             }
 
             let timestamp = Double(frameIdx) / Double(fps)
+            let prepared = renderer.advanceFrame(at: timestamp, frameIndex: frameIdx)
+
+            var externalFrame: ExternalMapFrame? = nil
+            if let provider = externalFrameProvider {
+                externalFrame = await provider(
+                    prepared.camera,
+                    plan.plannedRoute,
+                    prepared.state.drawnRoute,
+                    stopCoords,
+                    prepared.state.activeTip,
+                    prepared.state.activePlaceLabel?.0
+                )
+                if let externalFrame {
+                    lastExternalFrame = externalFrame
+                } else {
+                    externalFrame = lastExternalFrame
+                }
+            }
+
             let shouldProducePreview = (frameIdx == 0) || (frameIdx % 12 == 0) || (frameIdx == totalFrames - 1)
             var previewImage: UIImage? = nil
 
@@ -1035,7 +1507,7 @@ enum TripPlaybackVideoExporter {
                     ctx.scaleBy(x: 1, y: -1)
 
                     UIGraphicsPushContext(ctx)
-                    renderer.renderFrame(at: timestamp, frameIndex: frameIdx, in: ctx)
+                    renderer.drawPreparedFrame(prepared, externalMap: externalFrame, in: ctx)
                     UIGraphicsPopContext()
 
                     if shouldProducePreview, let cgSnap = ctx.makeImage() {
@@ -1075,15 +1547,34 @@ enum TripPlaybackVideoExporter {
     }
 }
 
-// MARK: - Mercator Camera Math
+// MARK: - 3D Perspective & Mercator Camera Math (Aligned with Web `camera.ts`)
 
-private struct VideoCamera {
-    /// World Mercator normalized X (`0...1`, where `0 = -180°`, `1 = +180°`)
+private struct VideoCamera: Sendable {
+    /// World Mercator normalized X (`0...1`, where `0 = -180°`, `1 = +180°`) of the camera focus target.
     var centerX: Double
-    /// World Mercator normalized Y (`0...1`, where `0 = +85.05°`, `1 = -85.05°`)
+    /// World Mercator normalized Y (`0...1`, where `0 = +85.05°`, `1 = -85.05°`) of the camera focus target.
     var centerY: Double
-    /// Mapbox-compatible zoom (`512 * 2^zoom` pixels across full world)
+    /// Mapbox-compatible pixel-space zoom (`512 * 2^zoom` pixels across full world).
     var zoom: Double
+    /// Camera tilt toward the horizon in degrees (`0` = top-down, `54` = Web Flyover 3D pitch).
+    var pitch: Double
+    /// Camera compass bearing in degrees clockwise from north (`0` = north-up).
+    var bearing: Double
+    /// Screen-space pixel X where `(centerX, centerY)` projects (typically `activeMapWindow.midX`).
+    var anchorX: Double
+    /// Screen-space pixel Y where `(centerX, centerY)` projects (typically `activeMapWindow.midY`).
+    var anchorY: Double
+
+    static let flyoverPitch: Double = 54.0
+    static let flyoverZoomIn: Double = 0.5
+    static let flyoverMaxZoom: Double = 12.0
+
+    var coordinate: CLLocationCoordinate2D {
+        let lng = max(-180.0, min(180.0, centerX * 360.0 - 180.0))
+        let n = .pi * (1.0 - 2.0 * centerY)
+        let lat = max(-85.0, min(85.0, atan(sinh(n)) * 180.0 / .pi))
+        return CLLocationCoordinate2D(latitude: lat, longitude: lng)
+    }
 
     static func mercatorX(_ lng: Double) -> Double {
         (lng + 180.0) / 360.0
@@ -1095,16 +1586,78 @@ private struct VideoCamera {
         return (1.0 - log(tan(rad) + 1.0 / cos(rad)) / .pi) / 2.0
     }
 
+    static func normalizeBearing(_ deg: Double) -> Double {
+        let m = deg.truncatingRemainder(dividingBy: 360.0)
+        return m < 0 ? m + 360.0 : m
+    }
+
+    static func shortestAngleDelta(from current: Double, to target: Double) -> Double {
+        var delta = (target - current).truncatingRemainder(dividingBy: 360.0)
+        if delta > 180.0 { delta -= 360.0 }
+        if delta < -180.0 { delta += 360.0 }
+        return delta
+    }
+
+    /// Projects a point already rotated into camera-aligned ground offsets `(rx, ry)` (pixels at `zoom`)
+    /// through the 3D perspective camera with `pitch` onto canvas pixel coordinates.
+    func projectRotatedOffset(rx: Double, ry: Double, in canvasSize: CGSize) -> (point: CGPoint, visible: Bool) {
+        let clampedPitch = max(0.0, min(62.0, pitch))
+        if clampedPitch < 0.05 {
+            return (CGPoint(x: anchorX + rx, y: anchorY + ry), true)
+        }
+        let pitchRad = clampedPitch * .pi / 180.0
+        let focal = max(Double(canvasSize.width), Double(canvasSize.height)) * 1.35
+        let yTilt = ry * cos(pitchRad)
+        let rawZ = focal - ry * sin(pitchRad)
+        let visible = rawZ > focal * 0.14
+        let zCam = max(focal * 0.16, rawZ)
+        let persp = focal / zCam
+        return (CGPoint(x: anchorX + rx * persp, y: anchorY + yTilt * persp), visible)
+    }
+
     func project(lat: Double, lng: Double, in canvasSize: CGSize) -> CGPoint {
+        projectWithClip(lat: lat, lng: lng, in: canvasSize) ?? CGPoint(x: anchorX, y: anchorY)
+    }
+
+    /// Projects `(lat, lng)` into canvas pixel coordinates, returning `nil` if behind the 3D near plane.
+    func projectWithClip(lat: Double, lng: Double, in canvasSize: CGSize) -> CGPoint? {
         let worldPixels = 512.0 * pow(2.0, zoom)
         let dx = (Self.mercatorX(lng) - centerX) * worldPixels
         let dy = (Self.mercatorY(lat) - centerY) * worldPixels
-        return CGPoint(x: Double(canvasSize.width) / 2.0 + dx, y: Double(canvasSize.height) / 2.0 + dy)
+
+        let rx: Double
+        let ry: Double
+        if abs(bearing) < 0.01 {
+            rx = dx
+            ry = dy
+        } else {
+            let bRad = bearing * .pi / 180.0
+            let cosB = cos(bRad)
+            let sinB = sin(bRad)
+            rx = dx * cosB + dy * sinB
+            ry = -dx * sinB + dy * cosB
+        }
+
+        let (pt, visible) = projectRotatedOffset(rx: rx, ry: ry, in: canvasSize)
+        guard visible, pt.x.isFinite, pt.y.isFinite, abs(pt.x) < 14_000, abs(pt.y) < 14_000 else {
+            return nil
+        }
+        return pt
     }
 
     static func overview(for points: [GeoPoint], in canvasSize: CGSize, mapRect: CGRect) -> VideoCamera {
+        let ax = Double(mapRect.midX)
+        let ay = Double(mapRect.midY)
         guard let first = points.first else {
-            return VideoCamera(centerX: mercatorX(105.0), centerY: mercatorY(35.0), zoom: 3.4)
+            return VideoCamera(
+                centerX: mercatorX(105.0),
+                centerY: mercatorY(35.0),
+                zoom: 3.4,
+                pitch: 0,
+                bearing: 0,
+                anchorX: ax,
+                anchorY: ay
+            )
         }
         let xs = points.map { mercatorX($0.longitude) }
         let ys = points.map { mercatorY($0.latitude) }
@@ -1123,20 +1676,24 @@ private struct VideoCamera {
         let zoomY = log2(availH / (512.0 * spanY))
         let z = max(2.2, min(11.0, min(zoomX, zoomY)))
 
-        let worldPixels = 512.0 * pow(2.0, z)
-        let offsetX = (Double(canvasSize.width) / 2.0 - Double(mapRect.midX)) / worldPixels
-        let offsetY = (Double(canvasSize.height) / 2.0 - Double(mapRect.midY)) / worldPixels
-
         return VideoCamera(
-            centerX: (minX + maxX) / 2.0 + offsetX,
-            centerY: (minY + maxY) / 2.0 + offsetY,
-            zoom: z
+            centerX: (minX + maxX) / 2.0,
+            centerY: (minY + maxY) / 2.0,
+            zoom: z,
+            pitch: 0,
+            bearing: 0,
+            anchorX: ax,
+            anchorY: ay
         )
     }
 
     static func follow(
         tip: GeoPoint,
         stretch: [GeoPoint],
+        heading: Double,
+        flyover: Bool,
+        mapSettings: MapSettings,
+        use3DBasemap: Bool,
         in canvasSize: CGSize,
         mapRect: CGRect
     ) -> VideoCamera {
@@ -1155,31 +1712,56 @@ private struct VideoCamera {
 
         let zoomX = log2(availW / (512.0 * maxDX * 2.15))
         let zoomY = log2(availH / (512.0 * maxDY * 2.15))
-        let z = max(3.2, min(11.6, min(zoomX, zoomY)))
+        let baseZoom = max(3.2, min(11.6, min(zoomX, zoomY)))
 
-        let worldPixels = 512.0 * pow(2.0, z)
-        let offsetX = (Double(canvasSize.width) / 2.0 - Double(mapRect.midX)) / worldPixels
-        let offsetY = (Double(canvasSize.height) / 2.0 - Double(mapRect.midY)) / worldPixels
+        let z: Double
+        let pitch: Double
+        let bearing: Double
+        if flyover {
+            // Matching Web `camera.ts`: FLYOVER_PITCH = 54, FLYOVER_ZOOM_IN = 0.5 capped at FLYOVER_MAX_ZOOM = 12
+            z = max(baseZoom, min(baseZoom + Self.flyoverZoomIn, Self.flyoverMaxZoom))
+            pitch = Self.flyoverPitch
+            bearing = normalizeBearing(heading)
+        } else {
+            z = baseZoom
+            pitch = use3DBasemap ? Double(mapSettings.targetPitch(forZoom: max(2.0, baseZoom - 1.0))) : 0.0
+            bearing = 0.0
+        }
 
         return VideoCamera(
-            centerX: tipX + offsetX,
-            centerY: tipY + offsetY,
-            zoom: z
+            centerX: tipX,
+            centerY: tipY,
+            zoom: z,
+            pitch: pitch,
+            bearing: bearing,
+            anchorX: Double(mapRect.midX),
+            anchorY: Double(mapRect.midY)
         )
     }
 }
 
-// MARK: - Editorial 30fps Frame Renderer (CoreGraphics + UIKit)
+// MARK: - Editorial 30fps Frame Renderer (Mapbox 3D + CoreGraphics 3D Fallback)
 
 private final class TripVideoFrameRenderer {
+    struct PreparedFrame {
+        let segmentIndex: Int
+        let segment: TripVideoTimelineSegment
+        let elapsed: Double
+        let state: EvaluatedFrameState
+        let camera: VideoCamera
+    }
+
     let plan: TripVideoPlan
     let config: TripVideoExportConfig
+    let mapSettings: MapSettings
+    let use3DBasemap: Bool
     let isDark: Bool
     let assets: RenderAssetsBundle
 
     private let size: CGSize
     private let isPortrait: Bool
     private let safeInsets: UIEdgeInsets
+    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
     // Editorial adaptive palette matching `OTTheme`
     private let bgColor: UIColor
@@ -1192,10 +1774,20 @@ private final class TripVideoFrameRenderer {
     private let accentColor: UIColor
 
     private var camera: VideoCamera
+    private var lastFlyoverHeading: Double = 0.0
 
-    init(plan: TripVideoPlan, config: TripVideoExportConfig, isDark: Bool, assets: RenderAssetsBundle) {
+    init(
+        plan: TripVideoPlan,
+        config: TripVideoExportConfig,
+        mapSettings: MapSettings,
+        use3DBasemap: Bool,
+        isDark: Bool,
+        assets: RenderAssetsBundle
+    ) {
         self.plan = plan
         self.config = config
+        self.mapSettings = mapSettings
+        self.use3DBasemap = use3DBasemap
         self.isDark = isDark
         self.assets = assets
         self.size = config.aspectRatio.size
@@ -1233,6 +1825,9 @@ private final class TripVideoFrameRenderer {
             ? plan.stops.compactMap { $0.coordinate.map(GeoPoint.init) }
             : plan.plannedRoute
         self.camera = VideoCamera.overview(for: allPoints, in: size, mapRect: CGRect(origin: .zero, size: size))
+        if let firstLeg = plan.legs.first(where: { !$0.isZeroLength }) {
+            self.lastFlyoverHeading = firstLeg.headingDegrees
+        }
     }
 
     private var safeRect: CGRect {
@@ -1269,31 +1864,65 @@ private final class TripVideoFrameRenderer {
         }
     }
 
-    func renderFrame(at time: Double, frameIndex: Int, in ctx: CGContext) {
+    func advanceFrame(at time: Double, frameIndex: Int) -> PreparedFrame {
         let segIdx = segmentIndex(at: time)
         let segment = plan.segments[segIdx]
         let elapsed = max(0, time - segment.startTime)
 
-        // Compute route drawing progress, moving tip, active stop dots, and clock
         let frameState = evaluateFrameState(segment: segment, segIndex: segIdx, elapsed: elapsed)
+        if let heading = frameState.heading {
+            lastFlyoverHeading = heading
+        }
 
-        // Smooth camera interpolation (snapped on frame 0 so video opens clean and still)
         let targetCamera = computeTargetCamera(for: segment.slide, state: frameState)
         if frameIndex == 0 {
             camera = targetCamera
         } else {
             let dt = 1.0 / Double(TripVideoPlan.fps)
-            let alpha = 1.0 - exp(-dt * 4.4)
-            camera.centerX += (targetCamera.centerX - camera.centerX) * alpha
-            camera.centerY += (targetCamera.centerY - camera.centerY) * alpha
-            camera.zoom += (targetCamera.zoom - camera.zoom) * alpha
+            let alphaPos = 1.0 - exp(-dt * 4.2)
+            let alphaPitch = 1.0 - exp(-dt * 3.5)
+            // Silky cinematic bearing sweep matching Web's smooth Flyover turns
+            let alphaBearing = 1.0 - exp(-dt * 2.4)
+
+            camera.centerX += (targetCamera.centerX - camera.centerX) * alphaPos
+            camera.centerY += (targetCamera.centerY - camera.centerY) * alphaPos
+            camera.zoom += (targetCamera.zoom - camera.zoom) * alphaPos
+            camera.anchorX += (targetCamera.anchorX - camera.anchorX) * alphaPos
+            camera.anchorY += (targetCamera.anchorY - camera.anchorY) * alphaPos
+            camera.pitch += (targetCamera.pitch - camera.pitch) * alphaPitch
+
+            let dBearing = VideoCamera.shortestAngleDelta(from: camera.bearing, to: targetCamera.bearing)
+            camera.bearing = VideoCamera.normalizeBearing(camera.bearing + dBearing * alphaBearing)
         }
 
-        // 1. Map Basemap (Mapbox Retina Tiles if available, else Editorial Vector Cartographic Canvas)
-        drawMapBackdrop(in: ctx)
+        return PreparedFrame(
+            segmentIndex: segIdx,
+            segment: segment,
+            elapsed: elapsed,
+            state: frameState,
+            camera: camera
+        )
+    }
+
+    func drawPreparedFrame(_ prepared: PreparedFrame, externalMap: ExternalMapFrame?, in ctx: CGContext) {
+        let segment = prepared.segment
+        let elapsed = prepared.elapsed
+        let frameState = prepared.state
+
+        // 1. Map Basemap (Mapbox 3D Snapshotter if available, else 3D-tilted Raster Tiles or Editorial Vector Canvas)
+        if let externalMap {
+            ctx.setFillColor(bgColor.cgColor)
+            ctx.fill(CGRect(origin: .zero, size: size))
+            UIImage(cgImage: externalMap.mapImage).draw(in: CGRect(origin: .zero, size: size))
+            // Keep 3D buildings & terrain vivid with a minimal editorial harmonizing wash
+            ctx.setFillColor((isDark ? UIColor.black.withAlphaComponent(0.08) : bgColor.withAlphaComponent(0.06)).cgColor)
+            ctx.fill(CGRect(origin: .zero, size: size))
+        } else {
+            drawMapBackdrop(in: ctx)
+        }
 
         // 2. Animated Route Polylines, Stop Dots, Vehicle Badge & Place Label Pill
-        drawRouteAndStops(state: frameState, in: ctx)
+        drawRouteAndStops(state: frameState, externalMap: externalMap, in: ctx)
 
         // 3. Soft Top & Bottom Editorial Scrims for typography contrast
         drawEditorialScrims(in: ctx)
@@ -1335,12 +1964,16 @@ private final class TripVideoFrameRenderer {
         }
 
         // 6. Bottom Segmented Story Progress Bar
-        drawSegmentedProgressBar(activeSegmentIndex: segIdx, segmentFraction: min(1, elapsed / max(0.01, segment.duration)), in: ctx)
+        drawSegmentedProgressBar(
+            activeSegmentIndex: prepared.segmentIndex,
+            segmentFraction: min(1, elapsed / max(0.01, segment.duration)),
+            in: ctx
+        )
     }
 
     // MARK: - Frame State Evaluation
 
-    private struct EvaluatedFrameState {
+    struct EvaluatedFrameState {
         let drawnRoute: [GeoPoint]
         let activeTip: GeoPoint?
         let activeMode: RouteMode
@@ -1351,6 +1984,7 @@ private final class TripVideoFrameRenderer {
         let photoIndex: Int
         let photoCrossfade: CGFloat
         let stretchPoints: [GeoPoint]
+        let heading: Double?
     }
 
     private func segmentIndex(at time: Double) -> Int {
@@ -1378,7 +2012,8 @@ private final class TripVideoFrameRenderer {
                 clock: PlaybackClock(day: firstStop.day, dateKey: firstStop.dateKey, time: firstStop.time),
                 photoIndex: 0,
                 photoCrossfade: 1,
-                stretchPoints: plan.plannedRoute
+                stretchPoints: plan.plannedRoute,
+                heading: nil
             )
 
         case .summary:
@@ -1392,7 +2027,8 @@ private final class TripVideoFrameRenderer {
                 clock: PlaybackClock(day: lastStop.day, dateKey: lastStop.dateKey, time: lastStop.time),
                 photoIndex: 0,
                 photoCrossfade: 1,
-                stretchPoints: plan.plannedRoute
+                stretchPoints: plan.plannedRoute,
+                heading: nil
             )
 
         case .stop(let stopIdx):
@@ -1403,6 +2039,7 @@ private final class TripVideoFrameRenderer {
             var activeMode: RouteMode = .car
             var clock = PlaybackClock(day: stop.day, dateKey: stop.dateKey, time: stop.time)
             var stretch: [GeoPoint] = []
+            var heading: Double? = nil
 
             if let legIdx = segment.arrivalLegIndex,
                segment.arrivalDelay > 0,
@@ -1416,6 +2053,17 @@ private final class TripVideoFrameRenderer {
                     let extra = walked.passed.map(GeoPoint.init)
                     if base.isEmpty { base = extra } else { base.append(contentsOf: extra.dropFirst()) }
                     tip = GeoPoint(walked.tip)
+
+                    // Look ahead along the leg (matching Web `camera.ts`: avoid spinning right as we arrive)
+                    if !leg.isZeroLength {
+                        if frac < 0.85,
+                           let ahead = leg.line.walk(fraction: min(1.0, frac + 0.22))?.tip,
+                           hypot(ahead.latitude - walked.tip.latitude, ahead.longitude - walked.tip.longitude) > 1e-4 {
+                            heading = GeoMath.bearingDegrees(from: walked.tip, to: ahead)
+                        } else {
+                            heading = leg.headingDegrees
+                        }
+                    }
                 }
                 drawn = base
                 activeMode = leg.mode
@@ -1423,11 +2071,24 @@ private final class TripVideoFrameRenderer {
                 stretch = leg.line.coordinates.map(GeoPoint.init)
             } else {
                 if plan.legs.indices.contains(stopIdx) && !plan.legs[stopIdx].isZeroLength {
-                    activeMode = plan.legs[stopIdx].mode
-                    stretch = plan.legs[stopIdx].line.coordinates.map(GeoPoint.init)
+                    let nextLeg = plan.legs[stopIdx]
+                    activeMode = nextLeg.mode
+                    stretch = nextLeg.line.coordinates.map(GeoPoint.init)
+                    // At stop 0, already face down the opening leg; at later stops, hold arrival heading until the second half of dwell
+                    let contentDur = max(0.2, segment.duration - segment.arrivalDelay)
+                    let dwellFrac = max(0, elapsed - segment.arrivalDelay) / contentDur
+                    if stopIdx == 0 || dwellFrac > 0.55 {
+                        heading = nextLeg.headingDegrees
+                    } else if stopIdx > 0 && plan.legs.indices.contains(stopIdx - 1) && !plan.legs[stopIdx - 1].isZeroLength {
+                        heading = plan.legs[stopIdx - 1].headingDegrees
+                    }
                 } else if stopIdx > 0 && plan.legs.indices.contains(stopIdx - 1) {
-                    activeMode = plan.legs[stopIdx - 1].mode
-                    stretch = plan.legs[stopIdx - 1].line.coordinates.map(GeoPoint.init)
+                    let prevLeg = plan.legs[stopIdx - 1]
+                    activeMode = prevLeg.mode
+                    stretch = prevLeg.line.coordinates.map(GeoPoint.init)
+                    if !prevLeg.isZeroLength {
+                        heading = prevLeg.headingDegrees
+                    }
                 }
             }
 
@@ -1459,7 +2120,8 @@ private final class TripVideoFrameRenderer {
                 clock: clock,
                 photoIndex: photoIdx,
                 photoCrossfade: crossfade,
-                stretchPoints: stretch
+                stretchPoints: stretch,
+                heading: heading
             )
 
         case .day:
@@ -1473,7 +2135,8 @@ private final class TripVideoFrameRenderer {
                 clock: PlaybackClock(day: firstStop.day, dateKey: firstStop.dateKey, time: firstStop.time),
                 photoIndex: 0,
                 photoCrossfade: 1,
-                stretchPoints: plan.plannedRoute
+                stretchPoints: plan.plannedRoute,
+                heading: nil
             )
         }
     }
@@ -1489,13 +2152,22 @@ private final class TripVideoFrameRenderer {
             return VideoCamera.overview(for: allPoints, in: size, mapRect: mapWindow)
         case .stop:
             if let tip = state.activeTip {
-                return VideoCamera.follow(tip: tip, stretch: state.stretchPoints, in: size, mapRect: mapWindow)
+                return VideoCamera.follow(
+                    tip: tip,
+                    stretch: state.stretchPoints,
+                    heading: state.heading ?? lastFlyoverHeading,
+                    flyover: config.flyover,
+                    mapSettings: mapSettings,
+                    use3DBasemap: use3DBasemap,
+                    in: size,
+                    mapRect: mapWindow
+                )
             }
             return VideoCamera.overview(for: allPoints, in: size, mapRect: mapWindow)
         }
     }
 
-    // MARK: - 1. Map Backdrop (Mapbox Tiles + Editorial Vector Fallback)
+    // MARK: - 1. Map Backdrop (3D-Tilted Mapbox Tiles + Editorial 3D Vector Fallback)
 
     private func drawMapBackdrop(in ctx: CGContext) {
         ctx.setFillColor(bgColor.cgColor)
@@ -1509,70 +2181,183 @@ private final class TripVideoFrameRenderer {
         } else {
             drawVectorCartographicBackdrop(in: ctx)
         }
+
+        // Subtle atmospheric horizon depth gradient when pitched in 3D Flyover fallback mode
+        if camera.pitch > 10.0 {
+            let pitchShare = min(1.0, (camera.pitch - 10.0) / 44.0)
+            let horizonColor = isDark
+                ? UIColor(red: 28/255, green: 30/255, blue: 34/255, alpha: CGFloat(0.45 * pitchShare))
+                : UIColor(red: 244/255, green: 246/255, blue: 248/255, alpha: CGFloat(0.55 * pitchShare))
+            let colors = [horizonColor.cgColor, horizonColor.withAlphaComponent(0).cgColor] as CFArray
+            if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                ctx.drawLinearGradient(
+                    grad,
+                    start: CGPoint(x: 0, y: 0),
+                    end: CGPoint(x: 0, y: size.height * 0.28),
+                    options: []
+                )
+            }
+        }
     }
 
     private func drawMapboxTiles(in ctx: CGContext) {
-        // Choose closest available zoom level (preferring <= ceil(camera.zoom))
         let desiredZ = Int(camera.zoom.rounded())
         let chosenZ = assets.mapTileZoomLevels.min(by: { abs($0 - desiredZ) < abs($1 - desiredZ) }) ?? desiredZ
-        let n = Double(1 << chosenZ)
         let worldPixels = 512.0 * pow(2.0, camera.zoom)
-        let tileScreenSize = worldPixels / n
-
-        let halfW = Double(size.width) / 2.0
-        let halfH = Double(size.height) / 2.0
-
-        // Draw lower zoom tiles first if available as seamless underlayer, then chosen zoom
         let orderedZooms = assets.mapTileZoomLevels.filter { $0 <= chosenZ }
         let zoomsToDraw = orderedZooms.isEmpty ? [chosenZ] : orderedZooms
 
-        ctx.saveGState()
-        ctx.interpolationQuality = .high
-        for z in zoomsToDraw {
-            let nz = Double(1 << z)
-            let tSize = worldPixels / nz
-            let minTX = max(0, Int(floor((camera.centerX - halfW / worldPixels) * nz)) - 1)
-            let maxTX = min((1 << z) - 1, Int(ceil((camera.centerX + halfW / worldPixels) * nz)) + 1)
-            let minTY = max(0, Int(floor((camera.centerY - halfH / worldPixels) * nz)) - 1)
-            let maxTY = min((1 << z) - 1, Int(ceil((camera.centerY + halfH / worldPixels) * nz)) + 1)
+        // Fast 2D north-up flat path when pitch and bearing are both ~0
+        if camera.pitch < 0.5 && abs(camera.bearing) < 0.5 {
+            ctx.saveGState()
+            ctx.interpolationQuality = .high
+            let minScreenX = 0.0
+            let maxScreenX = Double(size.width)
+            let minScreenY = 0.0
+            let maxScreenY = Double(size.height)
 
-            guard minTX <= maxTX, minTY <= maxTY else { continue }
-            for tx in minTX...maxTX {
-                for ty in minTY...maxTY {
-                    guard let tileImg = assets.mapTiles[MapTileKey(z: z, x: tx, y: ty)] else { continue }
-                    let screenX = halfW + (Double(tx) / nz - camera.centerX) * worldPixels
-                    let screenY = halfH + (Double(ty) / nz - camera.centerY) * worldPixels
-                    let rect = CGRect(x: screenX - 0.5, y: screenY - 0.5, width: tSize + 1.0, height: tSize + 1.0)
-                    UIImage(cgImage: tileImg).draw(in: rect)
+            for z in zoomsToDraw {
+                let nz = Double(1 << z)
+                let tSize = worldPixels / nz
+                let minTX = max(0, Int(floor((camera.centerX + (minScreenX - camera.anchorX) / worldPixels) * nz)) - 1)
+                let maxTX = min((1 << z) - 1, Int(ceil((camera.centerX + (maxScreenX - camera.anchorX) / worldPixels) * nz)) + 1)
+                let minTY = max(0, Int(floor((camera.centerY + (minScreenY - camera.anchorY) / worldPixels) * nz)) - 1)
+                let maxTY = min((1 << z) - 1, Int(ceil((camera.centerY + (maxScreenY - camera.anchorY) / worldPixels) * nz)) + 1)
+
+                guard minTX <= maxTX, minTY <= maxTY else { continue }
+                for tx in minTX...maxTX {
+                    for ty in minTY...maxTY {
+                        guard let tileImg = assets.mapTiles[MapTileKey(z: z, x: tx, y: ty)] else { continue }
+                        let screenX = camera.anchorX + (Double(tx) / nz - camera.centerX) * worldPixels
+                        let screenY = camera.anchorY + (Double(ty) / nz - camera.centerY) * worldPixels
+                        let rect = CGRect(x: screenX - 0.5, y: screenY - 0.5, width: tSize + 1.0, height: tSize + 1.0)
+                        UIImage(cgImage: tileImg).draw(in: rect)
+                    }
+                }
+            }
+            ctx.restoreGState()
+            return
+        }
+
+        // 3D Flyover perspective transform for raster tiles:
+        // 1. Render bearing-rotated tiles onto an oversized ground plane quad centered at `(centerX, centerY)`.
+        // 2. Warp the ground plane quad into screen space using `CIPerspectiveTransform` matching `camera.projectRotatedOffset`.
+        let halfSpan = max(Double(size.width), Double(size.height)) * 0.95
+        let planeDim = Int((halfSpan * 2.0).rounded())
+        let planeSize = CGSize(width: planeDim, height: planeDim)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let planeRenderer = UIGraphicsImageRenderer(size: planeSize, format: format)
+        let rotatedPlane = planeRenderer.image { rCtx in
+            let g = rCtx.cgContext
+            g.setFillColor(bgColor.cgColor)
+            g.fill(CGRect(origin: .zero, size: planeSize))
+            g.interpolationQuality = .high
+            g.translateBy(x: CGFloat(halfSpan), y: CGFloat(halfSpan))
+            g.rotate(by: CGFloat(-camera.bearing * .pi / 180.0))
+
+            let radiusWorld = (halfSpan * 1.45) / worldPixels
+            for z in zoomsToDraw {
+                let nz = Double(1 << z)
+                let tSize = worldPixels / nz
+                let minTX = max(0, Int(floor((camera.centerX - radiusWorld) * nz)) - 1)
+                let maxTX = min((1 << z) - 1, Int(ceil((camera.centerX + radiusWorld) * nz)) + 1)
+                let minTY = max(0, Int(floor((camera.centerY - radiusWorld) * nz)) - 1)
+                let maxTY = min((1 << z) - 1, Int(ceil((camera.centerY + radiusWorld) * nz)) + 1)
+                guard minTX <= maxTX, minTY <= maxTY else { continue }
+                for tx in minTX...maxTX {
+                    for ty in minTY...maxTY {
+                        guard let tileImg = assets.mapTiles[MapTileKey(z: z, x: tx, y: ty)] else { continue }
+                        let ox = (Double(tx) / nz - camera.centerX) * worldPixels
+                        let oy = (Double(ty) / nz - camera.centerY) * worldPixels
+                        UIImage(cgImage: tileImg).draw(in: CGRect(x: ox - 0.5, y: oy - 0.5, width: tSize + 1.0, height: tSize + 1.0))
+                    }
                 }
             }
         }
-        ctx.restoreGState()
-        _ = tileScreenSize
+
+        guard let planeCG = rotatedPlane.cgImage,
+              let filter = CIFilter(name: "CIPerspectiveTransform") else {
+            return
+        }
+
+        // Convert UIKit top-left screen points to CoreImage bottom-left coordinates
+        let h = Double(size.height)
+        func toCIVector(_ pt: CGPoint) -> CIVector {
+            CIVector(x: pt.x, y: CGFloat(h) - pt.y)
+        }
+        let tl = camera.projectRotatedOffset(rx: -halfSpan, ry: -halfSpan, in: size).point
+        let tr = camera.projectRotatedOffset(rx: halfSpan, ry: -halfSpan, in: size).point
+        let bl = camera.projectRotatedOffset(rx: -halfSpan, ry: halfSpan, in: size).point
+        let br = camera.projectRotatedOffset(rx: halfSpan, ry: halfSpan, in: size).point
+
+        filter.setValue(CIImage(cgImage: planeCG), forKey: kCIInputImageKey)
+        filter.setValue(toCIVector(tl), forKey: "inputTopLeft")
+        filter.setValue(toCIVector(tr), forKey: "inputTopRight")
+        filter.setValue(toCIVector(bl), forKey: "inputBottomLeft")
+        filter.setValue(toCIVector(br), forKey: "inputBottomRight")
+
+        if let output = filter.outputImage,
+           let warped = ciContext.createCGImage(output, from: CGRect(origin: .zero, size: size)) {
+            UIImage(cgImage: warped).draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private func drawVectorCartographicBackdrop(in ctx: CGContext) {
-        // Subtle editorial lat/lng graticule
+        // Subtle editorial lat/lng graticule (multi-segment so lines converge accurately in 3D Flyover perspective)
         ctx.saveGState()
         ctx.setStrokeColor(borderColor.withAlphaComponent(isDark ? 0.35 : 0.65).cgColor)
         ctx.setLineWidth(1.0)
 
         let step: Double = camera.zoom > 6.5 ? 2.0 : (camera.zoom > 4.5 ? 5.0 : 10.0)
-        var lng = -180.0
-        while lng <= 180.0 {
-            let p1 = camera.project(lat: 80, lng: lng, in: size)
-            if p1.x >= -20 && p1.x <= size.width + 20 {
-                ctx.move(to: CGPoint(x: p1.x, y: 0))
-                ctx.addLine(to: CGPoint(x: p1.x, y: size.height))
+        let centerCoord = camera.coordinate
+        let latSpan = min(80.0, max(6.0, 170.0 / pow(2.0, max(0, camera.zoom - 2.0))))
+        let lngSpan = min(180.0, max(8.0, 260.0 / pow(2.0, max(0, camera.zoom - 2.0))))
+
+        let minLatLine = max(-70.0, floor((centerCoord.latitude - latSpan) / step) * step)
+        let maxLatLine = min(80.0, ceil((centerCoord.latitude + latSpan) / step) * step)
+        let minLngLine = max(-180.0, floor((centerCoord.longitude - lngSpan) / step) * step)
+        let maxLngLine = min(180.0, ceil((centerCoord.longitude + lngSpan) / step) * step)
+
+        var lng = minLngLine
+        while lng <= maxLngLine {
+            let subStep = max(0.5, (maxLatLine - minLatLine) / 16.0)
+            var started = false
+            var lat = minLatLine
+            while lat <= maxLatLine + 0.001 {
+                if let pt = camera.projectWithClip(lat: min(lat, maxLatLine), lng: lng, in: size) {
+                    if !started {
+                        ctx.move(to: pt)
+                        started = true
+                    } else {
+                        ctx.addLine(to: pt)
+                    }
+                } else {
+                    started = false
+                }
+                lat += subStep
             }
             lng += step
         }
-        var lat = -60.0
-        while lat <= 75.0 {
-            let p1 = camera.project(lat: lat, lng: 0, in: size)
-            if p1.y >= -20 && p1.y <= size.height + 20 {
-                ctx.move(to: CGPoint(x: 0, y: p1.y))
-                ctx.addLine(to: CGPoint(x: size.width, y: p1.y))
+
+        var lat = minLatLine
+        while lat <= maxLatLine {
+            let subStep = max(0.5, (maxLngLine - minLngLine) / 16.0)
+            var started = false
+            var curLng = minLngLine
+            while curLng <= maxLngLine + 0.001 {
+                if let pt = camera.projectWithClip(lat: lat, lng: min(curLng, maxLngLine), in: size) {
+                    if !started {
+                        ctx.move(to: pt)
+                        started = true
+                    } else {
+                        ctx.addLine(to: pt)
+                    }
+                } else {
+                    started = false
+                }
+                curLng += subStep
             }
             lat += step
         }
@@ -1587,25 +2372,46 @@ private final class TripVideoFrameRenderer {
             ? UIColor(red: 58/255, green: 57/255, blue: 53/255, alpha: 0.75)
             : UIColor(red: 217/255, green: 215/255, blue: 210/255, alpha: 0.9)
 
+        let cullMargin: CGFloat = 120
         for city in assets.cities {
-            // Fast screen-bounds reject
-            let nw = camera.project(lat: city.north, lng: city.west, in: size)
-            let se = camera.project(lat: city.south, lng: city.east, in: size)
-            if se.x < -20 || nw.x > size.width + 20 || se.y < -20 || nw.y > size.height + 20 {
+            // Bearing-safe 4-corner bounding box culling
+            let corners = [
+                camera.projectWithClip(lat: city.north, lng: city.west, in: size),
+                camera.projectWithClip(lat: city.north, lng: city.east, in: size),
+                camera.projectWithClip(lat: city.south, lng: city.west, in: size),
+                camera.projectWithClip(lat: city.south, lng: city.east, in: size),
+            ].compactMap { $0 }
+            guard !corners.isEmpty else { continue }
+            let minPX = corners.map(\.x).min() ?? 0
+            let maxPX = corners.map(\.x).max() ?? 0
+            let minPY = corners.map(\.y).min() ?? 0
+            let maxPY = corners.map(\.y).max() ?? 0
+            if maxPX < -cullMargin || minPX > size.width + cullMargin || maxPY < -cullMargin || minPY > size.height + cullMargin {
                 continue
             }
 
             let path = CGMutablePath()
             for poly in city.polygons {
                 for ring in poly where ring.count >= 3 {
-                    let firstPt = camera.project(lat: ring[0].1, lng: ring[0].0, in: size)
-                    path.move(to: firstPt)
-                    for pair in ring.dropFirst() {
-                        path.addLine(to: camera.project(lat: pair.1, lng: pair.0, in: size))
+                    var started = false
+                    var validCount = 0
+                    for pair in ring {
+                        if let pt = camera.projectWithClip(lat: pair.1, lng: pair.0, in: size) {
+                            if !started {
+                                path.move(to: pt)
+                                started = true
+                            } else {
+                                path.addLine(to: pt)
+                            }
+                            validCount += 1
+                        }
                     }
-                    path.closeSubpath()
+                    if validCount >= 3 {
+                        path.closeSubpath()
+                    }
                 }
             }
+            guard !path.isEmpty else { continue }
 
             let w = assets.showFog ? (assets.fogWeights[city.id] ?? 0) : 0
             if w > 0 {
@@ -1630,52 +2436,70 @@ private final class TripVideoFrameRenderer {
 
     // MARK: - 2. Animated Route Polylines, Stop Dots, Vehicle Badge & Label Pill
 
-    private func drawRouteAndStops(state: EvaluatedFrameState, in ctx: CGContext) {
+    private func buildPolylinePath(from points: [CGPoint?]) -> CGMutablePath {
+        let path = CGMutablePath()
+        var started = false
+        for pt in points {
+            if let pt {
+                if !started {
+                    path.move(to: pt)
+                    started = true
+                } else {
+                    path.addLine(to: pt)
+                }
+            } else {
+                started = false
+            }
+        }
+        return path
+    }
+
+    private func drawRouteAndStops(state: EvaluatedFrameState, externalMap: ExternalMapFrame?, in ctx: CGContext) {
         ctx.saveGState()
 
         // Planned dashed full route
-        if plan.plannedRoute.count >= 2 {
-            let path = CGMutablePath()
-            for (idx, pt) in plan.plannedRoute.enumerated() {
-                let p = camera.project(lat: pt.latitude, lng: pt.longitude, in: size)
-                if idx == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        let plannedPts: [CGPoint?] = externalMap?.plannedRoute
+            ?? plan.plannedRoute.map { camera.projectWithClip(lat: $0.latitude, lng: $0.longitude, in: size) }
+        if plannedPts.count >= 2 {
+            let path = buildPolylinePath(from: plannedPts)
+            if !path.isEmpty {
+                ctx.addPath(path)
+                ctx.setStrokeColor(accentColor.withAlphaComponent(0.32).cgColor)
+                ctx.setLineWidth(5.0)
+                ctx.setLineCap(.round)
+                ctx.setLineJoin(.round)
+                ctx.setLineDash(phase: 0, lengths: [10, 12])
+                ctx.strokePath()
+                ctx.setLineDash(phase: 0, lengths: [])
             }
-            ctx.addPath(path)
-            ctx.setStrokeColor(accentColor.withAlphaComponent(0.30).cgColor)
-            ctx.setLineWidth(5.0)
-            ctx.setLineCap(.round)
-            ctx.setLineJoin(.round)
-            ctx.setLineDash(phase: 0, lengths: [10, 12])
-            ctx.strokePath()
-            ctx.setLineDash(phase: 0, lengths: [])
         }
 
         // Drawn active route with subtle outer glow + crisp core
-        if state.drawnRoute.count >= 2 {
-            let path = CGMutablePath()
-            for (idx, pt) in state.drawnRoute.enumerated() {
-                let p = camera.project(lat: pt.latitude, lng: pt.longitude, in: size)
-                if idx == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        let drawnPts: [CGPoint?] = externalMap?.drawnRoute
+            ?? state.drawnRoute.map { camera.projectWithClip(lat: $0.latitude, lng: $0.longitude, in: size) }
+        if drawnPts.count >= 2 {
+            let path = buildPolylinePath(from: drawnPts)
+            if !path.isEmpty {
+                // Soft halo
+                ctx.addPath(path)
+                ctx.setStrokeColor(accentColor.withAlphaComponent(0.24).cgColor)
+                ctx.setLineWidth(16.0)
+                ctx.setLineCap(.round)
+                ctx.setLineJoin(.round)
+                ctx.strokePath()
+
+                // Crisp casing
+                ctx.addPath(path)
+                ctx.setStrokeColor(surfaceColor.withAlphaComponent(0.9).cgColor)
+                ctx.setLineWidth(10.0)
+                ctx.strokePath()
+
+                // Core route stroke
+                ctx.addPath(path)
+                ctx.setStrokeColor(accentColor.cgColor)
+                ctx.setLineWidth(6.5)
+                ctx.strokePath()
             }
-            // Soft halo
-            ctx.addPath(path)
-            ctx.setStrokeColor(accentColor.withAlphaComponent(0.24).cgColor)
-            ctx.setLineWidth(16.0)
-            ctx.setLineCap(.round)
-            ctx.setLineJoin(.round)
-            ctx.strokePath()
-
-            // Crisp casing
-            ctx.addPath(path)
-            ctx.setStrokeColor(surfaceColor.withAlphaComponent(0.9).cgColor)
-            ctx.setLineWidth(10.0)
-            ctx.strokePath()
-
-            // Core route stroke
-            ctx.addPath(path)
-            ctx.setStrokeColor(accentColor.cgColor)
-            ctx.setLineWidth(6.5)
-            ctx.strokePath()
         }
 
         // Stop dots (deduplicated per place)
@@ -1687,7 +2511,14 @@ private final class TripVideoFrameRenderer {
             if !isCurrent && !seenPlaces.insert(key).inserted { continue }
             seenPlaces.insert(key)
 
-            let pt = camera.project(lat: coord.latitude, lng: coord.longitude, in: size)
+            guard let pt = externalMap?.stopPoints[stop.stopIndex]
+                ?? camera.projectWithClip(lat: coord.latitude, lng: coord.longitude, in: size) else {
+                continue
+            }
+            if pt.x < -80 || pt.x > size.width + 80 || pt.y < -80 || pt.y > size.height + 80 {
+                continue
+            }
+
             let isVisited = stop.stopIndex <= state.drawnStopIndex
             let r: CGFloat = isCurrent ? 13 : (isVisited ? 9 : 7.5)
 
@@ -1705,8 +2536,8 @@ private final class TripVideoFrameRenderer {
         }
 
         // Moving transport vehicle head badge
-        if let tip = state.activeTip {
-            let pt = camera.project(lat: tip.latitude, lng: tip.longitude, in: size)
+        if let tip = state.activeTip,
+           let pt = externalMap?.activeTip ?? camera.projectWithClip(lat: tip.latitude, lng: tip.longitude, in: size) {
             let badgeR: CGFloat = 24
             let badgeRect = CGRect(x: pt.x - badgeR, y: pt.y - badgeR, width: badgeR * 2, height: badgeR * 2)
 
@@ -1729,8 +2560,9 @@ private final class TripVideoFrameRenderer {
         }
 
         // Active stop floating place label pill
-        if let (labelCoord, text) = state.activePlaceLabel, !text.isEmpty {
-            let pt = camera.project(lat: labelCoord.latitude, lng: labelCoord.longitude, in: size)
+        if let (labelCoord, text) = state.activePlaceLabel,
+           !text.isEmpty,
+           let pt = externalMap?.activePlaceLabel ?? camera.projectWithClip(lat: labelCoord.latitude, lng: labelCoord.longitude, in: size) {
             let font = UIFont.systemFont(ofSize: 25, weight: .semibold)
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: font,

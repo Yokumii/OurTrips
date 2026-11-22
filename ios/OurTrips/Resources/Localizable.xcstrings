@@ -461,6 +461,26 @@
         }
       }
     },
+    "3D 矢量飞越": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D Vector Flyover"
+          }
+        }
+      }
+    },
+    "3D 飞越视角（Flyover）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D Flyover"
+          }
+        }
+      }
+    },
     "3D，颜色柔和": {
       "localizations": {
         "en": {
@@ -481,6 +501,16 @@
         }
       }
     },
+    "54° 立体俯视并顺着行进方向平滑旋转，与回放预览保持一致": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "54° 3D tilt rotating smoothly along your route, matching live playback"
+          }
+        }
+      }
+    },
     "B站 · YouTube · 投屏": {
       "localizations": {
         "en": {
@@ -497,6 +527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Failed to encode JPEG"
+          }
+        }
+      }
+    },
+    "Mapbox 3D 飞越": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mapbox 3D Flyover"
           }
         }
       }
@@ -3281,16 +3321,6 @@
         }
       }
     },
-    "账号": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        }
-      }
-    },
     "服务器地址无效": {
       "localizations": {
         "en": {
@@ -4857,6 +4887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expense saved"
+          }
+        }
+      }
+    },
+    "账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
           }
         }
       }

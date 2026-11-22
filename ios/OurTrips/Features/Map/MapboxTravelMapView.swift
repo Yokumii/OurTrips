@@ -706,12 +706,12 @@ struct MapboxTravelMapView: View {
                 baseZoom = flyover ? 11.5 : 10.5
             }
 
-            let pitch: CGFloat = (flyover && settings.style.isStandard3D)
+            let pitch: CGFloat = flyover
                 ? 54.0
                 : settings.targetPitch(forZoom: baseZoom)
             let bearing: Double = flyover ? heading : 0
 
-            // Shift center slightly south so the moving tip sits comfortably above the bottom card
+            // Shift center backward along the camera's screen-down direction so the moving tip sits comfortably above the bottom card
             let topInset: CGFloat = 100
             func mercatorY(_ lat: Double) -> Double {
                 let clamped = max(-85.0, min(85.0, lat))
@@ -719,10 +719,14 @@ struct MapboxTravelMapView: View {
                 return log(tan(.pi / 4.0 + rad / 2.0)) / .pi
             }
             let tipY = mercatorY(tipCoord.latitude)
-            let shiftFrac = Double(playback.bottomInsetHint - topInset) / (2.0 * 512.0 * pow(2.0, baseZoom))
-            let shiftedY = max(-1.0, min(1.0, tipY - shiftFrac * 1.15))
+            let baseShift = Double(playback.bottomInsetHint - topInset) / (2.0 * 512.0 * pow(2.0, baseZoom))
+            let shiftScale = flyover ? 0.85 : 1.15
+            let shift = baseShift * shiftScale
+            let bearingRad = bearing * .pi / 180.0
+            let shiftedY = max(-1.0, min(1.0, tipY - cos(bearingRad) * shift))
+            let shiftedLng = max(-180.0, min(180.0, tipCoord.longitude - sin(bearingRad) * shift * 180.0))
             let centerLat = (2.0 * atan(exp(shiftedY * .pi)) - .pi / 2.0) * 180.0 / .pi
-            let shiftedCenter = flyover ? tipCoord : CLLocationCoordinate2D(latitude: centerLat, longitude: tipCoord.longitude)
+            let shiftedCenter = CLLocationCoordinate2D(latitude: centerLat, longitude: shiftedLng)
 
             targetViewport = .camera(
                 center: shiftedCenter,
@@ -732,7 +736,10 @@ struct MapboxTravelMapView: View {
             )
         }
 
-        withViewportAnimation(.easeInOut(duration: duration)) {
+        let animation: ViewportAnimation = isSlideTransition
+            ? .easeInOut(duration: duration)
+            : .linear(duration: 0.25)
+        withViewportAnimation(animation) {
             viewport = targetViewport
         }
     }

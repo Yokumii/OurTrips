@@ -264,6 +264,7 @@ struct MapTabView: View {
         }
         .onChange(of: appState.lightbox == nil && appState.videoExportContext == nil) { _, isClosed in
             if isClosed && isPlaybackActive {
+                playbackEngine.syncFlyoverFromDefaults()
                 playbackEngine.resumeAfterLightboxIfNeeded()
             }
         }

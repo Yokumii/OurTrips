@@ -187,6 +187,34 @@ struct TripVideoExportSheet: View {
         }
         .otCard(padding: 14, cornerRadius: 20)
 
+        // 3D Flyover Camera Toggle (aligned with Web playback & live iOS Flyover)
+        Toggle(isOn: Binding(
+            get: { config.flyover },
+            set: { next in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    config.flyover = next
+                    config.saveDefaults()
+                }
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Image(systemName: "paperplane.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(config.flyover ? tripAccent : OTTheme.inkTertiary)
+                    Text("3D 飞越视角（Flyover）")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(OTTheme.ink)
+                }
+                Text("54° 立体俯视并顺着行进方向平滑旋转，与回放预览保持一致")
+                    .font(.caption)
+                    .foregroundStyle(OTTheme.inkSecondary)
+            }
+        }
+        .tint(tripAccent)
+        .otCard(padding: 14, cornerRadius: 20)
+        .accessibilityIdentifier("videoExport.flyoverToggle")
+
         // Short-Video Safe Area Toggle (Portrait only, aligned with Web)
         if config.aspectRatio == .portrait {
             Toggle(isOn: Binding(
@@ -264,8 +292,10 @@ struct TripVideoExportSheet: View {
             specPill(icon: "aspectratio", text: config.aspectRatio.resolutionLabel)
             specPill(icon: "film", text: "30 fps · MP4")
             specPill(
-                icon: hasMapboxToken ? "globe.asia.australia" : "map",
-                text: hasMapboxToken ? String(localized: "Mapbox 底图") : String(localized: "矢量足迹")
+                icon: config.flyover ? "paperplane.fill" : (hasMapboxToken ? "globe.asia.australia" : "map"),
+                text: hasMapboxToken && MapboxTravelMapView.isSDKLinked
+                    ? (config.flyover ? String(localized: "Mapbox 3D 飞越") : String(localized: "Mapbox 底图"))
+                    : (config.flyover ? String(localized: "3D 矢量飞越") : String(localized: "矢量足迹"))
             )
         }
 
@@ -296,7 +326,7 @@ struct TripVideoExportSheet: View {
             ZStack {
                 paperBg
 
-                // Decorative editorial route curve
+                // Decorative editorial route curve (tilts in 3D when Flyover is active)
                 Canvas { context, sz in
                     var path = Path()
                     path.move(to: CGPoint(x: sz.width * 0.16, y: sz.height * 0.34))
@@ -482,10 +512,14 @@ struct TripVideoExportSheet: View {
                     Text(progress?.phase.label ?? String(localized: "正在生成回放视频…"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(OTTheme.ink)
-                    Spacer()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Spacer(minLength: 8)
                     Text("\(pct)%")
                         .font(.subheadline.monospacedDigit().weight(.bold))
                         .foregroundStyle(tripAccent)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
 
                 ProgressView(value: frac, total: 1.0)
