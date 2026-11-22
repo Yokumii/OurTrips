@@ -1044,8 +1044,9 @@ final class TripPlaybackEngine {
 
     private func buildCameraCommand(tip: CLLocationCoordinate2D?, heading: Double, snap: Bool) -> PlaybackCameraCommand {
         let allPoints = plannedRoutePoints.isEmpty
-            ? stops.compactMap { $0.coordinate.map(GeoPoint.init) }
+            ? fallbackRoutePoints()
             : plannedRoutePoints
+        let tipPoint: GeoPoint? = if let tip { GeoPoint(tip) } else { nil }
 
         switch currentSlide {
         case .intro, .summary, nil:
@@ -1053,15 +1054,40 @@ final class TripPlaybackEngine {
 
         case .day(_, _, _, let firstStopIdx):
             let stretch = stretchPoints(forStop: firstStopIdx, preferIncoming: false)
-            let focus = tip.map(GeoPoint.init) ?? stretch.first ?? allPoints.first ?? GeoPoint(latitude: 35.0, longitude: 105.0)
+            let focus = tipPoint
+                ?? stretch.first
+                ?? allPoints.first
+                ?? GeoPoint(latitude: 35.0, longitude: 105.0)
             return .follow(tip: focus, stretch: stretch, heading: heading, flyover: isFlyover, snap: snap)
 
         case .stop(let stopIdx):
             let preferIncoming = arrivalLegFrom != nil
             let stretch = stretchPoints(forStop: stopIdx, preferIncoming: preferIncoming)
-            let focus = tip.map(GeoPoint.init) ?? stops[stopIdx].coordinate.map(GeoPoint.init) ?? allPoints.first ?? GeoPoint(latitude: 35.0, longitude: 105.0)
+            let stopPoint = stopGeoPoint(at: stopIdx)
+            let focus = tipPoint
+                ?? stopPoint
+                ?? allPoints.first
+                ?? GeoPoint(latitude: 35.0, longitude: 105.0)
             return .follow(tip: focus, stretch: stretch, heading: heading, flyover: isFlyover, snap: snap)
         }
+    }
+
+    @inline(never)
+    private func fallbackRoutePoints() -> [GeoPoint] {
+        var points: [GeoPoint] = []
+        points.reserveCapacity(stops.count)
+        for stop in stops {
+            if let place = stop.place {
+                points.append(GeoPoint(latitude: place.latitude, longitude: place.longitude))
+            }
+        }
+        return points
+    }
+
+    @inline(never)
+    private func stopGeoPoint(at index: Int) -> GeoPoint? {
+        guard stops.indices.contains(index), let place = stops[index].place else { return nil }
+        return GeoPoint(latitude: place.latitude, longitude: place.longitude)
     }
 
     private func stretchPoints(forStop stopIdx: Int, preferIncoming: Bool) -> [GeoPoint] {
@@ -1074,8 +1100,8 @@ final class TripPlaybackEngine {
         if stopIdx > 0 && legs.indices.contains(stopIdx - 1) && !legs[stopIdx - 1].isZeroLength {
             return legs[stopIdx - 1].line.coordinates.map(GeoPoint.init)
         }
-        if stops.indices.contains(stopIdx), let coord = stops[stopIdx].coordinate {
-            return [GeoPoint(coord)]
+        if let point = stopGeoPoint(at: stopIdx) {
+            return [point]
         }
         return plannedRoutePoints
     }
