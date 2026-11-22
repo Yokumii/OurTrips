@@ -108,9 +108,13 @@ private struct MapScreenshotCardView: View {
             }
 
             HStack {
-                Text("OurTrips")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(inkMuted)
+                HStack(spacing: 5) {
+                    BrandIconView(size: 14, style: .monochrome)
+                        .foregroundStyle(inkMuted)
+                    Text("OurTrips")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(inkMuted)
+                }
                 Spacer()
                 Text(metadata.isMapbox ? "© Mapbox © OpenStreetMap" : String(localized: "旅行足迹地图"))
                     .font(.system(size: 10, design: .monospaced))

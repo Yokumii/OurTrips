@@ -450,7 +450,13 @@ struct SpaceLoadingPlaceholderView: View {
             }
             .padding(24)
         } else {
-            ProgressView(loadingMessage)
+            VStack(spacing: 14) {
+                BrandIconView(size: 52, style: .mark, animated: true, looping: true)
+                Text(loadingMessage)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(OTTheme.inkSecondary)
+            }
+            .padding(24)
         }
     }
 }

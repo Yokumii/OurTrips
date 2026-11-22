@@ -234,13 +234,165 @@ button {
 }
 
 .auth-logo {
-  width: 2rem;
-  height: 2rem;
+  width: 2.125rem;
+  height: 2.125rem;
   border-radius: 0.6rem;
-  background: var(--color-tx);
-  color: var(--color-bg);
   display: grid;
   place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.boot-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.boot-splash__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-tx);
+}
+
+.boot-splash__caption {
+  font-size: 0.84rem;
+  color: var(--color-tx-3);
+}
+
+/* ── Brand Icon ("Orbit") Motion ─────────────────────────────────────────── */
+
+.brand-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand-icon__rotor {
+  transform-box: view-box;
+  transform-origin: 64px 64px;
+}
+
+.brand-icon__node--origin {
+  transform-box: view-box;
+  transform-origin: 40px 88px;
+}
+
+.brand-icon__node--dest {
+  transform-box: view-box;
+  transform-origin: 88px 40px;
+}
+
+.brand-icon--intro .brand-icon__rotor {
+  animation: ot-orbit-intro 0.9s var(--ease-out) both;
+}
+
+.brand-icon--intro .brand-icon__route {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ot-route-draw 0.72s var(--ease-out) 0.14s forwards;
+}
+
+.brand-icon--intro .brand-icon__node {
+  animation: ot-node-pop 0.52s var(--ease-out) 0.18s both;
+}
+
+.brand-icon--loop .brand-icon__rotor {
+  animation: ot-orbit-loop 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.brand-icon--loop .brand-icon__route {
+  stroke-dasharray: 100;
+  animation: ot-route-loop 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.brand-icon--loop .brand-icon__node {
+  animation: ot-node-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes ot-orbit-intro {
+  from {
+    transform: rotate(-105deg) scale(0.92);
+    opacity: 0.55;
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ot-route-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ot-node-pop {
+  0% {
+    transform: scale(0.65);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ot-orbit-loop {
+  0%,
+  18% {
+    transform: rotate(0deg);
+  }
+  58%,
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes ot-route-loop {
+  0%,
+  14% {
+    stroke-dashoffset: 0;
+  }
+  42% {
+    stroke-dashoffset: -100;
+  }
+  43% {
+    stroke-dashoffset: 100;
+  }
+  74%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ot-node-breathe {
+  0%,
+  62%,
+  100% {
+    transform: scale(1);
+  }
+  74% {
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-icon--intro .brand-icon__rotor,
+  .brand-icon--intro .brand-icon__route,
+  .brand-icon--intro .brand-icon__node,
+  .brand-icon--loop .brand-icon__rotor,
+  .brand-icon--loop .brand-icon__route,
+  .brand-icon--loop .brand-icon__node {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }
 
 .auth-title {

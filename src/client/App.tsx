@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MomentDTO, SpaceDTO, SpaceSnapshotDTO, TripDTO, UserDTO } from '../shared/types.ts'
 import { AuthGate } from './components/AuthGate.tsx'
+import { BrandIcon } from './components/BrandIcon.tsx'
 import { CalendarView } from './components/CalendarView.tsx'
 import {
   BillEditorModal,
@@ -253,7 +254,11 @@ export function App() {
   if (booting) {
     return (
       <div className="auth-shell">
-        <div style={{ color: 'var(--color-tx-3)', fontSize: '0.88rem' }}>正在加载旅行空间…</div>
+        <div className="boot-splash">
+          <BrandIcon size={60} variant="badge" animated loop title="OurTrips" />
+          <div className="boot-splash__title">OurTrips</div>
+          <div className="boot-splash__caption">正在加载旅行空间…</div>
+        </div>
       </div>
     )
   }
@@ -277,7 +282,11 @@ export function App() {
   if (!currentSpace || !snapshot) {
     return (
       <div className="auth-shell">
-        <div style={{ color: 'var(--color-tx-3)', fontSize: '0.88rem' }}>正在同步地图与旅程数据…</div>
+        <div className="boot-splash">
+          <BrandIcon size={60} variant="badge" animated loop title="OurTrips" />
+          <div className="boot-splash__title">OurTrips</div>
+          <div className="boot-splash__caption">正在同步地图与旅程数据…</div>
+        </div>
       </div>
     )
   }

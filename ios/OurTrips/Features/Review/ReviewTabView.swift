@@ -2130,9 +2130,13 @@ private struct ReviewLongImageExportView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(ink3)
                 Spacer()
-                Text("OurTrips")
-                    .font(.caption.monospaced().weight(.bold))
-                    .foregroundStyle(ink3)
+                HStack(spacing: 4) {
+                    BrandIconView(size: 13, style: .monochrome)
+                        .foregroundStyle(ink3)
+                    Text("OurTrips")
+                        .font(.caption.monospaced().weight(.bold))
+                        .foregroundStyle(ink3)
+                }
             }
 
             // Tight-fitting Hero Cutout Title

@@ -2981,6 +2981,16 @@
         }
       }
     },
+    "共享旅行地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared Travel Map"
+          }
+        }
+      }
+    },
     "正在同步旅行空间…" : {
       "localizations" : {
         "en" : {

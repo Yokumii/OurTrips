@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Compass, Lock, Users } from 'lucide-react'
+import { Lock, Users } from 'lucide-react'
 import type { SpaceDTO, UserDTO } from '../../shared/types.ts'
 import { api, ApiError, type InvitePreview } from '../lib/api.ts'
+import { BrandIcon } from './BrandIcon.tsx'
 
 interface AuthGateProps {
   allowRegistration: boolean
@@ -73,7 +74,7 @@ export function AuthGate({
       <div className="auth-card">
         <div className="auth-brand">
           <div className="auth-logo">
-            <Compass size={18} />
+            <BrandIcon size={34} variant="badge" animated />
           </div>
           <h1 className="auth-title">OurTrips</h1>
         </div>

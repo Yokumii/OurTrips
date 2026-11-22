@@ -22,15 +22,49 @@ struct OurTripsApp: App {
 
 private struct RootContainerView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Holds the cold-launch Orbit splash overlay long enough to complete one clean
+    /// route-draw + orbital-turn beat, even when logged out or on instant cache loads.
+    @State private var splashIntroCompleted = false
+    @State private var dismissSplash = false
+
+    private var isUITesting: Bool {
+        #if DEBUG
+        UITestSupport.isEnabled
+        #else
+        false
+        #endif
+    }
+
+    private var shouldShowSplash: Bool {
+        if isUITesting {
+            return appState.isBooting
+        }
+        return !dismissSplash || appState.isBooting
+    }
 
     var body: some View {
         ZStack {
-            if appState.isBooting {
-                BootSplashView()
-            } else if appState.user == nil {
-                AuthGateView()
-            } else {
-                MainTabView()
+            // Mount the destination screen underneath as soon as boot finishes
+            // so the splash dissolves directly onto live content without flashing.
+            if !appState.isBooting {
+                if appState.user == nil {
+                    AuthGateView()
+                } else {
+                    MainTabView()
+                }
+            }
+
+            if shouldShowSplash {
+                BootSplashView(showSyncCaption: splashIntroCompleted && appState.isBooting)
+                    .transition(
+                        .asymmetric(
+                            insertion: .identity,
+                            removal: .opacity.combined(with: .scale(scale: reduceMotion ? 1.0 : 1.04))
+                        )
+                    )
+                    .zIndex(100)
             }
 
             if let toast = appState.toastMessage {
@@ -50,28 +84,89 @@ private struct RootContainerView: View {
                 .allowsHitTesting(false)
             }
         }
+        .animation(.easeOut(duration: 0.36), value: shouldShowSplash)
         .animation(.spring(duration: 0.32), value: appState.toastMessage)
+        .task {
+            guard !isUITesting else {
+                splashIntroCompleted = true
+                dismissSplash = true
+                return
+            }
+            // Let the signature Orbit route-trace + 360° turn play cleanly on launch
+            let minSplashMs = reduceMotion ? 350 : 1220
+            try? await Task.sleep(for: .milliseconds(minSplashMs))
+            splashIntroCompleted = true
+            if !appState.isBooting {
+                withAnimation(.easeOut(duration: 0.36)) {
+                    dismissSplash = true
+                }
+            }
+        }
+        .onChange(of: appState.isBooting) { _, booting in
+            if !booting && splashIntroCompleted && !dismissSplash {
+                withAnimation(.easeOut(duration: 0.36)) {
+                    dismissSplash = true
+                }
+            }
+        }
     }
 }
 
 private struct BootSplashView: View {
+    var showSyncCaption: Bool = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
     var body: some View {
         ZStack {
             OTTheme.background.ignoresSafeArea()
-            VStack(spacing: 14) {
-                Image(systemName: "safari.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(OTTheme.background)
-                    .frame(width: 60, height: 60)
-                    .background(OTTheme.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                Text("OurTrips")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(OTTheme.ink)
-                ProgressView()
-                    .tint(OTTheme.inkSecondary)
-                Text("正在同步旅行空间…")
-                    .font(.footnote)
-                    .foregroundStyle(OTTheme.inkTertiary)
+
+            // Subtle warm atmospheric glows echoing AuthGate & AppIcon
+            RadialGradient(
+                colors: [Color(hex: 0x3B82F6, alpha: appeared ? 0.08 : 0.0), .clear],
+                center: .topTrailing,
+                startRadius: 20,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
+
+            RadialGradient(
+                colors: [Color(hex: 0x10B981, alpha: appeared ? 0.07 : 0.0), .clear],
+                center: .bottomLeading,
+                startRadius: 20,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 16) {
+                BrandIconView(size: 82, style: .badge, animated: true, looping: true)
+                    .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+                    .scaleEffect(appeared || reduceMotion ? 1.0 : 0.88)
+                    .opacity(appeared ? 1.0 : 0.0)
+
+                VStack(spacing: 5) {
+                    Text("OurTrips")
+                        .font(.title2.weight(.semibold))
+                        .tracking(-0.4)
+                        .foregroundStyle(OTTheme.ink)
+
+                    Text(showSyncCaption ? String(localized: "正在同步旅行空间…") : String(localized: "共享旅行地图"))
+                        .font(.footnote)
+                        .foregroundStyle(OTTheme.inkTertiary)
+                        .contentTransition(.opacity)
+                }
+                .opacity(appeared ? 1.0 : 0.0)
+                .offset(y: appeared || reduceMotion ? 0 : 8)
+            }
+        }
+        .onAppear {
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+                    appeared = true
+                }
             }
         }
     }

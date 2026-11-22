@@ -57,11 +57,8 @@ struct AuthGateView: View {
                     // Editorial Brand Header
                     VStack(spacing: 10) {
                         HStack(spacing: 10) {
-                            Image(systemName: "safari.fill")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(OTTheme.background)
-                                .frame(width: 36, height: 36)
-                                .background(OTTheme.ink, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            BrandIconView(size: 40, style: .badge, animated: true)
+                                .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
                             Text("OurTrips")
                                 .font(.title2.weight(.semibold))
                                 .tracking(-0.4)
