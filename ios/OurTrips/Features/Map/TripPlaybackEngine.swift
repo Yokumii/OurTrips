@@ -9,10 +9,26 @@ struct PlaybackStop: Identifiable, Hashable, Sendable {
     let id: String
     let stopIndex: Int
     let moment: MomentDTO
-    let place: PlaceDTO?
+    private let storedPlace: PlaceDTO?
     let day: Int
     let dateKey: String
     let time: String?
+
+    // Swift 6.3.3's CopyPropagation pass can extend a borrowed stop's place
+    // past its lifetime. Return an owned optional across a non-inlined getter.
+    var place: PlaceDTO? {
+        @inline(never) get { storedPlace }
+    }
+
+    init(id: String, stopIndex: Int, moment: MomentDTO, place: PlaceDTO?, day: Int, dateKey: String, time: String?) {
+        self.id = id
+        self.stopIndex = stopIndex
+        self.moment = moment
+        self.storedPlace = place
+        self.day = day
+        self.dateKey = dateKey
+        self.time = time
+    }
 
     var images: [MediaDTO] { moment.media }
     var placeName: String { place?.name ?? String(localized: "旅途中") }
@@ -396,7 +412,7 @@ final class TripPlaybackEngine {
             )
         }
         self.stops = builtStops
-        self.uniquePlaceCount = Set(builtStops.indices.compactMap { Self.stopPlace(at: $0, in: builtStops)?.id }).count
+        self.uniquePlaceCount = Set(builtStops.compactMap { $0.place?.id }).count
 
         // Build consecutive legs between stops using cached TripDTO.segments
         var segLookup: [String: RouteSegment] = [:]
@@ -411,8 +427,9 @@ final class TripPlaybackEngine {
         var builtLegs: [PlaybackLeg] = []
         var totalDrivingSec: Double = 0
         for idx in 1..<builtStops.count {
-            guard let fromPlace = Self.stopPlace(at: idx - 1, in: builtStops),
-                  let toPlace = Self.stopPlace(at: idx, in: builtStops) else {
+            let fromStop = builtStops[idx - 1]
+            let toStop = builtStops[idx]
+            guard let fromPlace = fromStop.place, let toPlace = toStop.place else {
                 builtLegs.append(PlaybackLeg(
                     fromStopIndex: idx - 1,
                     toStopIndex: idx,
@@ -484,7 +501,7 @@ final class TripPlaybackEngine {
 
         // Precompute full planned route & cumulative drawn routes per stop index
         self.stopBaseDrawnRoutes = Self.buildStopBaseRoutes(stops: builtStops, legs: builtLegs)
-        self.plannedRoutePoints = stopBaseDrawnRoutes.last ?? fallbackRoutePoints()
+        self.plannedRoutePoints = stopBaseDrawnRoutes.last ?? builtStops.compactMap { $0.coordinate.map(GeoPoint.init) }
 
         // Build slides: Intro -> Day Opener (each new day) -> Stops -> Summary
         self.slides = Self.buildSlides(stops: builtStops)
@@ -1069,13 +1086,6 @@ final class TripPlaybackEngine {
                 ?? GeoPoint(latitude: 35.0, longitude: 105.0)
             return .follow(tip: focus, stretch: stretch, heading: heading, flyover: isFlyover, snap: snap)
         }
-    }
-
-    // Keep the optional place copy outside callers to avoid Swift 6.3.3's
-    // CopyPropagation ownership crash when optimizing PlaybackStop borrows.
-    @inline(never)
-    private static func stopPlace(at index: Int, in stops: [PlaybackStop]) -> PlaceDTO? {
-        stops[index].place
     }
 
     @inline(never)
