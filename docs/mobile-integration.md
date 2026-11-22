@@ -7,6 +7,7 @@ OurTrips 采用单仓库、单 Cloudflare Worker 部署与同一套 D1/R2 数据
 - `src/worker/`、`src/shared/`、`src/client/`、`src/vendor/`：现有后端与 Web 实现。
 - `ios/`、`android/`：新增原生工程目录（独立构建，各自维护与 [`src/shared/types.ts`](../src/shared/types.ts) 对齐的 Codable / Kotlinx Serialization 模型）。
 - 接口域名使用现有 Worker 部署 origin（生产 `https://trips.yokumi.cn`），调试环境通过 Build Config / Scheme 注入本地或测试地址，不在业务代码里写死。
+- iOS 使用构建参数 `OURTRIPS_API_ORIGIN`（本机 `.xcconfig` 或 CI 环境变量传给 `xcodebuild`），不提供运行时查看或修改地址的入口，深链接也不能切换后端。具体配置见 [iOS README](../ios/README.md#快速运行)。该参数会进入安装包，不是秘密或认证凭据。
 
 ## V1 核心技术选型
 

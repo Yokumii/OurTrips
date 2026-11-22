@@ -42,7 +42,13 @@ jobs:
           printf 'machine api.mapbox.com\nlogin mapbox\npassword %s\n' "$MAPBOX_DOWNLOADS_TOKEN" > "$HOME/.netrc"
 
       - name: Archive without code signing
+        env:
+          OURTRIPS_API_ORIGIN: ${{ secrets.OURTRIPS_API_ORIGIN }}
         run: |
+          if [[ -z "$OURTRIPS_API_ORIGIN" ]]; then
+            echo '::error::Set the OURTRIPS_API_ORIGIN repository secret to the HTTPS backend origin.'
+            exit 1
+          fi
           xcodebuild -version
           xcodebuild archive \
             -project ios/OurTrips.xcodeproj \
@@ -52,6 +58,7 @@ jobs:
             -archivePath "$BUILD_DIR/OurTrips.xcarchive" \
             -derivedDataPath "$BUILD_DIR/DerivedData" \
             -onlyUsePackageVersionsFromResolvedFile \
+            OURTRIPS_API_ORIGIN="$OURTRIPS_API_ORIGIN" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \

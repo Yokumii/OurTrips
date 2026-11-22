@@ -1241,26 +1241,6 @@
         }
       }
     },
-    "切换服务器并处理邀请": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch Server & Open Invite"
-          }
-        }
-      }
-    },
-    "切换至此服务器并加载邀请": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch Server & Load Invite"
-          }
-        }
-      }
-    },
     "创建中…": {
       "localizations": {
         "en": {
@@ -3301,22 +3281,12 @@
         }
       }
     },
-    "服务器与账号": {
+    "账号": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server & Account"
-          }
-        }
-      }
-    },
-    "服务器地址": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Server URL"
+            "value": "Account"
           }
         }
       }
@@ -3327,16 +3297,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invalid server URL"
-          }
-        }
-      }
-    },
-    "服务器：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Server: %@"
           }
         }
       }
@@ -4601,16 +4561,6 @@
         }
       }
     },
-    "自定义部署地址": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom Server Origin"
-          }
-        }
-      }
-    },
     "自驾": {
       "localizations": {
         "en": {
@@ -4901,16 +4851,6 @@
         }
       }
     },
-    "请输入有效的 http:// 或 https:// 地址": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Please enter a valid http:// or https:// URL"
-          }
-        }
-      }
-    },
     "账单已保存": {
       "localizations": {
         "en": {
@@ -5151,16 +5091,6 @@
         }
       }
     },
-    "连接成功，已切换服务器": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected and switched server"
-          }
-        }
-      }
-    },
     "连续 %lld 天": {
       "localizations": {
         "en": {
@@ -5331,16 +5261,6 @@
         }
       }
     },
-    "邀请链接来自另一台服务器": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite link is from another server"
-          }
-        }
-      }
-    },
     "邮箱": {
       "localizations": {
         "en": {
@@ -5427,26 +5347,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Train"
-          }
-        }
-      }
-    },
-    "链接地址：%@\n当前服务器：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link server: %1$@\nCurrent server: %2$@"
-          }
-        }
-      }
-    },
-    "链接服务器：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link server: %@"
           }
         }
       }

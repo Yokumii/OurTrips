@@ -11,13 +11,7 @@ struct InviteArrivalSheet: View {
     @State private var preview: InvitePreviewDTO?
     @State private var isLoading = true
     @State private var isAccepting = false
-    @State private var isSwitchingOrigin = false
     @State private var errorMessage: String?
-
-    private var hasOriginMismatch: Bool {
-        guard let source = invite.sourceOrigin, !source.isEmpty else { return false }
-        return source.lowercased() != appState.serverOrigin.lowercased()
-    }
 
     private var existingSpace: SpaceDTO? {
         guard let slug = preview?.spaceSlug else { return nil }
@@ -72,45 +66,6 @@ struct InviteArrivalSheet: View {
                                 .accessibilityIdentifier("inviteSheet.codeLabel")
                         }
                         .padding(.top, 8)
-
-                        // Optional cross-origin server switcher banner
-                        if hasOriginMismatch, let sourceOrigin = invite.sourceOrigin {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("邀请链接来自另一台服务器", systemImage: "server.rack")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(OTTheme.warn)
-                                Text("链接地址：\(sourceOrigin)\n当前服务器：\(appState.serverOrigin)")
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(OTTheme.inkSecondary)
-                                Button {
-                                    Task {
-                                        isSwitchingOrigin = true
-                                        await appState.switchServerOriginForInvite(sourceOrigin, invite: invite)
-                                        isSwitchingOrigin = false
-                                        dismiss()
-                                    }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        if isSwitchingOrigin {
-                                            ProgressView().controlSize(.mini)
-                                        } else {
-                                            Image(systemName: "arrow.triangle.2.circlepath")
-                                        }
-                                        Text("切换服务器并处理邀请")
-                                    }
-                                    .font(.caption.weight(.semibold))
-                                }
-                                .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 32, horizontalPadding: 12))
-                                .disabled(isSwitchingOrigin)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(OTTheme.warn.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(OTTheme.warn.opacity(0.28), lineWidth: 1)
-                            )
-                        }
 
                         // Main state card
                         if isLoading {

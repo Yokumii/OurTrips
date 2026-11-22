@@ -30,12 +30,6 @@ struct AuthGateView: View {
     @State private var isSubmitting = false
     @State private var errorMessage: String?
 
-    // Server origin switcher
-    @State private var showServerConfig = false
-    @State private var originDraft = ""
-    @State private var healthStatus: String?
-    @State private var testingHealth = false
-
     var body: some View {
         ZStack {
             // Subtle warm atmospheric gradient echoing Web auth-shell
@@ -86,32 +80,6 @@ struct AuthGateView: View {
                     }
 
                     // Invite Banner / First-Run Hint
-                    if let pending = appState.pendingInvite,
-                       let sourceOrigin = pending.sourceOrigin,
-                       sourceOrigin.lowercased() != appState.serverOrigin.lowercased() {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("邀请链接来自另一台服务器", systemImage: "server.rack")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(OTTheme.warn)
-                            Text("链接服务器：\(sourceOrigin)")
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(OTTheme.inkSecondary)
-                            Button {
-                                Task {
-                                    await appState.switchServerOriginForInvite(sourceOrigin, invite: pending)
-                                }
-                            } label: {
-                                Label("切换至此服务器并加载邀请", systemImage: "arrow.triangle.2.circlepath")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .buttonStyle(OTSecondaryButtonStyle(shape: .capsule, height: 30, horizontalPadding: 12))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(OTTheme.warn.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(OTTheme.warn.opacity(0.28)))
-                    }
-
                     if let invitePreview {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
@@ -233,7 +201,7 @@ struct AuthGateView: View {
                                         .autocorrectionDisabled()
                                         .accessibilityIdentifier("auth.inviteCodeField")
                                         .onChange(of: inviteCode) { _, newVal in
-                                            let extracted = DeepLinkRouter.extractInviteCode(from: newVal)
+                                            let extracted = DeepLinkRouter.extractInviteCode(from: newVal, origin: appState.serverOrigin)
                                             if extracted != newVal {
                                                 inviteCode = extracted
                                                 return
@@ -300,80 +268,6 @@ struct AuthGateView: View {
                     }
                     .otCard(padding: 18, cornerRadius: 22)
 
-                    // Collapsible Server Origin Configurator (Production / Local Dev)
-                    VStack(spacing: 10) {
-                        Button {
-                            withAnimation(.spring(duration: 0.25)) {
-                                showServerConfig.toggle()
-                                originDraft = appState.serverOrigin
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "server.rack")
-                                Text("服务器：\(appState.serverOrigin)")
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Image(systemName: showServerConfig ? "chevron.up" : "chevron.down")
-                            }
-                            .font(.caption.monospaced())
-                            .foregroundStyle(OTTheme.inkSecondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-
-                        if showServerConfig {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("自定义部署地址")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(OTTheme.inkSecondary)
-
-                                TextField(text: $originDraft, prompt: Text(verbatim: "https://trips.yokumi.cn")) {
-                                    EmptyView()
-                                }
-                                    .font(.footnote.monospaced())
-                                    .keyboardType(.URL)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .padding(10)
-                                    .background(OTTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(OTTheme.border))
-
-                                HStack(spacing: 8) {
-                                    Button("生产环境") {
-                                        originDraft = ServerConfig.productionOrigin
-                                    }
-                                    .buttonStyle(.glass)
-                                    .controlSize(.small)
-
-                                    Button("本地开发") {
-                                        originDraft = ServerConfig.localDevOrigin
-                                    }
-                                    .buttonStyle(.glass)
-                                    .controlSize(.small)
-
-                                    Spacer()
-
-                                    Button(testingHealth ? String(localized: "检测中…") : String(localized: "测试并应用")) {
-                                        Task { await applyOrigin() }
-                                    }
-                                    .font(.caption.weight(.semibold))
-                                    .buttonStyle(OTPrimaryButtonStyle(shape: .capsule, height: 30, horizontalPadding: 12))
-                                    .disabled(testingHealth)
-                                }
-
-                                if let healthStatus {
-                                    Text(healthStatus)
-                                        .font(.caption2)
-                                        .foregroundStyle(OTTheme.inkSecondary)
-                                }
-                            }
-                            .otCard(padding: 14, cornerRadius: 16)
-                            .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                        }
-                    }
-
                     Spacer(minLength: 24)
                 }
                 .padding(.horizontal, 20)
@@ -384,7 +278,6 @@ struct AuthGateView: View {
             if !appState.hasUsers {
                 mode = .register
             }
-            originDraft = appState.serverOrigin
             applyPendingInviteIfNeeded(appState.pendingInvite)
         }
         .onChange(of: appState.pendingInvite) { _, nextInvite in
@@ -428,27 +321,6 @@ struct AuthGateView: View {
                 invitePreviewError = error.localizedDescription
             }
             isCheckingInvite = false
-        }
-    }
-
-    private func applyOrigin() async {
-        guard let normalized = ServerConfig.normalizeOrigin(originDraft) else {
-            healthStatus = String(localized: "请输入有效的 http:// 或 https:// 地址")
-            return
-        }
-        testingHealth = true
-        healthStatus = nil
-        defer { testingHealth = false }
-        do {
-            let res = try await appState.api.checkHealth(at: normalized)
-            if res.ok {
-                healthStatus = String(localized: "连接成功，已切换服务器")
-                await appState.switchServerOrigin(normalized)
-            } else {
-                healthStatus = String(localized: "服务响应异常")
-            }
-        } catch {
-            healthStatus = String(localized: "连接失败：\(error.localizedDescription)")
         }
     }
 

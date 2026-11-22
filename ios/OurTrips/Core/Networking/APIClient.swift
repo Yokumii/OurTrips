@@ -30,7 +30,7 @@ enum APIError: LocalizedError, Sendable {
 
 /// Thread-safe OurTrips HTTP API client using Bearer Token authentication.
 actor APIClient {
-    private(set) var origin: String
+    let origin: String
     private(set) var bearerToken: String?
 
     private let session: URLSession
@@ -54,11 +54,6 @@ actor APIClient {
 
         self.encoder = JSONEncoder()
         self.decoder = JSONDecoder()
-    }
-
-    func configure(origin: String, bearerToken: String?) {
-        self.origin = origin
-        self.bearerToken = bearerToken
     }
 
     func setToken(_ token: String?) {
@@ -156,16 +151,7 @@ actor APIClient {
         }
     }
 
-    // MARK: - Health & Auth
-
-    func checkHealth(at customOrigin: String? = nil) async throws -> HealthResponse {
-        let base = customOrigin ?? origin
-        guard let url = URL(string: base + "/api/health") else { throw APIError.invalidURL }
-        var req = URLRequest(url: url)
-        req.httpMethod = "GET"
-        req.timeoutInterval = 10
-        return try await execute(req, notifyUnauthorized: false)
-    }
+    // MARK: - Auth
 
     func me() async throws -> AuthMeResponse {
         try await request(method: "GET", path: "/api/auth/me", notifyUnauthorized: false)

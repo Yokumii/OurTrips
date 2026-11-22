@@ -5,21 +5,17 @@ import Foundation
 struct PendingInviteLink: Identifiable, Equatable, Sendable {
     let id: UUID
     let code: String
-    let sourceOrigin: String?
-    let rawURL: String?
 
-    init(id: UUID = UUID(), code: String, sourceOrigin: String? = nil, rawURL: String? = nil) {
+    init(id: UUID = UUID(), code: String) {
         self.id = id
         self.code = code
-        self.sourceOrigin = sourceOrigin
-        self.rawURL = rawURL
     }
 }
 
 /// Supported incoming deep links aligned with OurTrips Web routes (`/invite/<CODE>`, `/s/<slug>/<view>`).
 enum AppDeepLink: Equatable, Sendable {
     case invite(PendingInviteLink)
-    case space(slug: String, tab: MainTab?, sourceOrigin: String?)
+    case space(slug: String, tab: MainTab?)
 }
 
 /// Pure URL parser for Universal Links, custom `ourtrips://` URLs, and pasted invite links.
@@ -27,7 +23,7 @@ enum DeepLinkRouter {
     static let urlScheme = "ourtrips"
 
     /// Parses an incoming Universal Link or custom `ourtrips://` URL into a structured `AppDeepLink`.
-    static func parse(_ url: URL) -> AppDeepLink? {
+    static func parse(_ url: URL, origin: String) -> AppDeepLink? {
         guard let scheme = url.scheme?.lowercased() else { return nil }
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let queryItems = components?.queryItems ?? []
@@ -42,17 +38,16 @@ enum DeepLinkRouter {
         if scheme == urlScheme {
             let host = url.host?.lowercased() ?? ""
             let pathParts = normalizedPathSegments(from: url)
-            let originParam = queryMap["origin"].flatMap { ServerConfig.normalizeOrigin($0) }
+            // Legacy origin parameters may identify this build's backend, never change it.
+            if let sourceOrigin = queryMap["origin"] {
+                guard ServerConfig.normalizeOrigin(sourceOrigin) == origin else { return nil }
+            }
 
             // ourtrips://invite/<CODE> or ourtrips://invite?code=<CODE>
             if host == "invite" {
                 let rawCode = pathParts.first ?? queryMap["code"] ?? ""
                 if let code = sanitizeInviteCode(rawCode) {
-                    return .invite(PendingInviteLink(
-                        code: code,
-                        sourceOrigin: originParam,
-                        rawURL: url.absoluteString
-                    ))
+                    return .invite(PendingInviteLink(code: code))
                 }
                 return nil
             }
@@ -60,11 +55,7 @@ enum DeepLinkRouter {
             // ourtrips:///invite/<CODE>
             if pathParts.count >= 2 && pathParts[0].lowercased() == "invite" {
                 if let code = sanitizeInviteCode(pathParts[1]) {
-                    return .invite(PendingInviteLink(
-                        code: code,
-                        sourceOrigin: originParam,
-                        rawURL: url.absoluteString
-                    ))
+                    return .invite(PendingInviteLink(code: code))
                 }
                 return nil
             }
@@ -72,7 +63,7 @@ enum DeepLinkRouter {
             // ourtrips://s/<slug>/<tab?>
             if host == "s", let slug = pathParts.first, !slug.isEmpty {
                 let tab = pathParts.count >= 2 ? parseTab(pathParts[1]) : nil
-                return .space(slug: slug, tab: tab, sourceOrigin: originParam)
+                return .space(slug: slug, tab: tab)
             }
 
             // ourtrips:///s/<slug>/<tab?>
@@ -80,7 +71,7 @@ enum DeepLinkRouter {
                 let slug = pathParts[1]
                 guard !slug.isEmpty else { return nil }
                 let tab = pathParts.count >= 3 ? parseTab(pathParts[2]) : nil
-                return .space(slug: slug, tab: tab, sourceOrigin: originParam)
+                return .space(slug: slug, tab: tab)
             }
 
             return nil
@@ -88,16 +79,14 @@ enum DeepLinkRouter {
 
         if scheme == "https" || scheme == "http" {
             let pathParts = normalizedPathSegments(from: url)
-            let origin = originString(from: url)
+            guard let sourceOrigin = originString(from: url),
+                  ServerConfig.normalizeOrigin(sourceOrigin) == origin,
+                  url.user == nil, url.password == nil else { return nil }
 
             // https://<host>/invite/<CODE>
             if pathParts.count >= 2 && pathParts[0].lowercased() == "invite" {
                 if let code = sanitizeInviteCode(pathParts[1]) {
-                    return .invite(PendingInviteLink(
-                        code: code,
-                        sourceOrigin: origin,
-                        rawURL: url.absoluteString
-                    ))
+                    return .invite(PendingInviteLink(code: code))
                 }
                 return nil
             }
@@ -107,7 +96,7 @@ enum DeepLinkRouter {
                 let slug = pathParts[1]
                 guard !slug.isEmpty else { return nil }
                 let tab = pathParts.count >= 3 ? parseTab(pathParts[2]) : nil
-                return .space(slug: slug, tab: tab, sourceOrigin: origin)
+                return .space(slug: slug, tab: tab)
             }
         }
 
@@ -116,12 +105,12 @@ enum DeepLinkRouter {
 
     /// Extracts an invite code whether the user typed `ABCD1234` or pasted a full link
     /// like `https://trips.yokumi.cn/invite/ABCD1234` or `ourtrips://invite/ABCD1234`.
-    static func extractInviteCode(from rawInput: String) -> String {
+    static func extractInviteCode(from rawInput: String, origin: String) -> String {
         let trimmed = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
 
         if let url = URL(string: trimmed),
-           case .invite(let link) = parse(url) {
+           case .invite(let link) = parse(url, origin: origin) {
             return link.code
         }
 
@@ -129,7 +118,7 @@ enum DeepLinkRouter {
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             let range = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
             for match in detector.matches(in: trimmed, options: [], range: range) {
-                if let detectedURL = match.url, case .invite(let link) = parse(detectedURL) {
+                if let detectedURL = match.url, case .invite(let link) = parse(detectedURL, origin: origin) {
                     return link.code
                 }
             }
@@ -139,14 +128,11 @@ enum DeepLinkRouter {
     }
 
     /// Builds a custom-scheme invite URL suitable for in-app fallback buttons or local testing.
-    static func customSchemeInviteURL(code: String, origin: String? = nil) -> URL? {
+    static func customSchemeInviteURL(code: String) -> URL? {
         var comps = URLComponents()
         comps.scheme = urlScheme
         comps.host = "invite"
         comps.path = "/\(code)"
-        if let origin, origin != ServerConfig.productionOrigin {
-            comps.queryItems = [URLQueryItem(name: "origin", value: origin)]
-        }
         return comps.url
     }
 

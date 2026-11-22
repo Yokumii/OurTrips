@@ -107,7 +107,7 @@ final class AppState {
     let api: APIClient
 
     // Server & Auth
-    var serverOrigin: String
+    let serverOrigin: String
     var isBooting = true
     var user: UserDTO?
     var spaces: [SpaceDTO] = []
@@ -123,7 +123,7 @@ final class AppState {
     var isSyncingRoutes = false
     var isSeedingDemo = false
 
-    /// Increments on every space switch / logout / server switch so per-tab view state resets atomically.
+    /// Increments on every space switch / logout so per-tab view state resets atomically.
     var spaceSessionRevision = 0
     private var spaceSwitchGeneration = 0
     private var refreshGeneration = 0
@@ -281,7 +281,7 @@ final class AppState {
         #else
         token = KeychainStore.loadToken(for: serverOrigin)
         #endif
-        await api.configure(origin: serverOrigin, bearerToken: token)
+        await api.setToken(token)
 
         do {
             let me = try await api.me()
@@ -317,7 +317,7 @@ final class AppState {
 
         #if DEBUG
         if deferredDeepLink == nil, let testURL = UITestSupport.initialOpenURL {
-            if let parsed = DeepLinkRouter.parse(testURL) {
+            if let parsed = DeepLinkRouter.parse(testURL, origin: serverOrigin) {
                 deferredDeepLink = parsed
             }
         }
@@ -327,18 +327,6 @@ final class AppState {
             deferredDeepLink = nil
             await applyDeepLink(link)
         }
-    }
-
-    func switchServerOrigin(_ newOrigin: String) async {
-        guard let normalized = ServerConfig.normalizeOrigin(newOrigin) else { return }
-        abandonActiveMomentDraft()
-        dismissAllModals()
-        ServerConfig.currentOrigin = normalized
-        serverOrigin = normalized
-        user = nil
-        spaces = []
-        clearActiveSpaceState()
-        await boot()
     }
 
     func completeAuthentication(
@@ -845,7 +833,7 @@ final class AppState {
     // MARK: - Deep Link & Invite Handling (Universal Links + Custom URL Scheme)
 
     func handleIncomingURL(_ url: URL) {
-        guard let link = DeepLinkRouter.parse(url) else { return }
+        guard let link = DeepLinkRouter.parse(url, origin: serverOrigin) else { return }
         if isBooting {
             deferredDeepLink = link
             return
@@ -866,7 +854,7 @@ final class AppState {
                 incomingInviteSheet = invite
             }
 
-        case .space(let slug, let tab, _):
+        case .space(let slug, let tab):
             guard user != nil else { return }
             if spaces.contains(where: { $0.slug == slug }) {
                 await selectSpace(slug: slug)
@@ -881,17 +869,6 @@ final class AppState {
 
     func clearPendingInvite() {
         pendingInvite = nil
-    }
-
-    func switchServerOriginForInvite(_ newOrigin: String, invite: PendingInviteLink) async {
-        guard let normalized = ServerConfig.normalizeOrigin(newOrigin) else { return }
-        let refreshedInvite = PendingInviteLink(
-            code: invite.code,
-            sourceOrigin: normalized,
-            rawURL: invite.rawURL
-        )
-        deferredDeepLink = .invite(refreshedInvite)
-        await switchServerOrigin(normalized)
     }
 
     func showToast(_ message: String) {

@@ -8,6 +8,7 @@ dist/
 *.log
 ios/DerivedData/
 ios/build/
+ios/Config/Backend.local.xcconfig
 ios/**/xcuserdata/
 ios/**/*.xcworkspace/xcuserdata/
 

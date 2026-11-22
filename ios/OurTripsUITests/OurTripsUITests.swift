@@ -27,6 +27,8 @@ final class OurTripsUITests: XCTestCase {
 
         let emailField = app.textFields["auth.emailField"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 8), "Expected AuthGate email field when logged out")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '服务器：'")).firstMatch.exists)
+        XCTAssertFalse(app.textFields["服务器地址"].exists)
         emailField.tap()
         emailField.typeText("aming@example.com")
 
@@ -586,5 +588,52 @@ final class OurTripsUITests: XCTestCase {
         let switcher = app.buttons["spaceSwitcher.menu"]
         XCTAssertTrue(switcher.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["川西自驾小队"].waitForExistence(timeout: 8))
+    }
+
+    func testAccountSettingsHideServerConfigurationAndAllowLogout() {
+        let app = launchApp()
+        let switcher = app.buttons["spaceSwitcher.menu"]
+        XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+        switcher.tap()
+        app.buttons["新建组织空间"].tap()
+
+        XCTAssertTrue(app.navigationBars["空间与设置"].waitForExistence(timeout: 5))
+        let logout = app.buttons["退出登录"]
+        app.swipeUp()
+        XCTAssertTrue(logout.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["当前账号"].exists)
+        XCTAssertFalse(app.textFields["服务器地址"].exists)
+        XCTAssertFalse(app.staticTexts["服务器与账号"].exists)
+        XCTAssertFalse(app.buttons["切换"].exists)
+        logout.tap()
+        XCTAssertTrue(app.textFields["auth.emailField"].waitForExistence(timeout: 8))
+    }
+
+    func testInviteFromAnotherBackendIsRejected() {
+        let app = launchApp(extraArguments: ["-UITestOpenURL", "https://other.example.com/invite/ROAD2026"])
+        XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["受邀加入空间"].exists)
+        XCTAssertFalse(app.buttons["inviteSheet.acceptButton"].exists)
+    }
+
+    func testCustomSchemeCannotSwitchBackend() {
+        let app = launchApp(extraArguments: [
+            "-UITestLoggedOut", "-UITestOpenURL",
+            "ourtrips://invite/ROAD2026?origin=https%3A%2F%2Fother.example.com",
+        ])
+        XCTAssertTrue(app.textFields["auth.emailField"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.textFields["auth.inviteCodeField"].exists)
+        XCTAssertFalse(app.staticTexts["受邀加入「川西自驾小队」"].exists)
+    }
+
+    func testLegacyInviteForConfiguredBackendStillWorks() {
+        let app = launchApp(extraArguments: [
+            "-UITestLoggedOut", "-UITestOpenURL",
+            "ourtrips://invite/ROAD2026?origin=https%3A%2F%2Fuitest.ourtrips.local%3A443%2F",
+        ])
+        let inviteField = app.textFields["auth.inviteCodeField"]
+        XCTAssertTrue(inviteField.waitForExistence(timeout: 8))
+        XCTAssertEqual(inviteField.value as? String, "ROAD2026")
+        XCTAssertTrue(app.staticTexts["受邀加入「川西自驾小队」"].waitForExistence(timeout: 8))
     }
 }

@@ -10,8 +10,24 @@
 ## 快速运行
 
 1. 使用 Xcode 打开 [`OurTrips.xcodeproj`](./OurTrips.xcodeproj)。
-2. 选择任意 iPhone 模拟器或真机，直接 `Cmd + R` 运行。
-3. 默认连接生产域名 `https://trips.yokumi.cn`；如需连接本地开发的 Worker，可在登录页底部或「空间与设置」中一键切换为 `http://localhost:5173`（或自定义地址）。
+2. 复制 [`Config/Backend.local.xcconfig.example`](./Config/Backend.local.xcconfig.example) 为 `Config/Backend.local.xcconfig`，设置 `OURTRIPS_API_ORIGIN`。本地配置已加入 Git 忽略规则。
+3. 选择任意 iPhone 模拟器或真机，`Cmd + R` 运行。
+
+后端地址仅在构建阶段注入，登录页与设置中不再显示或提供修改入口，升级后也不再读取旧的本地服务器地址。未配置地址会直接导致构建失败，没有默认服务器回退。Release 必须使用 HTTPS；Debug 可使用 `http://localhost:5173`，真机调试时改为设备可访问的开发机地址。
+
+本地 `.xcconfig` 中的 URL 必须使用 `https:/$()/example.com` 写法，避免 `//` 被识别为注释。命令行与 CI 则传入普通 URL：
+
+```sh
+export OURTRIPS_API_ORIGIN='https://trips.yokumi.cn'
+xcodebuild archive \
+  -project ios/OurTrips.xcodeproj \
+  -scheme OurTrips \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  OURTRIPS_API_ORIGIN="$OURTRIPS_API_ORIGIN"
+```
+
+构建参数会写入 App 的 `Info.plist`，属于公开客户端配置，不能用于存放密钥。地址仍可从安装包或网络请求获知；访问控制依赖服务端认证与授权。
 
 ## Mapbox Maps SDK v11（3D 地图）
 
@@ -38,6 +54,7 @@
 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 中添加：
 
 - `MAPBOX_DOWNLOADS_TOKEN`：具有 **Downloads:Read** 权限的 Mapbox Secret Token（`sk.xxx`），用于下载 SDK 二进制依赖。缺少此 Secret 时构建会明确失败。
+- `OURTRIPS_API_ORIGIN`：后端 HTTPS origin，例如 `https://trips.yokumi.cn`，不含路径、账号密码、查询参数或片段。缺少此 Secret 时构建会明确失败，并通过 Xcode 构建参数注入 App。
 
 无需 Apple 开发者证书、描述文件或 App Store Connect 凭据。发布使用 GitHub 自动提供的 `GITHUB_TOKEN`，仅发布 job 申请 `contents: write` 权限。
 
@@ -68,7 +85,7 @@ git push origin v1.0.0
 - `Core/Geo/`：`GeoMath.swift`、`ChinaCalendar.swift`（2023–2026 法定节假日与调休）、`CityRegionsStore.swift`（内置 `cities.json` 与城市迷雾计算）。
 - `Core/State/`：`AppState.swift` 全局状态与跨 Tab 联动导航。
 - `Features/`：
-  - `Auth/`：登录、注册、邀请码预览与服务器切换。
+  - `Auth/`：登录、注册与邀请码预览。
   - `Root/`：iOS 26 原生 Liquid Glass 4 Tab 主壳与空间切换胶囊。
   - `Map/`：Mapbox v11 视图、WGS-84 矢量足迹地图、照片相框 Pin、多档位可拖拽玻璃详情 Sheet，以及旅程回放（标准卡片 / 沉浸放映）与本地 H.264 MP4 视频导出（支持 9:16 竖屏安全区 / 16:9 横屏、视频章节目录与一键存相册/分享）。
   - `Trips/`：按年份分组的旅程列表、气泡时间流详情（图文记录 + 账单）与地点详情。
@@ -78,5 +95,5 @@ git push origin v1.0.0
 
 ## 邀请链接（URL Scheme 与 Universal Links）
 
-- **自定义 URL Scheme**：内置 `ourtrips://`，支持 `ourtrips://invite/<CODE>`（及 `?origin=https://...`）直接唤起 App 进入受邀加入流程，同时支持在邀请码输入框直接粘贴完整邀请链接自动提取邀请码。
+- **自定义 URL Scheme**：内置 `ourtrips://`，支持 `ourtrips://invite/<CODE>` 直接唤起 App 进入受邀加入流程，同时支持在邀请码输入框直接粘贴当前后端的完整邀请链接自动提取邀请码。历史链接中的 `origin` 参数必须与构建配置一致，外部链接不能切换后端；其他后端的邀请和空间链接不予处理。
 - **Universal Links**：工程已配置 `OurTrips.entitlements`（`applinks:trips.yokumi.cn`）与 `onOpenURL` / `onContinueUserActivity` 监听，并由 Worker 在 `/.well-known/apple-app-site-association` 暴露 AASA（需在 Cloudflare Worker 环境变量配置 `APPLE_TEAM_ID` 或 `APPLE_APP_ID`）。若使用个人免费 Apple ID 真机调试，可在 Xcode 的 Signing & Capabilities 中临时移除 Associated Domains，仍可通过 `ourtrips://invite/<CODE>` 正常使用。

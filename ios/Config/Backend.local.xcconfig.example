@@ -1,0 +1,4 @@
+// Copy to Backend.local.xcconfig. $() keeps // from starting an xcconfig comment.
+OURTRIPS_API_ORIGIN = https:/$()/trips.yokumi.cn
+// Debug-only local development example:
+// OURTRIPS_API_ORIGIN = http:/$()/localhost:5173

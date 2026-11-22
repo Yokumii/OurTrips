@@ -33,9 +33,6 @@ struct SpaceSettingsSheet: View {
     @State private var joinCode = ""
     @State private var joiningOrg = false
 
-    // Server origin
-    @State private var originDraft = ""
-
     @State private var feedbackMessage: String? = nil
     @State private var errorMessage: String? = nil
 
@@ -301,7 +298,7 @@ struct SpaceSettingsSheet: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .onChange(of: joinCode) { _, newVal in
-                        let extracted = DeepLinkRouter.extractInviteCode(from: newVal)
+                        let extracted = DeepLinkRouter.extractInviteCode(from: newVal, origin: appState.serverOrigin)
                         if extracted != newVal {
                             joinCode = extracted
                         }
@@ -314,25 +311,10 @@ struct SpaceSettingsSheet: View {
         }
         .otFormSurfaceRow()
 
-        Section("服务器与账号") {
+        Section("账号") {
             if let user = appState.user {
                 LabeledContent("当前账号", value: "\(user.name) (\(user.email))")
             }
-            HStack {
-                TextField("服务器地址", text: $originDraft)
-                    .font(.footnote.monospaced())
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("切换") {
-                    Task {
-                        await appState.switchServerOrigin(originDraft)
-                        dismiss()
-                    }
-                }
-                .disabled(originDraft.trimmingCharacters(in: .whitespaces) == appState.serverOrigin)
-            }
-
             Button("退出登录", role: .destructive) {
                 Task {
                     await appState.logout()
@@ -349,7 +331,6 @@ struct SpaceSettingsSheet: View {
             spaceDesc = s.description
             mapboxToken = s.mapboxToken ?? ""
         }
-        originDraft = appState.serverOrigin
     }
 
     private func saveSpaceSettings(slug: String) async {
