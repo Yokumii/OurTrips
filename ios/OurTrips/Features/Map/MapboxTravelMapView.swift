@@ -4,7 +4,7 @@ import UIKit
 
 #if canImport(MapboxMaps)
 import MapboxCommon
-import MapboxMaps
+@_spi(Restricted) import MapboxMaps
 #endif
 
 /// Mapbox Maps SDK v11 SwiftUI map view aligned with OurTrips Web (`TripMapHost` / `trip-map`):
@@ -181,6 +181,16 @@ struct MapboxTravelMapView: View {
         moments.filter { $0.placeId == placeId }.count
     }
 
+    private var ornamentOptions: OrnamentOptions {
+        var attribution = AttributionButtonOptions()
+        attribution.visibility = .hidden
+        return OrnamentOptions(
+            scaleBar: ScaleBarViewOptions(margins: CGPoint(x: 14, y: 58)),
+            compass: CompassViewOptions(margins: CGPoint(x: 14, y: 58)),
+            attributionButton: attribution
+        )
+    }
+
     var body: some View {
         let _ = {
             Self.configureLocalizationIfNeeded()
@@ -268,6 +278,7 @@ struct MapboxTravelMapView: View {
                     }
                 }
                 .mapStyle(resolvedMapStyle)
+                .ornamentOptions(ornamentOptions)
                 .gestureHandlers(MapGestureHandlers(
                     onBegin: { gesture in
                         if gesture == .pitch {

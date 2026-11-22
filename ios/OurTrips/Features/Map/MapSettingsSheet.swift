@@ -12,6 +12,7 @@ import SwiftUI
 struct MapSettingsSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("MGLMapboxMetricsEnabled") private var mapboxTelemetryEnabled: Bool = true
 
     let useMapboxEngine: Bool
     let fogResult: FogOfWarResult
@@ -274,6 +275,42 @@ struct MapSettingsSheet: View {
                         }
                         .otCard(padding: 0, cornerRadius: 16)
                     }
+
+                    // 10. Mapbox 地图归属与隐私 (Replaces hidden map canvas attribution button)
+                    if useMapboxEngine {
+                        sectionBlock(title: String(localized: "地图归属与隐私")) {
+                            VStack(spacing: 0) {
+                                settingToggleRow(
+                                    title: String(localized: "Mapbox 遥测数据"),
+                                    hint: String(localized: "帮助改进 Mapbox 地图数据，可随时关闭"),
+                                    isOn: $mapboxTelemetryEnabled,
+                                    isDisabled: false
+                                )
+                                rowDivider
+                                externalLinkRow(
+                                    title: String(localized: "改进此地图"),
+                                    url: URL(string: "https://www.mapbox.com/map-feedback/")!
+                                )
+                                rowDivider
+                                externalLinkRow(
+                                    title: String(localized: "Mapbox 隐私政策"),
+                                    url: URL(string: "https://www.mapbox.com/legal/privacy#product-privacy-policy")!
+                                )
+                            }
+                            .otCard(padding: 0, cornerRadius: 16)
+
+                            HStack(spacing: 6) {
+                                Link("© Mapbox", destination: URL(string: "https://www.mapbox.com/about/maps/")!)
+                                Text("·")
+                                Link("© OpenStreetMap", destination: URL(string: "https://www.openstreetmap.org/copyright/")!)
+                                Spacer()
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(OTTheme.inkTertiary)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 2)
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -471,5 +508,23 @@ struct MapSettingsSheet: View {
         .buttonStyle(.plain)
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.45 : 1)
+    }
+
+    private func externalLinkRow(title: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(OTTheme.ink)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(OTTheme.inkTertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

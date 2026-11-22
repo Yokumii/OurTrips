@@ -451,6 +451,26 @@
         }
       }
     },
+    "Mapbox 遥测数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapbox Telemetry"
+          }
+        }
+      }
+    },
+    "Mapbox 隐私政策" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapbox Privacy Policy"
+          }
+        }
+      }
+    },
     "OurTrips · %@ 年度回顾" : {
       "localizations" : {
         "en" : {
@@ -1451,6 +1471,16 @@
         }
       }
     },
+    "地图归属与隐私" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map Attribution & Privacy"
+          }
+        }
+      }
+    },
     "地图截图生成失败" : {
       "localizations" : {
         "en" : {
@@ -1951,6 +1981,16 @@
         }
       }
     },
+    "帮助改进 Mapbox 地图数据，可随时关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helps improve Mapbox map data; can be disabled anytime"
+          }
+        }
+      }
+    },
     "平面" : {
       "localizations" : {
         "en" : {
@@ -2267,6 +2307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type"
+          }
+        }
+      }
+    },
+    "改进此地图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Improve This Map"
           }
         }
       }

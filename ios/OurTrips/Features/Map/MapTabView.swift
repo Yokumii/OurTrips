@@ -423,6 +423,7 @@ struct MapTabView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(OTTheme.ink)
                             .frame(width: 40, height: 40)
+                            .contentShape(.circle)
                             .glassEffect(.regular.interactive(), in: .circle)
                     }
                     .buttonStyle(.plain)
@@ -451,6 +452,7 @@ struct MapTabView: View {
                             }
                         }
                         .frame(width: 40, height: 40)
+                        .contentShape(.circle)
                         .glassEffect(.regular.interactive(), in: .circle)
                     }
                     .buttonStyle(.plain)
@@ -468,6 +470,7 @@ struct MapTabView: View {
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(OTTheme.ink)
                             .frame(width: 40, height: 40)
+                            .contentShape(.circle)
                             .glassEffect(.regular.interactive(), in: .circle)
                     }
                     .buttonStyle(.plain)
@@ -488,6 +491,7 @@ struct MapTabView: View {
                             }
                         }
                         .frame(width: 40, height: 40)
+                        .contentShape(.circle)
                         .glassEffect(.regular.interactive(), in: .circle)
                     }
                     .buttonStyle(.plain)
