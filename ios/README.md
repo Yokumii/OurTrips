@@ -29,6 +29,40 @@ xcodebuild archive \
 
 构建参数会写入 App 的 `Info.plist`，属于公开客户端配置，不能用于存放密钥。地址仍可从安装包或网络请求获知；访问控制依赖服务端认证与授权。
 
+## 本地 UI 测试与资源占用
+
+本地 Debug 的 Swift 编译默认限制为 2 个并发任务，共享 Scheme 中的 UI 测试串行执行，自动屏幕采集使用截图而非持续录屏。使用以下入口还能限制 Xcode 构建并发，并将编译与模拟器启动分开：
+
+```sh
+# 增量构建后串行执行 UI 测试
+bash ios/scripts/test-ios.sh
+
+# 只执行相关用例
+bash ios/scripts/test-ios.sh \
+  -only-testing:OurTripsUITests/OurTripsUITests/testAuthLoginFlow
+
+# 代码未变化时，复用上次测试构建，直接运行用例
+bash ios/scripts/test-ios.sh --skip-build \
+  -only-testing:OurTripsUITests/OurTripsUITests/testAuthLoginFlow
+
+# 更低的编译峰值；代价是构建更慢
+IOS_BUILD_JOBS=1 bash ios/scripts/test-ios.sh
+
+# 连续调试时保留模拟器，下一次调用优先复用它，减少反复冷启动
+bash ios/scripts/test-ios.sh --keep-simulator \
+  -only-testing:OurTripsUITests/OurTripsUITests/testAuthLoginFlow
+bash ios/scripts/test-ios.sh --skip-build --keep-simulator \
+  -only-testing:OurTripsUITests/OurTripsUITests/testAccountSettingsHideServerConfigurationAndAllowLogout
+```
+
+脚本固定复用 `ios/DerivedData/UITests` 增量缓存，一次只允许一个脚本实例运行，测试结果保存在 `ios/build/*.xcresult`。默认优先复用已启动的 iPhone 模拟器，否则选择最近使用过的设备；也可用 `IOS_TEST_DEVICE_ID` 指定 UDID。脚本会等待设备完全启动后再执行测试。
+
+默认情况下，脚本启动的模拟器在测试完成或失败后自动关闭，原本已启动的模拟器保持运行。`--keep-simulator` 适合连续调试：设备会继续占用内存，但后续测试可避免重启系统服务。调试结束后，使用输出中的 `xcrun simctl shutdown <UDID>` 关闭保留的设备。脚本选项应放在 `xcodebuild` 测试过滤参数之前；多个相关用例可在同一次调用中传入多个 `-only-testing:`，共用一次启动。
+
+截图模式保留测试现场截图，测试报告不再提供自动录制的完整视频。排查动画、手势等时序问题时，可在 Xcode Scheme 的 Test Options 中临时切回录屏。脚本不会关闭 Siri、Spotlight 等系统服务，也不会改动全局模拟器设置。
+
+`--skip-build` 仅适用于源码、依赖及构建配置均未变化的情况，首次运行必须先构建。不要同时运行 Release 归档和本地 UI 测试，也不要为每次测试新建 DerivedData 目录或清空缓存。直接使用 Xcode 时，可用 `OURTRIPS_SWIFT_JOBS` Build Setting 调整 Debug 的 Swift 并发数。
+
 ## Mapbox Maps SDK v11（3D 地图）
 
 工程已通过 Swift Package Manager 接入 **Mapbox Maps SDK v11**，依赖版本记录在 `OurTrips.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` 中。首次构建前配置下载凭据：

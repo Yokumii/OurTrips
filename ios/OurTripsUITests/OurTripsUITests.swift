@@ -592,10 +592,12 @@ final class OurTripsUITests: XCTestCase {
 
     func testAccountSettingsHideServerConfigurationAndAllowLogout() {
         let app = launchApp()
-        let switcher = app.buttons["spaceSwitcher.menu"]
-        XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+        let switcher = app.descendants(matching: .any).matching(identifier: "spaceSwitcher.menu").firstMatch
+        XCTAssertTrue(waitUntilHittable(switcher, timeout: 10))
         switcher.tap()
-        app.buttons["新建组织空间"].tap()
+        let createOrganization = app.buttons["新建组织空间"]
+        XCTAssertTrue(waitUntilHittable(createOrganization, timeout: 8))
+        createOrganization.tap()
 
         XCTAssertTrue(app.navigationBars["空间与设置"].waitForExistence(timeout: 5))
         let logout = app.buttons["退出登录"]
