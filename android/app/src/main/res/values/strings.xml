@@ -12,4 +12,34 @@
     <string name="error_http">请求失败（HTTP %1$d）</string>
     <string name="toast_session_expired">登录状态已过期，请重新登录</string>
     <string name="toast_lost_space_access">已失去原空间访问权限，已切换至「%1$s」</string>
+
+    <!-- 启动闪屏 -->
+    <string name="launch_tagline">共享旅行地图</string>
+    <string name="launch_syncing">正在同步旅行空间…</string>
+
+    <!-- 登录 -->
+    <string name="auth_tagline">私密多人共享旅行地图。记录个人足迹，或与家人、朋友共建专属组织的旅程与回忆。</string>
+    <string name="auth_email_label">邮箱</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">密码</string>
+    <string name="auth_password_placeholder">输入密码</string>
+    <string name="auth_login_button">登录</string>
+    <string name="auth_submitting">处理中…</string>
+    <string name="auth_first_run_title">首次初始化</string>
+    <string name="auth_first_run_body">创建第一个账号后将自动生成你的个人旅行空间，随后可随时新建多人组织并邀请成员。</string>
+
+    <!-- 主界面外壳 -->
+    <string name="main_sign_out">退出登录</string>
+    <string name="main_loading_space">正在加载空间…</string>
+    <string name="main_retry">重试</string>
+    <string name="tab_map">地图</string>
+    <string name="tab_trips">旅程</string>
+    <string name="tab_calendar">日历</string>
+    <string name="tab_review">回顾</string>
+
+    <!-- Tab 外壳展示的真实数据摘要 -->
+    <string name="map_tab_summary">%1$d 个地点 · %2$d 条旅程</string>
+    <string name="trips_tab_summary">共 %1$d 条旅程</string>
+    <string name="calendar_tab_summary">覆盖 %1$d 个年份</string>
+    <string name="review_tab_summary">共 %1$d 条时刻</string>
 </resources>

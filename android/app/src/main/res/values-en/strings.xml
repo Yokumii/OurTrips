@@ -12,4 +12,34 @@
     <string name="error_http">Request failed (HTTP %1$d)</string>
     <string name="toast_session_expired">Session expired. Please sign in again.</string>
     <string name="toast_lost_space_access">Lost access to previous space, switched to \"%1$s\"</string>
+
+    <!-- Launch splash -->
+    <string name="launch_tagline">Shared Travel Map</string>
+    <string name="launch_syncing">Syncing travel spaces…</string>
+
+    <!-- Sign-in -->
+    <string name="auth_tagline">Private shared travel map. Track personal footprints or co-author trips and memories with family and friends.</string>
+    <string name="auth_email_label">Email</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_password_placeholder">Enter password</string>
+    <string name="auth_login_button">Sign In</string>
+    <string name="auth_submitting">Working…</string>
+    <string name="auth_first_run_title">Initial Setup</string>
+    <string name="auth_first_run_body">Creating the first account sets up your personal travel space. You can create shared group spaces and invite others anytime.</string>
+
+    <!-- Main shell -->
+    <string name="main_sign_out">Sign Out</string>
+    <string name="main_loading_space">Loading space…</string>
+    <string name="main_retry">Retry</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_trips">Trips</string>
+    <string name="tab_calendar">Calendar</string>
+    <string name="tab_review">Review</string>
+
+    <!-- Live data summaries shown by the tab shells -->
+    <string name="map_tab_summary">%1$d places · %2$d trips</string>
+    <string name="trips_tab_summary">%1$d trips in total</string>
+    <string name="calendar_tab_summary">Covering %1$d years</string>
+    <string name="review_tab_summary">%1$d moments in total</string>
 </resources>

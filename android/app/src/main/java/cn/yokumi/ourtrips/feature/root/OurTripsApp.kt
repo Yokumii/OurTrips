@@ -1,48 +1,142 @@
 package cn.yokumi.ourtrips.feature.root
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
+import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.state.ActiveSpaceState
+import cn.yokumi.ourtrips.core.state.SessionState
+import cn.yokumi.ourtrips.feature.auth.AuthScreen
+import cn.yokumi.ourtrips.feature.auth.AuthViewModel
+import kotlinx.coroutines.flow.Flow
 
-/** 根组合函数；各屏幕和导航图随着 iOS 功能的迁移逐步挂到这里。 */
+/**
+ * 应用根界面：收集会话与空间状态，推导当前阶段并同步到根导航图，全局提示转成 Snackbar。
+ * 本入口持有 Hilt 的 [RootViewModel]，可直接在 Activity 的 setContent 里使用。
+ */
 @Composable
-fun OurTripsApp(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+fun OurTripsApp(modifier: Modifier = Modifier, viewModel: RootViewModel = hiltViewModel()) {
+    val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
+    val spaceState by viewModel.spaceState.collectAsStateWithLifecycle()
+    val sessionRevision by viewModel.sessionRevision.collectAsStateWithLifecycle()
+
+    OurTripsRoot(
+        sessionState = sessionState,
+        spaceState = spaceState,
+        sessionRevision = sessionRevision,
+        messages = viewModel.messages,
+        onRetrySpace = viewModel::retrySpaceLoad,
+        onLogout = viewModel::logout,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 纯 UI 的根界面：所有状态与动作都由参数传入，便于预览和测试。
+ */
+@Composable
+internal fun OurTripsRoot(
+    sessionState: SessionState,
+    spaceState: ActiveSpaceState,
+    sessionRevision: Int,
+    messages: Flow<AppMessage>,
+    onRetrySpace: () -> Unit,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+    // 登录页的内容槽：默认用 Hilt 接线的 AuthViewModel；测试环境没有 Hilt 宿主，可传入替身。
+    authContent: @Composable () -> Unit = {
+        val viewModel: AuthViewModel = hiltViewModel()
+        val authState by viewModel.uiState.collectAsStateWithLifecycle()
+        AuthScreen(
+            session = sessionState,
+            isSubmitting = authState.isSubmitting,
+            error = authState.error ?: sessionState.bootError,
+            onLogin = viewModel::login,
+        )
+    },
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentPhase = backStackEntry?.let(::phaseOf)
+    val desiredPhase = rootPhaseFor(sessionState, sessionRevision)
+
+    LaunchedEffect(desiredPhase, currentPhase) {
+        if (currentPhase != null && desiredPhase != currentPhase) {
+            navController.navigate(desiredPhase.destination()) {
+                // 每个阶段独占返回栈：主界面上按返回键直接退出应用，而不是回到闪屏。
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    LaunchedEffect(messages) {
+        messages.collect { message ->
+            snackbarHostState.showSnackbar(
+                message = message.resolve(context),
+                duration = SnackbarDuration.Short,
             )
         }
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-private fun OurTripsAppLightPreview() {
-    OurTripsTheme {
-        OurTripsApp()
+    // 外层只承担全局 Snackbar；窗口边距由内部界面各自处理（顶栏/底栏/imePadding）。
+    Box(modifier = modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = LaunchRoute,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            composable<LaunchRoute> {
+                LaunchScreen()
+            }
+            composable<AuthRoute> {
+                authContent()
+            }
+            composable<MainRoute> {
+                // 路由参数（会话代序）变化时导航会重建本条目，MainShell 及其内部各 Tab 的状态随之重置。
+                MainShell(
+                    space = spaceState,
+                    onLogout = onLogout,
+                    onRetrySpace = onRetrySpace,
+                )
+            }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun OurTripsAppDarkPreview() {
-    OurTripsTheme {
-        OurTripsApp()
-    }
+private fun RootPhase.destination(): Any = when (this) {
+    RootPhase.Launch -> LaunchRoute
+    RootPhase.Auth -> AuthRoute
+    is RootPhase.Main -> MainRoute(revision)
+}
+
+private fun phaseOf(entry: NavBackStackEntry): RootPhase? = when {
+    entry.destination.hasRoute<LaunchRoute>() -> RootPhase.Launch
+    entry.destination.hasRoute<AuthRoute>() -> RootPhase.Auth
+    entry.destination.hasRoute<MainRoute>() -> RootPhase.Main(entry.toRoute<MainRoute>().revision)
+    else -> null
 }
