@@ -8,6 +8,8 @@ import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.common.IoDispatcher
 import cn.yokumi.ourtrips.core.common.MainDispatcher
 import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
+import cn.yokumi.ourtrips.core.media.AvatarCacheDirectory
+import cn.yokumi.ourtrips.core.media.MediaCacheDirectory
 import cn.yokumi.ourtrips.core.network.OurTripsJson
 import dagger.Module
 import dagger.Provides
@@ -53,4 +55,16 @@ object AppModule {
         json = json,
         io = io,
     )
+
+    @Provides
+    @Singleton
+    @MediaCacheDirectory
+    fun provideMediaBaseDirectory(@ApplicationContext context: Context): File =
+        File(context.cacheDir, "OurTripsMedia")
+
+    @Provides
+    @Singleton
+    @AvatarCacheDirectory
+    fun provideAvatarBaseDirectory(@ApplicationContext context: Context): File =
+        File(context.cacheDir, "OurTripsAvatars")
 }

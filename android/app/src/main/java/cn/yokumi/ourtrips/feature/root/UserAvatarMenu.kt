@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.feature.root
 
 import android.content.res.Configuration
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,13 +17,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,12 +38,13 @@ import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.parseHexColor
+import cn.yokumi.ourtrips.core.media.rememberAvatarMediaLoader
 import cn.yokumi.ourtrips.core.model.UserDTO
 
 /**
  * 顶栏的用户菜单，对齐 iOS 的 UserAvatarMenu：
- * 头像现阶段用"首字母 + 账号主题色"圆形（认证图片加载随 core/media 迁移后接入），
- * 菜单包括账号信息与退出登录。
+ * 头像优先用 QQ 邮箱对应的真实头像，
+ * 非 QQ 邮箱或加载失败时退回"首字母 + 账号主题色"。
  * iOS 菜单里的"创建新旅程/记一笔花销/空间与账号设置"随对应功能迁移后再加入。
  */
 @Composable
@@ -52,6 +58,7 @@ internal fun UserAvatarMenu(
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         AvatarBadge(
             name = user.name,
+            email = user.email,
             avatarColorHex = user.avatarColor,
             onClick = { expanded = true },
         )
@@ -86,10 +93,11 @@ internal fun UserAvatarMenu(
     }
 }
 
-/** 圆形头像徽章：账号主题色圆底压首字母；名字为空时显示问号。 */
+/** 圆形头像徽章：QQ 头像优先，否则账号主题色圆底压首字母；名字为空时显示问号。 */
 @Composable
 private fun AvatarBadge(
     name: String,
+    email: String,
     avatarColorHex: String,
     onClick: () -> Unit,
 ) {
@@ -99,6 +107,13 @@ private fun AvatarBadge(
         fallback = MaterialTheme.colorScheme.primary,
     )
     val openDescription = stringResource(R.string.user_menu_open)
+    val avatarLoader = rememberAvatarMediaLoader()
+    var avatar by remember(email) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(email) {
+        avatar = avatarLoader.load(email = email)
+    }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -108,13 +123,25 @@ private fun AvatarBadge(
             .background(background, CircleShape)
             .semantics { contentDescription = openDescription },
     ) {
-        Text(
-            text = initial.ifEmpty { "?" },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
+        val bitmap = avatar
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(CircleShape),
+            )
+        } else {
+            Text(
+                text = initial.ifEmpty { "?" },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

@@ -6,12 +6,16 @@ import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
+import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
 import cn.yokumi.ourtrips.core.network.OurTripsJson
 import cn.yokumi.ourtrips.core.state.ActiveSpaceEvent
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.state.SessionEvent
 import cn.yokumi.ourtrips.core.state.SessionManager
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -48,16 +52,25 @@ class StateTestHarness(
         lastSpaceStore = lastSpaceStore,
     )
 
+    // 媒体加载器走真实实现（内存/磁盘缓存），网络层用空 Mock：夹具内不会真正下载媒体。
+    val mediaLoader = AuthenticatedMediaLoader(
+        baseDirectory = File(cacheDirectory, "media"),
+        client = HttpClient(MockEngine { respondOk("") }),
+        io = dispatcher,
+    )
+
     val activeSpaceStore = ActiveSpaceStore(
         spaceRepository = spaceRepository,
         lastSpaceStore = lastSpaceStore,
         appMessages = appMessages,
+        mediaLoader = mediaLoader,
     )
     val sessionManager = SessionManager(
         authRepository = authRepository,
         spaceRepository = spaceRepository,
         activeSpaceStore = activeSpaceStore,
         appMessages = appMessages,
+        mediaLoader = mediaLoader,
         scope = scope.backgroundScope,
     )
 

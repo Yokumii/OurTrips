@@ -4,8 +4,10 @@ import androidx.annotation.MainThread
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.common.ApplicationScope
+import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
+import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiError
@@ -56,6 +58,7 @@ class SessionManager @Inject constructor(
     private val spaceRepository: SpaceRepository,
     private val activeSpaceStore: ActiveSpaceStore,
     private val appMessages: AppMessages,
+    private val mediaLoader: AuthenticatedMediaLoader,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(SessionState())
@@ -76,6 +79,7 @@ class SessionManager @Inject constructor(
 
     init {
         authRepository.setUnauthorizedHandler { handleUnauthorizedSession() }
+        mediaLoader.setUnauthorizedHandler { handleUnauthorizedSession() }
         scope.launch {
             activeSpaceStore.events.collect { event ->
                 when (event) {
@@ -115,13 +119,16 @@ class SessionManager @Inject constructor(
                 val preferredSlug = authRepository.lastSpaceSlug(user.id)
                 val slug = me.spaces.firstOrNull { it.slug == preferredSlug }?.slug
                     ?: me.spaces.firstOrNull()?.slug
+                mediaLoader.setToken(token)
                 if (slug != null) {
+                    mediaLoader.setNamespace(origin = ServerConfig.currentOrigin, userId = user.id, spaceSlug = slug)
                     activeSpaceStore.activateSpace(slug = slug, userId = user.id)
                 } else {
                     activeSpaceStore.clear()
                 }
             } else {
                 // 本地令牌已过期或无效：清除并回到未登录状态。
+                mediaLoader.setToken(null)
                 if (token != null) {
                     authRepository.clearSessionToken()
                     authRepository.setApiToken(null)
@@ -179,7 +186,9 @@ class SessionManager @Inject constructor(
         authRepository.setApiToken(null)
         if (userId != null) {
             spaceRepository.clearUserCache(userId)
+            mediaLoader.clearNamespace(origin = ServerConfig.currentOrigin, userId = userId)
         }
+        mediaLoader.setToken(null)
         _state.update { it.copy(user = null, spaces = emptyList()) }
         activeSpaceStore.clear()
         _pendingInvite.value = null
@@ -247,12 +256,14 @@ class SessionManager @Inject constructor(
             authRepository.setApiToken(token)
         }
         _state.update { it.copy(user = user, spaces = spaces, bootError = null) }
+        mediaLoader.setToken(token)
 
         val savedSlug = authRepository.lastSpaceSlug(user.id)
         val targetSlug = spaces.firstOrNull { it.slug == preferredSlug }?.slug
             ?: spaces.firstOrNull { it.slug == savedSlug }?.slug
             ?: spaces.firstOrNull()?.slug
         if (targetSlug != null) {
+            mediaLoader.setNamespace(origin = ServerConfig.currentOrigin, userId = user.id, spaceSlug = targetSlug)
             activeSpaceStore.activateSpace(slug = targetSlug, userId = user.id)
         } else {
             activeSpaceStore.clear()

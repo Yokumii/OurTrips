@@ -4,6 +4,7 @@ import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
+import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
@@ -73,6 +74,7 @@ class ActiveSpaceStore @Inject constructor(
     private val spaceRepository: SpaceRepository,
     private val lastSpaceStore: LastSpaceStore,
     private val appMessages: AppMessages,
+    private val mediaLoader: AuthenticatedMediaLoader,
 ) {
     private val _state = MutableStateFlow(ActiveSpaceState())
     val state: StateFlow<ActiveSpaceState> = _state.asStateFlow()
@@ -124,6 +126,7 @@ class ActiveSpaceStore @Inject constructor(
         switchGeneration += 1
         val generation = switchGeneration
         this.userId = userId
+        mediaLoader.setNamespace(origin = ServerConfig.currentOrigin, userId = userId, spaceSlug = slug)
         applySnapshot(snapshot = null, slug = slug)
 
         val cached = spaceRepository.cachedSnapshot(userId = userId, slug = slug)
