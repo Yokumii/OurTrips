@@ -1,4 +1,4 @@
-package cn.yokumi.ourtrips.ui.theme
+package cn.yokumi.ourtrips.core.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

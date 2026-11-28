@@ -5,8 +5,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import cn.yokumi.ourtrips.ui.OurTripsApp
-import cn.yokumi.ourtrips.ui.theme.OurTripsTheme
+import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.feature.root.OurTripsApp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
