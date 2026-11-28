@@ -50,6 +50,30 @@
     <string name="user_menu_open">账号菜单</string>
     <string name="user_menu_account">%1$s · %2$s</string>
 
+    <!-- 角色显示名 -->
+    <string name="role_owner">所有者</string>
+    <string name="role_admin">管理员</string>
+    <string name="role_member">成员</string>
+
+    <!-- 受邀加入确认层 -->
+    <string name="invite_badge">组织空间邀请</string>
+    <string name="invite_checking">正在校验邀请链接…</string>
+    <string name="invite_role">受邀身份：%1$s</string>
+    <string name="invite_already_member">已是成员</string>
+    <string name="invite_default_description">加入后可与成员共享旅行地图、足迹记录、旅程回放与账单统计。</string>
+    <string name="invite_accept">接受邀请并进入空间</string>
+    <string name="invite_accepting">正在加入…</string>
+    <string name="invite_enter_space">直接进入空间</string>
+    <string name="invite_decline">暂不加入</string>
+    <string name="invite_invalid_title">无法使用此邀请链接</string>
+    <string name="invite_invalid_default">邀请码无效、已过期或已达到使用上限。</string>
+    <string name="invite_dismiss_invalid">知道了</string>
+
+    <!-- 深链与空间切换提示 -->
+    <string name="toast_joined_space">已加入「%1$s」</string>
+    <string name="toast_switched_space">已切换至「%1$s」</string>
+    <string name="toast_space_link_denied">当前账号无法访问该旅行空间</string>
+
     <!-- Tab 外壳展示的真实数据摘要 -->
     <string name="map_tab_summary">%1$d 个地点 · %2$d 条旅程</string>
     <string name="trips_tab_summary">共 %1$d 条旅程</string>

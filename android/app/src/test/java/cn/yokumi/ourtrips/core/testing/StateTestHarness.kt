@@ -10,6 +10,7 @@ import cn.yokumi.ourtrips.core.network.OurTripsJson
 import cn.yokumi.ourtrips.core.state.ActiveSpaceEvent
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import cn.yokumi.ourtrips.core.state.AppMessages
+import cn.yokumi.ourtrips.core.state.SessionEvent
 import cn.yokumi.ourtrips.core.state.SessionManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.collect
@@ -22,7 +23,7 @@ import java.io.File
  * 状态层的测试夹具：网络、令牌存储和"上次打开的空间"记录用内存替身
  * （后两者在 Windows 上无法对同一个 DataStore 文件重复写入），
  * 磁盘缓存、数据仓库和两个状态持有者都用真实实现，测到的是它们实际的协作逻辑。
- * [messages] 和 [events] 记录夹具创建之后收到的全部提示和事件。
+ * [messages]、[events] 与 [sessionEvents] 记录夹具创建之后收到的全部提示与事件。
  */
 class StateTestHarness(
     scope: TestScope,
@@ -62,10 +63,12 @@ class StateTestHarness(
 
     val messages = mutableListOf<AppMessage>()
     val events = mutableListOf<ActiveSpaceEvent>()
+    val sessionEvents = mutableListOf<SessionEvent>()
 
     init {
         scope.backgroundScope.launch { appMessages.messages.collect { messages += it } }
         scope.backgroundScope.launch { activeSpaceStore.events.collect { events += it } }
+        scope.backgroundScope.launch { sessionManager.events.collect { sessionEvents += it } }
     }
 
     suspend fun lastSpaceSlug(): String? = lastSpaceStore.slug(Fixtures.origin, Fixtures.userId)

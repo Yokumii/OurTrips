@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 
 /**
  * 根导航由会话状态驱动：验证闪屏、登录页、主界面之间的切换。
- * 测试环境没有 Hilt 宿主，登录页通过 [OurTripsRoot] 的内容槽传入替身。
+ * 测试环境没有 Hilt 宿主，登录页与主界面通过内容槽传入替身。
  */
 @RunWith(AndroidJUnit4::class)
 class OurTripsRootTest {
@@ -40,6 +40,23 @@ class OurTripsRootTest {
         )
     }
 
+    @Composable
+    private fun fakeMainShellContent(session: SessionState) {
+        MainShell(
+            session = session,
+            space = ActiveSpaceState(),
+            onLogout = {},
+            onRetrySpace = {},
+            onSwitchSpace = {},
+            invite = null,
+            invitePreview = InvitePreviewUiState(),
+            existingSpace = null,
+            onDismissInvite = {},
+            onAcceptInvite = {},
+            onEnterExistingSpace = {},
+        )
+    }
+
     private fun setContent(session: SessionState) {
         composeRule.setContent {
             OurTripsTheme {
@@ -52,6 +69,7 @@ class OurTripsRootTest {
                     onLogout = {},
                     onSwitchSpace = {},
                     authContent = { fakeAuthContent(session) },
+                    mainShellContent = { fakeMainShellContent(session) },
                 )
             }
         }
@@ -106,6 +124,7 @@ class OurTripsRootTest {
                     onLogout = {},
                     onSwitchSpace = {},
                     authContent = { fakeAuthContent(session.value) },
+                    mainShellContent = { fakeMainShellContent(session.value) },
                 )
             }
         }

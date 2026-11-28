@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.feature.root
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -59,7 +62,8 @@ private val mainTabs = listOf(
 )
 
 /**
- * 登录后的主界面外壳：顶部空间切换菜单与用户菜单，底部四个 Tab。
+ * 登录后的主界面外壳：顶部空间切换菜单与用户菜单，底部四个 Tab，全局模态弹窗由 [ModalHost] 承载。
+ * 全部状态与动作都由参数传入，便于预览和测试。
  * 内层的 [NavHost] 为每个 Tab 维护独立的返回栈；空间切换时外层导航到新代序的 [MainRoute]，
  * 本组合整体重建，各 Tab 的局部状态随之清空。
  */
@@ -71,6 +75,12 @@ internal fun MainShell(
     onLogout: () -> Unit,
     onRetrySpace: () -> Unit,
     onSwitchSpace: (String) -> Unit,
+    invite: PendingInviteLink?,
+    invitePreview: InvitePreviewUiState,
+    existingSpace: SpaceDTO?,
+    onDismissInvite: () -> Unit,
+    onAcceptInvite: () -> Unit,
+    onEnterExistingSpace: (SpaceDTO) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -79,63 +89,74 @@ internal fun MainShell(
     // 快照不变时复用同一份查找表，供各 Tab 读取。
     val indexes = space.snapshot?.let { snapshot -> remember(snapshot) { SnapshotIndexes(snapshot) } }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    SpaceSwitcherMenu(
-                        currentSlug = space.slug,
-                        spaces = session.spaces,
-                        onSwitchSpace = onSwitchSpace,
-                    )
-                },
-                actions = {
-                    session.user?.let { user ->
-                        UserAvatarMenu(user = user, onLogout = onLogout)
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        SpaceSwitcherMenu(
+                            currentSlug = space.slug,
+                            spaces = session.spaces,
+                            onSwitchSpace = onSwitchSpace,
+                        )
+                    },
+                    actions = {
+                        session.user?.let { user ->
+                            UserAvatarMenu(user = user, onLogout = onLogout)
+                        }
+                    },
+                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    mainTabs.forEach { tab ->
+                        val selected = currentDestination.inTab(tab.route)
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navController.navigateToTab(tab.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) tab.selectedIcon else tab.icon,
+                                    contentDescription = null,
+                                )
+                            },
+                            label = { Text(stringResource(tab.labelRes)) },
+                        )
                     }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                mainTabs.forEach { tab ->
-                    val selected = currentDestination.inTab(tab.route)
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { navController.navigateToTab(tab.route) },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.icon,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(stringResource(tab.labelRes)) },
-                    )
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = MapTabRoute,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                composable<MapTabRoute> {
+                    MapTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                }
+                composable<TripsTabRoute> {
+                    TripsTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                }
+                composable<CalendarTabRoute> {
+                    CalendarTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                }
+                composable<ReviewTabRoute> {
+                    ReviewTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
                 }
             }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = MapTabRoute,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            composable<MapTabRoute> {
-                MapTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
-            }
-            composable<TripsTabRoute> {
-                TripsTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
-            }
-            composable<CalendarTabRoute> {
-                CalendarTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
-            }
-            composable<ReviewTabRoute> {
-                ReviewTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
-            }
         }
+
+        ModalHost(
+            invite = invite,
+            invitePreview = invitePreview,
+            existingSpace = existingSpace,
+            onDismissInvite = onDismissInvite,
+            onAcceptInvite = onAcceptInvite,
+            onEnterExistingSpace = onEnterExistingSpace,
+        )
     }
 }
 

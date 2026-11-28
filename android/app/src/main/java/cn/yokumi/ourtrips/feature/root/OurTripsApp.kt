@@ -74,6 +74,27 @@ internal fun OurTripsRoot(
             onLogin = viewModel::login,
         )
     },
+    // 主界面的内容槽：Hilt 接线 AppShellViewModel。
+    mainShellContent: @Composable () -> Unit = {
+        val shellViewModel: AppShellViewModel = hiltViewModel()
+        val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
+        val existingSpace = shellState.invitePreview.preview?.let { preview ->
+            shellViewModel.existingSpaceFor(preview)
+        }
+        MainShell(
+            session = sessionState,
+            space = spaceState,
+            onLogout = onLogout,
+            onRetrySpace = onRetrySpace,
+            onSwitchSpace = onSwitchSpace,
+            invite = shellState.invite,
+            invitePreview = shellState.invitePreview,
+            existingSpace = existingSpace,
+            onDismissInvite = shellViewModel::dismissInvite,
+            onAcceptInvite = shellViewModel::acceptInvite,
+            onEnterExistingSpace = shellViewModel::enterExistingSpace,
+        )
+    },
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -115,14 +136,8 @@ internal fun OurTripsRoot(
                 authContent()
             }
             composable<MainRoute> {
-                // 路由参数（会话代序）变化时导航会重建本条目，MainShell 及其内部各 Tab 的状态随之重置。
-                MainShell(
-                    session = sessionState,
-                    space = spaceState,
-                    onLogout = onLogout,
-                    onRetrySpace = onRetrySpace,
-                    onSwitchSpace = onSwitchSpace,
-                )
+                // 路由参数（会话代序）变化时导航会重建本条目，主界面及其模态、各 Tab 状态随之重置。
+                mainShellContent()
             }
         }
         SnackbarHost(

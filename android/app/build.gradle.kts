@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -47,6 +48,9 @@ val debugApiOrigin = validateApiOrigin(
     requireHttps = false,
 )
 
+// 网页深链的 App Links host。
+val appLinkHost = URI(releaseApiOrigin).host
+
 android {
     namespace = "cn.yokumi.ourtrips"
     compileSdk {
@@ -61,6 +65,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["appLinkHost"] = appLinkHost
     }
 
     buildTypes {

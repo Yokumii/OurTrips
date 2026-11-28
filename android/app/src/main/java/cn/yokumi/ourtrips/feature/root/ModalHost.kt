@@ -1,0 +1,43 @@
+package cn.yokumi.ourtrips.feature.root
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
+
+/**
+ * 全局模态的渲染层，对应 iOS 的 appGlobalModals modifier：
+ * 由 [ShellUiState] 驱动；挂在主外壳上，离开主界面（登出/会话失效）时随组合销毁，不会残留。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ModalHost(
+    invite: PendingInviteLink?,
+    invitePreview: InvitePreviewUiState,
+    existingSpace: SpaceDTO?,
+    onDismissInvite: () -> Unit,
+    onAcceptInvite: () -> Unit,
+    onEnterExistingSpace: (SpaceDTO) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (invite != null) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissInvite,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            modifier = modifier,
+        ) {
+            InviteArrivalContent(
+                invite = invite,
+                previewState = invitePreview,
+                existingSpace = existingSpace,
+                onClose = onDismissInvite,
+                onAccept = onAcceptInvite,
+                onEnterExisting = onEnterExistingSpace,
+            )
+        }
+    }
+}

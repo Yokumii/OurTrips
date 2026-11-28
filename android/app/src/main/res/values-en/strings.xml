@@ -50,6 +50,30 @@
     <string name="user_menu_open">Account menu</string>
     <string name="user_menu_account">%1$s · %2$s</string>
 
+    <!-- Role display names -->
+    <string name="role_owner">Owner</string>
+    <string name="role_admin">Admin</string>
+    <string name="role_member">Member</string>
+
+    <!-- Invite arrival sheet -->
+    <string name="invite_badge">Organization Space Invite</string>
+    <string name="invite_checking">Verifying invite link…</string>
+    <string name="invite_role">Invited as: %1$s</string>
+    <string name="invite_already_member">Already a member</string>
+    <string name="invite_default_description">After joining you can share the travel map, footprints, trip playback and spending stats with other members.</string>
+    <string name="invite_accept">Accept and enter space</string>
+    <string name="invite_accepting">Joining…</string>
+    <string name="invite_enter_space">Enter space</string>
+    <string name="invite_decline">Not now</string>
+    <string name="invite_invalid_title">This invite link is not usable</string>
+    <string name="invite_invalid_default">The invite code is invalid, expired, or has reached its usage limit.</string>
+    <string name="invite_dismiss_invalid">Got it</string>
+
+    <!-- Deep link & space switching toasts -->
+    <string name="toast_joined_space">Joined \"%1$s\"</string>
+    <string name="toast_switched_space">Switched to \"%1$s\"</string>
+    <string name="toast_space_link_denied">This account cannot access that travel space</string>
+
     <!-- Live data summaries shown by the tab shells -->
     <string name="map_tab_summary">%1$d places · %2$d trips</string>
     <string name="trips_tab_summary">%1$d trips in total</string>
