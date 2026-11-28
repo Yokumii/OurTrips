@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">OurTrips</string>
+
+    <string name="error_invalid_server_address">Invalid server URL</string>
+    <string name="error_network">Network error: %1$s</string>
+    <string name="error_invalid_server_response">Invalid server response</string>
+    <string name="error_decoding">Failed to parse response: %1$s</string>
+    <string name="error_unauthorized">Session expired. Please sign in again.</string>
+    <string name="error_forbidden">You don\'t have permission for this action</string>
+    <string name="error_not_found">Requested resource not found</string>
+    <string name="error_conflict">Data conflict. Please check your input.</string>
+    <string name="error_http">Request failed (HTTP %1$d)</string>
+    <string name="toast_session_expired">Session expired. Please sign in again.</string>
+    <string name="toast_lost_space_access">Lost access to previous space, switched to \"%1$s\"</string>
+</resources>

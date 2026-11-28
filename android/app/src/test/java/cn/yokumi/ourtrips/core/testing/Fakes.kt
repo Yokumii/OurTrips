@@ -1,0 +1,157 @@
+package cn.yokumi.ourtrips.core.testing
+
+import cn.yokumi.ourtrips.core.config.ServerConfig
+import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
+import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
+import cn.yokumi.ourtrips.core.model.AuthMeResponse
+import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceRole
+import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
+import cn.yokumi.ourtrips.core.model.SpaceType
+import cn.yokumi.ourtrips.core.model.UserDTO
+import cn.yokumi.ourtrips.core.network.ApiClient
+import cn.yokumi.ourtrips.core.security.SessionStore
+
+/** 测试用的最小数据，字段取值不影响被测逻辑。 */
+object Fixtures {
+    val origin: String = ServerConfig.currentOrigin
+    const val userId = "usr_test"
+
+    fun user(id: String = userId): UserDTO = UserDTO(
+        id = id,
+        email = "user@example.com",
+        name = "测试用户",
+        avatarColor = "#3b82f6",
+        createdAt = "2026-01-01T00:00:00.000Z",
+    )
+
+    fun space(slug: String, name: String = slug): SpaceDTO = SpaceDTO(
+        id = "spc_$slug",
+        slug = slug,
+        name = name,
+        type = SpaceType.PERSONAL,
+        description = "",
+        role = SpaceRole.OWNER,
+        memberCount = 1,
+        hasMapboxToken = false,
+        mapboxToken = null,
+        createdAt = "2026-01-01T00:00:00.000Z",
+    )
+
+    fun snapshot(slug: String, spaceName: String = slug): SpaceSnapshotDTO = SpaceSnapshotDTO(
+        space = space(slug, spaceName),
+        effectiveMapboxToken = "",
+        members = emptyList(),
+        places = emptyList(),
+        trips = emptyList(),
+        moments = emptyList(),
+        bills = emptyList(),
+    )
+}
+
+/** 内存里的令牌存储，记录每个 origin 当前保存的令牌。 */
+class FakeSessionStore : SessionStore {
+    val tokens = mutableMapOf<String, String>()
+
+    override suspend fun loadToken(origin: String): String? = tokens[origin]
+
+    override suspend fun saveToken(token: String, origin: String) {
+        tokens[origin] = token
+    }
+
+    override suspend fun clearToken(origin: String) {
+        tokens.remove(origin)
+    }
+}
+
+/** 内存里的"上次打开的空间"记录。 */
+class FakeLastSpaceStore : LastSpaceStore {
+    val slugs = mutableMapOf<String, String>()
+
+    override suspend fun slug(origin: String, userId: String): String? = slugs["$origin::$userId"]
+
+    override suspend fun set(origin: String, userId: String, slug: String) {
+        slugs["$origin::$userId"] = slug
+    }
+}
+
+/**
+ * 可编程的 [ApiClient] 替身：每个接口的返回值由对应的 `on…` lambda 决定，默认返回空结果。
+ * [calls] 按顺序记录被调用的接口，[requestedSlugs] 记录请求过快照的空间。
+ */
+class FakeApiClient : ApiClient {
+    var token: String? = null
+        private set
+    private var installedUnauthorizedHandler: (suspend () -> Unit)? = null
+
+    /** 当前登记的 401 回调；测试里可以直接调用它来模拟网络层的会话失效通知。 */
+    val unauthorizedHandler: (suspend () -> Unit)?
+        get() = installedUnauthorizedHandler
+
+    var onMe: suspend () -> AuthMeResponse = { AuthMeResponse() }
+    var onLogin: suspend () -> AuthSessionResponse = { AuthSessionResponse(Fixtures.user()) }
+    var onRegister: suspend () -> AuthSessionResponse = { AuthSessionResponse(Fixtures.user()) }
+    var onSnapshot: suspend (slug: String) -> SpaceSnapshotDTO = { Fixtures.snapshot(it) }
+    var onSpaces: suspend () -> List<SpaceDTO> = { emptyList() }
+    var onPreviewInvite: suspend () -> InvitePreviewDTO =
+        { InvitePreviewDTO("ABCD2345", SpaceRole.MEMBER, "团队", "team", "") }
+    var onAcceptInvite: suspend () -> AcceptInviteResponse = { AcceptInviteResponse("team") }
+
+    val calls = mutableListOf<String>()
+    val requestedSlugs = mutableListOf<String>()
+
+    override fun setToken(token: String?) {
+        this.token = token?.takeIf { it.isNotEmpty() }
+    }
+
+    override fun setUnauthorizedHandler(handler: (suspend () -> Unit)?) {
+        installedUnauthorizedHandler = handler
+    }
+
+    override suspend fun me(): AuthMeResponse {
+        calls += "me"
+        return onMe()
+    }
+
+    override suspend fun login(email: String, password: String): AuthSessionResponse {
+        calls += "login"
+        return onLogin()
+    }
+
+    override suspend fun register(
+        email: String,
+        name: String,
+        password: String,
+        inviteCode: String?,
+    ): AuthSessionResponse {
+        calls += "register"
+        return onRegister()
+    }
+
+    override suspend fun logout() {
+        calls += "logout"
+    }
+
+    override suspend fun previewInvite(code: String): InvitePreviewDTO {
+        calls += "previewInvite"
+        return onPreviewInvite()
+    }
+
+    override suspend fun acceptInvite(code: String): AcceptInviteResponse {
+        calls += "acceptInvite"
+        return onAcceptInvite()
+    }
+
+    override suspend fun listSpaces(): List<SpaceDTO> {
+        calls += "listSpaces"
+        return onSpaces()
+    }
+
+    override suspend fun getSnapshot(slug: String): SpaceSnapshotDTO {
+        calls += "snapshot:$slug"
+        requestedSlugs += slug
+        return onSnapshot(slug)
+    }
+}

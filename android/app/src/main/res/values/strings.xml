@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">OurTrips</string>
+
+    <string name="error_invalid_server_address">服务器地址无效</string>
+    <string name="error_network">网络连接失败：%1$s</string>
+    <string name="error_invalid_server_response">无效的服务器响应</string>
+    <string name="error_decoding">数据解析失败：%1$s</string>
+    <string name="error_unauthorized">登录已失效，请重新登录</string>
+    <string name="error_forbidden">没有权限执行此操作</string>
+    <string name="error_not_found">请求的资源不存在</string>
+    <string name="error_conflict">数据冲突，请检查输入</string>
+    <string name="error_http">请求失败（HTTP %1$d）</string>
+    <string name="toast_session_expired">登录状态已过期，请重新登录</string>
+    <string name="toast_lost_space_access">已失去原空间访问权限，已切换至「%1$s」</string>
 </resources>
