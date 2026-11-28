@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
+import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.testing.UiSamples
 import org.junit.Rule
@@ -29,9 +30,15 @@ class MainShellTest {
         composeRule.setContent {
             OurTripsTheme {
                 MainShell(
+                    session = SessionState(
+                        isBooting = false,
+                        user = UiSamples.user(),
+                        spaces = listOf(snapshot.space),
+                    ),
                     space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
                     onLogout = {},
                     onRetrySpace = {},
+                    onSwitchSpace = {},
                 )
             }
         }

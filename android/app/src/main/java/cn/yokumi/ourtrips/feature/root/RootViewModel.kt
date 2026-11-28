@@ -36,6 +36,11 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch { activeSpaceStore.refresh() }
     }
 
+    /** 切换到指定空间；会话代序递增后主界面整体重建。 */
+    fun selectSpace(slug: String) {
+        viewModelScope.launch { activeSpaceStore.selectSpace(slug) }
+    }
+
     /** 退出登录并回到登录页。 */
     fun logout() {
         viewModelScope.launch { sessionManager.logout() }

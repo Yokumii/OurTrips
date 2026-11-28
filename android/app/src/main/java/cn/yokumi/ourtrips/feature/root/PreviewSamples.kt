@@ -8,17 +8,31 @@ import cn.yokumi.ourtrips.core.model.SpaceRole
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.TripDTO
+import cn.yokumi.ourtrips.core.model.UserDTO
 
 /** 预览用的样例快照；主外壳与各 Tab 外壳的 @Preview 共用，与单元测试夹具互不影响。 */
 internal object PreviewSamples {
-    fun space(slug: String = "demo-trip", name: String = "示例空间"): SpaceDTO = SpaceDTO(
+    fun user(id: String = "usr_demo"): UserDTO = UserDTO(
+        id = id,
+        email = "demo@example.com",
+        name = "示例用户",
+        avatarColor = "#3b82f6",
+        createdAt = "2026-01-01T00:00:00.000Z",
+    )
+
+    fun space(
+        slug: String = "demo-trip",
+        name: String = "示例空间",
+        type: SpaceType = SpaceType.PERSONAL,
+        memberCount: Int = 1,
+    ): SpaceDTO = SpaceDTO(
         id = "spc_demo",
         slug = slug,
         name = name,
-        type = SpaceType.PERSONAL,
+        type = type,
         description = "",
         role = SpaceRole.OWNER,
-        memberCount = 1,
+        memberCount = memberCount,
         hasMapboxToken = false,
         mapboxToken = null,
         createdAt = "2026-01-01T00:00:00.000Z",

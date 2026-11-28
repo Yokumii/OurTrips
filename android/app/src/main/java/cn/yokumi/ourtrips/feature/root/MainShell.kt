@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Map
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -23,10 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -38,12 +36,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
+import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
-import androidx.compose.runtime.remember
 
 /** 四个 Tab 的清单；选中/未选中图标对齐 iOS MainTabView 的 SF Symbols（map / journey / calendar / sparkles）。 */
 private data class MainTabSpec(
@@ -61,16 +59,18 @@ private val mainTabs = listOf(
 )
 
 /**
- * 登录后的主界面外壳：顶部当前空间与退出登录，底部四个 Tab。
+ * 登录后的主界面外壳：顶部空间切换菜单与用户菜单，底部四个 Tab。
  * 内层的 [NavHost] 为每个 Tab 维护独立的返回栈；空间切换时外层导航到新代序的 [MainRoute]，
  * 本组合整体重建，各 Tab 的局部状态随之清空。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainShell(
+    session: SessionState,
     space: ActiveSpaceState,
     onLogout: () -> Unit,
     onRetrySpace: () -> Unit,
+    onSwitchSpace: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -84,17 +84,15 @@ internal fun MainShell(
         topBar = {
             TopAppBar(
                 title = {
-                    val spaceName = space.snapshot?.space?.name
-                        ?: space.slug
-                        ?: stringResource(R.string.main_loading_space)
-                    Text(spaceName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    SpaceSwitcherMenu(
+                        currentSlug = space.slug,
+                        spaces = session.spaces,
+                        onSwitchSpace = onSwitchSpace,
+                    )
                 },
                 actions = {
-                    IconButton(onClick = onLogout) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Logout,
-                            contentDescription = stringResource(R.string.main_sign_out),
-                        )
+                    session.user?.let { user ->
+                        UserAvatarMenu(user = user, onLogout = onLogout)
                     }
                 },
             )

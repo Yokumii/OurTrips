@@ -21,14 +21,19 @@ object UiSamples {
         createdAt = "2026-01-01T00:00:00.000Z",
     )
 
-    fun space(slug: String = "trip-a", name: String = slug): SpaceDTO = SpaceDTO(
+    fun space(
+        slug: String = "trip-a",
+        name: String = slug,
+        type: SpaceType = SpaceType.PERSONAL,
+        memberCount: Int = 1,
+    ): SpaceDTO = SpaceDTO(
         id = "spc_$slug",
         slug = slug,
         name = name,
-        type = SpaceType.PERSONAL,
+        type = type,
         description = "",
         role = SpaceRole.OWNER,
-        memberCount = 1,
+        memberCount = memberCount,
         hasMapboxToken = false,
         mapboxToken = null,
         createdAt = "2026-01-01T00:00:00.000Z",

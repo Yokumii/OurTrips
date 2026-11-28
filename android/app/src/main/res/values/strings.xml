@@ -37,6 +37,19 @@
     <string name="tab_calendar">日历</string>
     <string name="tab_review">回顾</string>
 
+    <!-- 空间切换菜单 -->
+    <string name="space_switcher_open">切换空间</string>
+    <string name="space_switcher_label">旅行空间</string>
+    <string name="space_switcher_personal_section">个人空间</string>
+    <string name="space_switcher_org_section">组织空间（多人协作）</string>
+    <string name="space_switcher_no_orgs">暂无组织，可在空间设置中新建</string>
+    <string name="space_switcher_org_item">%1$s (%2$d 人)</string>
+    <string name="space_switcher_current">当前空间</string>
+
+    <!-- 用户菜单 -->
+    <string name="user_menu_open">账号菜单</string>
+    <string name="user_menu_account">%1$s · %2$s</string>
+
     <!-- Tab 外壳展示的真实数据摘要 -->
     <string name="map_tab_summary">%1$d 个地点 · %2$d 条旅程</string>
     <string name="trips_tab_summary">共 %1$d 条旅程</string>

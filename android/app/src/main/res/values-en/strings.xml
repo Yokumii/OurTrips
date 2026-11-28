@@ -37,6 +37,19 @@
     <string name="tab_calendar">Calendar</string>
     <string name="tab_review">Review</string>
 
+    <!-- Space switcher menu -->
+    <string name="space_switcher_open">Switch space</string>
+    <string name="space_switcher_label">Travel Space</string>
+    <string name="space_switcher_personal_section">Personal Spaces</string>
+    <string name="space_switcher_org_section">Organization Spaces (Collaborative)</string>
+    <string name="space_switcher_no_orgs">No organizations yet. Create one in Space Settings.</string>
+    <string name="space_switcher_org_item">%1$s (%2$d members)</string>
+    <string name="space_switcher_current">Current space</string>
+
+    <!-- User menu -->
+    <string name="user_menu_open">Account menu</string>
+    <string name="user_menu_account">%1$s · %2$s</string>
+
     <!-- Live data summaries shown by the tab shells -->
     <string name="map_tab_summary">%1$d places · %2$d trips</string>
     <string name="trips_tab_summary">%1$d trips in total</string>

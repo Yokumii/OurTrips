@@ -50,6 +50,7 @@ class OurTripsRootTest {
                     messages = emptyFlow(),
                     onRetrySpace = {},
                     onLogout = {},
+                    onSwitchSpace = {},
                     authContent = { fakeAuthContent(session) },
                 )
             }
@@ -103,6 +104,7 @@ class OurTripsRootTest {
                     messages = emptyFlow(),
                     onRetrySpace = {},
                     onLogout = {},
+                    onSwitchSpace = {},
                     authContent = { fakeAuthContent(session.value) },
                 )
             }

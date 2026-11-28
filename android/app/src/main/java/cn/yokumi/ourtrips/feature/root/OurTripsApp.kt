@@ -45,6 +45,7 @@ fun OurTripsApp(modifier: Modifier = Modifier, viewModel: RootViewModel = hiltVi
         messages = viewModel.messages,
         onRetrySpace = viewModel::retrySpaceLoad,
         onLogout = viewModel::logout,
+        onSwitchSpace = viewModel::selectSpace,
         modifier = modifier,
     )
 }
@@ -60,6 +61,7 @@ internal fun OurTripsRoot(
     messages: Flow<AppMessage>,
     onRetrySpace: () -> Unit,
     onLogout: () -> Unit,
+    onSwitchSpace: (String) -> Unit,
     modifier: Modifier = Modifier,
     // 登录页的内容槽：默认用 Hilt 接线的 AuthViewModel；测试环境没有 Hilt 宿主，可传入替身。
     authContent: @Composable () -> Unit = {
@@ -115,9 +117,11 @@ internal fun OurTripsRoot(
             composable<MainRoute> {
                 // 路由参数（会话代序）变化时导航会重建本条目，MainShell 及其内部各 Tab 的状态随之重置。
                 MainShell(
+                    session = sessionState,
                     space = spaceState,
                     onLogout = onLogout,
                     onRetrySpace = onRetrySpace,
+                    onSwitchSpace = onSwitchSpace,
                 )
             }
         }
