@@ -161,7 +161,7 @@ jobs:
   dependency-review:
     name: Dependency Review
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.deps == 'true'
+    if: github.event_name == 'pull_request' && github.event.repository.private == false && needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
