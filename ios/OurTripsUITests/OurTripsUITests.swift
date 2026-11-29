@@ -651,6 +651,72 @@ final class OurTripsUITests: XCTestCase {
         XCTAssertTrue(app.textFields["auth.emailField"].waitForExistence(timeout: 8))
     }
 
+    private func openAppUpdates(in app: XCUIApplication) {
+        let switcher = app.descendants(matching: .any).matching(identifier: "spaceSwitcher.menu").firstMatch
+        XCTAssertTrue(waitUntilHittable(switcher, timeout: 10))
+        switcher.tap()
+        let createOrganization = app.buttons["新建组织空间"]
+        XCTAssertTrue(waitUntilHittable(createOrganization, timeout: 8))
+        createOrganization.tap()
+        XCTAssertTrue(app.navigationBars["空间与设置"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        let updates = app.buttons["appUpdates.settingsLink"]
+        XCTAssertTrue(waitUntilHittable(updates))
+        updates.tap()
+        XCTAssertTrue(app.buttons["appUpdates.checkButton"].waitForExistence(timeout: 5))
+    }
+
+    func testManualUpdateCheckFallsBackToGitHubAndCanRecheckSkippedVersion() {
+        let app = launchApp(extraArguments: ["-UITestUpdateScenario", "fallback"])
+        openAppUpdates(in: app)
+        app.buttons["appUpdates.checkButton"].tap()
+        XCTAssertTrue(app.staticTexts["GitHub fallback release notes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["appUpdates.downloadButton"].exists)
+        app.swipeUp()
+        let skip = app.buttons["跳过此版本"]
+        XCTAssertTrue(waitUntilHittable(skip))
+        skip.tap()
+        let available = app.buttons["appUpdates.availableButton"]
+        XCTAssertTrue(waitUntilHittable(available))
+        available.tap()
+        XCTAssertTrue(app.staticTexts["GitHub fallback release notes"].waitForExistence(timeout: 5))
+        let later = app.buttons["稍后"]
+        XCTAssertTrue(waitUntilHittable(later))
+        later.tap()
+        let check = app.buttons["appUpdates.checkButton"]
+        XCTAssertTrue(waitUntilHittable(check))
+        check.tap()
+        XCTAssertTrue(app.staticTexts["GitHub fallback release notes"].waitForExistence(timeout: 5))
+    }
+
+    func testManualUpdateCheckReportsBothSourcesFailing() {
+        let app = launchApp(extraArguments: ["-UITestUpdateScenario", "failed"])
+        openAppUpdates(in: app)
+        app.buttons["appUpdates.checkButton"].tap()
+        let error = app.staticTexts["appUpdates.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertTrue(error.label.contains("更新服务"))
+        XCTAssertTrue(error.label.contains("GitHub"))
+        XCTAssertFalse(app.staticTexts["当前已是最新版本"].exists)
+        XCTAssertFalse(app.buttons["appUpdates.downloadButton"].exists)
+    }
+
+    func testManualUpdateCheckFallsBackWhenServiceReturnsInvalidRelease() {
+        let app = launchApp(extraArguments: ["-UITestUpdateScenario", "invalid-primary"])
+        openAppUpdates(in: app)
+        app.buttons["appUpdates.checkButton"].tap()
+        XCTAssertTrue(app.staticTexts["GitHub fallback release notes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["appUpdates.downloadButton"].exists)
+    }
+
+    func testManualUpdateCheckRecognizesCurrentVersionWithTagPrefix() {
+        let app = launchApp(extraArguments: ["-UITestUpdateScenario", "current"])
+        openAppUpdates(in: app)
+        app.buttons["appUpdates.checkButton"].tap()
+        XCTAssertTrue(app.staticTexts["当前已是最新版本"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["appUpdates.downloadButton"].exists)
+    }
+
     func testInviteFromAnotherBackendIsRejected() {
         let app = launchApp(extraArguments: ["-UITestOpenURL", "https://other.example.com/invite/ROAD2026"])
         XCTAssertTrue(app.buttons["map.newMomentButton"].waitForExistence(timeout: 10))

@@ -339,6 +339,16 @@ struct SpaceSettingsSheet: View {
             }
         }
         .otFormSurfaceRow()
+
+        Section("应用") {
+            NavigationLink {
+                AppUpdateSettingsView()
+            } label: {
+                Label("应用更新", systemImage: "arrow.down.app")
+            }
+            .accessibilityIdentifier("appUpdates.settingsLink")
+        }
+        .otFormSurfaceRow()
     }
 
     private func loadInitial() {

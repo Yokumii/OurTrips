@@ -31,11 +31,13 @@ struct OurTripsApp: App {
 private struct RootContainerView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Holds the cold-launch Orbit splash overlay long enough to complete one clean
     /// route-draw + orbital-turn beat, even when logged out or on instant cache loads.
     @State private var splashIntroCompleted = false
     @State private var dismissSplash = false
+    @State private var presentedAutomaticRelease: AppRelease?
 
     private var isUITesting: Bool {
         #if DEBUG
@@ -50,6 +52,24 @@ private struct RootContainerView: View {
             return appState.isBooting
         }
         return !dismissSplash || appState.isBooting
+    }
+
+    private var canPresentUpdate: Bool {
+        scenePhase == .active && !shouldShowSplash && appState.user != nil
+            && appState.mapSelection == nil && !appState.showingMapSettings
+            && !appState.showingSpaceSettings && appState.momentEditorContext == nil
+            && appState.tripEditorContext == nil && appState.billEditorContext == nil
+            && appState.videoExportContext == nil && appState.lightbox == nil
+            && appState.incomingInviteSheet == nil && appState.playingTripId == nil
+            && !appState.isPickingCoordinate
+    }
+
+    private func presentPendingUpdateIfReady() {
+        guard canPresentUpdate, presentedAutomaticRelease == nil,
+            let release = appState.updates.pendingAutomaticRelease
+        else { return }
+        appState.updates.pendingAutomaticRelease = nil
+        presentedAutomaticRelease = release
     }
 
     var body: some View {
@@ -97,6 +117,19 @@ private struct RootContainerView: View {
         }
         .animation(.easeOut(duration: 0.36), value: shouldShowSplash)
         .animation(.spring(duration: 0.32), value: appState.toastMessage)
+        .sheet(item: $presentedAutomaticRelease) { release in
+            AppUpdateSheet(release: release)
+        }
+        .onChange(of: canPresentUpdate, initial: true) { _, _ in
+            presentPendingUpdateIfReady()
+        }
+        .onChange(of: appState.updates.pendingAutomaticRelease?.id) { _, _ in
+            presentPendingUpdateIfReady()
+        }
+        .task(id: shouldShowSplash) {
+            guard !isUITesting, !shouldShowSplash else { return }
+            await appState.updates.checkOnLaunch(origin: appState.serverOrigin)
+        }
         .task {
             guard !isUITesting else {
                 splashIntroCompleted = true
