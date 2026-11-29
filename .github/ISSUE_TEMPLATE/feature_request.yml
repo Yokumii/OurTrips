@@ -1,0 +1,30 @@
+name: 功能建议
+description: 提出新功能或体验改进建议
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 适用平台
+      options:
+        - Web & iOS 跨端
+        - Web 前端
+        - iOS 客户端
+        - 后端与部署
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与需求
+      placeholder: 描述想解决的问题或希望增加的能力
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案（可选）
+      placeholder: 如有交互想法或参考示例可补充在此
