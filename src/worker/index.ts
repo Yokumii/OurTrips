@@ -8,10 +8,13 @@ import { avatarRoutes } from "./routes/avatar.ts";
 import { contentRoutes } from "./routes/content.ts";
 import { fragmentRoutes } from "./routes/fragments.ts";
 import { spaceRoutes } from "./routes/spaces.ts";
+import { updateRoutes } from "./routes/updates.ts";
 import { ensureSchema } from "./services/bootstrap.ts";
 
 export function createApp() {
   const app = new Hono<AppEnv>();
+
+  app.route("/api/updates", updateRoutes);
 
   app.use("/api/*", async (c, next) => {
     await ensureSchema(c.env.DB);

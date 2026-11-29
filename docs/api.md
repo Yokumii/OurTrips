@@ -482,3 +482,22 @@ Session 默认有效期为 **400 天**。
 - `GET /api/spaces/:slug/fragments/moments`
 
 （原生移动端无需调用 `fragments` 接口，直接基于 `/api/spaces/:slug/snapshot` 返回的强类型 JSON 渲染原生视图。）
+
+### 6.4 iOS 正式版更新信息
+
+- **请求**：`GET /api/updates/ios`
+- **鉴权**：公开访问（不依赖会话或 D1）
+- **说明**：代理 `Yokumii/OurTrips` 最新正式 GitHub Release（要求 `vMAJOR.MINOR.PATCH` 非草稿/预发布且包含已上传的 `OurTrips-unsigned.ipa`），有效结果通过 Cache API 缓存 300 秒。可选配置 Worker Secret `GITHUB_TOKEN` 以提升 GitHub API 限额。
+- **状态码**：`200` 返回精简后的 Release JSON；无可用正式版返回 `404`；上游异常、超时或数据校验不通过返回 `502`（均不缓存）。
+
+```json
+{
+  "tag_name": "v1.2.3",
+  "body": "本次更新说明",
+  "html_url": "https://github.com/Yokumii/OurTrips/releases/tag/v1.2.3",
+  "published_at": "2026-11-29T00:00:00Z",
+  "draft": false,
+  "prerelease": false,
+  "assets": [{ "name": "OurTrips-unsigned.ipa", "state": "uploaded" }]
+}
+```
