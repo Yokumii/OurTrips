@@ -139,7 +139,9 @@ APPLE_APP_ID=ABCDE12345.cn.yokumi.ourtrips
    npx wrangler r2 bucket create ourtrips-media
    ```
 
-2. **更新 `wrangler.jsonc`**：将创建返回的 `database_id` 填入 `d1_databases[0].database_id`。
+2. **注入生产配置**（任选一种方式，无需将真实 ID / 域名提交到仓库）：
+   - **构建环境变量**（推荐用于 Cloudflare Workers Builds / CI）：配置 `CF_D1_DATABASE_ID`（必填）与 `CF_CUSTOM_DOMAIN`（可选自定义域名），`pnpm build` 会自动写入构建产物 `dist/ourtrips/wrangler.json`。
+   - **本地覆盖文件**：复制 `wrangler.jsonc` 为 `wrangler.local.jsonc`（已加入 `.gitignore`）并填入真实 `database_id` 与 `routes`。
 
 3. **（可选）执行远端 D1 迁移与配置生产密钥**：
 

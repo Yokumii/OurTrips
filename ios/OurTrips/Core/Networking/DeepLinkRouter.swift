@@ -105,7 +105,7 @@ enum DeepLinkRouter {
     }
 
     /// Extracts an invite code whether the user typed `ABCD1234` or pasted a full link
-    /// like `https://trips.yokumi.cn/invite/ABCD1234` or `ourtrips://invite/ABCD1234`.
+    /// like `https://trips.example.com/invite/ABCD1234` or `ourtrips://invite/ABCD1234`.
     static func extractInviteCode(from rawInput: String, origin: String) -> String {
         let trimmed = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
@@ -116,7 +116,7 @@ enum DeepLinkRouter {
             return link.code
         }
 
-        // Handle pasted text containing a link (e.g. "加入 OurTrips：https://trips.yokumi.cn/invite/ABCD1234")
+        // Handle pasted text containing a link (e.g. "加入 OurTrips：https://trips.example.com/invite/ABCD1234")
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             let range = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
             for match in detector.matches(in: trimmed, options: [], range: range) {

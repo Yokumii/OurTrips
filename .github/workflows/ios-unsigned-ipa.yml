@@ -85,6 +85,10 @@ jobs:
             echo '::error::Set the OURTRIPS_API_ORIGIN repository secret to the HTTPS backend origin.'
             exit 1
           fi
+          ASSOCIATED_DOMAIN="${OURTRIPS_API_ORIGIN#https://}"
+          ASSOCIATED_DOMAIN="${ASSOCIATED_DOMAIN#http://}"
+          ASSOCIATED_DOMAIN="${ASSOCIATED_DOMAIN%%/*}"
+          ASSOCIATED_DOMAIN="${ASSOCIATED_DOMAIN%%:*}"
           VERSION_ARGS=()
           if [[ -n "${RELEASE_VERSION:-}" ]]; then
             VERSION_ARGS+=("MARKETING_VERSION=$RELEASE_VERSION" "CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER")
@@ -100,6 +104,7 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile \
             "${VERSION_ARGS[@]}" \
             OURTRIPS_API_ORIGIN="$OURTRIPS_API_ORIGIN" \
+            OURTRIPS_ASSOCIATED_DOMAIN="$ASSOCIATED_DOMAIN" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
