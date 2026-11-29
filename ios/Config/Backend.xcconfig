@@ -1,2 +1,3 @@
 // Supply OURTRIPS_API_ORIGIN via a local config or xcodebuild command-line setting.
+#include "Version.xcconfig"
 #include? "Backend.local.xcconfig"

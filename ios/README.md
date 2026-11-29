@@ -20,7 +20,8 @@
 ios/
 ├── Config/
 │   ├── Backend.xcconfig                  # 默认构建期后端地址与 Associated Domains 配置
-│   └── Backend.local.xcconfig.example    # 本地开发后端地址覆盖模板（Backend.local.xcconfig 已忽略）
+│   ├── Backend.local.xcconfig.example    # 本地开发后端地址覆盖模板（Backend.local.xcconfig 已忽略）
+│   └── Version.xcconfig                  # 应用版本号（由 release-please 与 package.json 同步）
 ├── OurTrips.xcodeproj/
 ├── OurTrips/
 │   ├── App/                              # App 入口与 AppState 全局状态容器
@@ -53,6 +54,11 @@ ios/
    - 默认构建配置位于 `ios/Config/Backend.xcconfig`。
    - 如需连接本地 `pnpm dev` 或自定义后端，复制 `ios/Config/Backend.local.xcconfig.example` 为 `ios/Config/Backend.local.xcconfig` 并设置 `OURTRIPS_API_ORIGIN`。
 3. 选择目标模拟器（如 **iPhone 17 Pro**）或真机，按 `Cmd + R` 构建运行。
+
+## 应用更新与发布
+
+- **检查更新**：启动后按 24 小时间隔异步检查更新，也可在「空间与设置 → 组织与账号 → 应用更新」手动检查或关闭自动检查。优先请求 `/api/updates/ios`，失败时回退至 GitHub Releases API；仅提示附带 `OurTrips-unsigned.ipa` 的正式版，下载后需自行重签安装。
+- **自动发版**：由 `.github/workflows/release-please.yml` 管理 Release PR 与版本号（同步 `package.json` 和 `ios/Config/Version.xcconfig`）。合并 Release PR 或手动推送 `vMAJOR.MINOR.PATCH` 标签后，`.github/workflows/ios-unsigned-ipa.yml` 会自动构建并发布未签名 IPA。
 
 ## 工程化与质量门禁
 

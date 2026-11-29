@@ -156,19 +156,58 @@ try {
   errors.push(`Localizable.xcstrings is not valid JSON: ${err.message}`);
 }
 
-// 4. Verify xcconfig files and plist/pbxproj syntax
+// 4. Verify xcconfig files, version parity, and plist/pbxproj syntax
 const backendXcconfigPath = resolve(iosDir, "Config/Backend.xcconfig");
 const backendExamplePath = resolve(
   iosDir,
   "Config/Backend.local.xcconfig.example",
 );
+const versionXcconfigPath = resolve(iosDir, "Config/Version.xcconfig");
 if (!existsSync(backendXcconfigPath)) {
   errors.push("Missing required iOS config file: ios/Config/Backend.xcconfig");
-} else if (
-  !readFileSync(backendXcconfigPath, "utf8").includes("Backend.local.xcconfig")
-) {
+} else {
+  const backendXcconfig = readFileSync(backendXcconfigPath, "utf8");
+  if (!backendXcconfig.includes("Version.xcconfig")) {
+    errors.push("ios/Config/Backend.xcconfig must include Version.xcconfig");
+  }
+  if (!backendXcconfig.includes("Backend.local.xcconfig")) {
+    errors.push(
+      "ios/Config/Backend.xcconfig must include Backend.local.xcconfig",
+    );
+  }
+}
+
+if (!existsSync(versionXcconfigPath)) {
+  errors.push("Missing required iOS config file: ios/Config/Version.xcconfig");
+} else {
+  const pkgVersion = JSON.parse(
+    readFileSync(resolve(root, "package.json"), "utf8"),
+  ).version;
+  const manifestPath = resolve(root, ".release-please-manifest.json");
+  const versionXcconfig = readFileSync(versionXcconfigPath, "utf8");
+  const marketingMatch = versionXcconfig.match(
+    /^\s*MARKETING_VERSION\s*=\s*([^\s/]+)/m,
+  );
+  if (!marketingMatch) {
+    errors.push("ios/Config/Version.xcconfig must define MARKETING_VERSION");
+  } else if (marketingMatch[1] !== pkgVersion) {
+    errors.push(
+      `Version mismatch: ios/Config/Version.xcconfig MARKETING_VERSION (${marketingMatch[1]}) != package.json version (${pkgVersion})`,
+    );
+  }
+  if (existsSync(manifestPath)) {
+    const manifestVersion = JSON.parse(readFileSync(manifestPath, "utf8"))["."];
+    if (manifestVersion !== pkgVersion) {
+      errors.push(
+        `Version mismatch: .release-please-manifest.json (${manifestVersion}) != package.json version (${pkgVersion})`,
+      );
+    }
+  }
+}
+
+if (/^\s*MARKETING_VERSION\s*=/m.test(pbxprojText)) {
   errors.push(
-    "ios/Config/Backend.xcconfig must include Backend.local.xcconfig",
+    "Xcode project: remove hardcoded MARKETING_VERSION from project.pbxproj; manage version via ios/Config/Version.xcconfig",
   );
 }
 

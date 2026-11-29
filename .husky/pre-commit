@@ -6,6 +6,6 @@ if git diff --cached --name-only | grep -qx 'src/client/styles/tokens.css'; then
   node ./scripts/check-token-consistency.mjs
 fi
 
-if git diff --cached --name-only | grep -Eq '^(ios/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$)'; then
+if git diff --cached --name-only | grep -Eq '^(ios/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$|package\.json$|\.release-please-manifest\.json$)'; then
   node ./scripts/check-ios-quality.mjs
 fi
