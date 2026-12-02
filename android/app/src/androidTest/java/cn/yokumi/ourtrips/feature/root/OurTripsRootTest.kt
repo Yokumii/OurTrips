@@ -13,6 +13,7 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
+import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.testing.UiSamples
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Rule
@@ -54,6 +55,7 @@ class OurTripsRootTest {
             onDismissInvite = {},
             onAcceptInvite = {},
             onEnterExistingSpace = {},
+            mapTab = MapTabBindings(),
         )
     }
 

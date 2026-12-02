@@ -12,6 +12,7 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
+import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.testing.UiSamples
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +46,7 @@ class MainShellTest {
                     onDismissInvite = {},
                     onAcceptInvite = {},
                     onEnterExistingSpace = {},
+                    mapTab = MapTabBindings(),
                 )
             }
         }
@@ -77,17 +79,17 @@ class MainShellTest {
     @Test
     fun switchingBackRestoresTheMapTab() {
         setReadyShell()
-        val mapSummary = context.getString(R.string.map_tab_summary, 12, 3)
+        val yearAllChip = context.getString(R.string.map_year_all)
 
         composeRule.onNodeWithText(context.getString(R.string.tab_review)).performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText(mapSummary).fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithText(yearAllChip).fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithText(context.getString(R.string.tab_map)).performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText(mapSummary).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(yearAllChip).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText(mapSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(yearAllChip).assertIsDisplayed()
     }
 }

@@ -1,0 +1,196 @@
+package cn.yokumi.ourtrips.feature.map
+
+import cn.yokumi.ourtrips.core.geo.LatLng
+import cn.yokumi.ourtrips.core.model.PlaceDTO
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+
+/** 地理包围盒（西/东/南/北）。 */
+data class MapBounds(val west: Double, val east: Double, val south: Double, val north: Double)
+
+/** 屏幕坐标点（像素）。 */
+data class ScreenPoint(val x: Float, val y: Float)
+
+/** 视图变换：基础投影之上叠加捏合缩放与平移。 */
+data class MapTransform(
+    val scale: Float = 1f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+)
+
+/**
+ * 矢量足迹地图的投影，移植自 iOS VectorFootprintMapView：
+ * 以中国范围（或与地点包围盒的并集）为基准，按可用面积等比缩放并居中，
+ * 用户手势在基准投影之上叠加 scale/offset。
+ */
+object MapProjection {
+
+    private const val DEFAULT_WEST = 73.5
+    private const val DEFAULT_EAST = 135.0
+    private const val DEFAULT_SOUTH = 18.0
+    private const val DEFAULT_NORTH = 53.5
+    private const val PAD_PX = 24f
+
+    /** 中国默认包围盒 ∪ 地点包围盒（外扩 25%），与 iOS baseBounds 一致。 */
+    fun baseBounds(places: List<PlaceDTO>): MapBounds {
+        var west = DEFAULT_WEST
+        var east = DEFAULT_EAST
+        var south = DEFAULT_SOUTH
+        var north = DEFAULT_NORTH
+        if (places.isNotEmpty()) {
+            val lngs = places.map { it.longitude }
+            val lats = places.map { it.latitude }
+            val minLng = lngs.min()
+            val maxLng = lngs.max()
+            val minLat = lats.min()
+            val maxLat = lats.max()
+            val padLng = max((maxLng - minLng) * 0.25, 2.5)
+            val padLat = max((maxLat - minLat) * 0.25, 2.0)
+            west = min(west, minLng - padLng)
+            east = max(east, maxLng + padLng)
+            south = min(south, minLat - padLat)
+            north = max(north, maxLat + padLat)
+        }
+        return MapBounds(west = west, east = east, south = south, north = north)
+    }
+
+    /** 不含手势变换的基准投影：内容等比适配画布（留 24px 边距）并居中。 */
+    fun baseProject(bounds: MapBounds, width: Float, height: Float, lng: Double, lat: Double): ScreenPoint {
+        val cosLat = midCosLat(bounds)
+        val spanX = max((bounds.east - bounds.west) * cosLat, 1.0)
+        val spanY = max(bounds.north - bounds.south, 1.0)
+
+        val availW = max(1f, width - PAD_PX * 2)
+        val availH = max(1f, height - PAD_PX * 2)
+        val baseScale = min(availW / spanX.toFloat(), availH / spanY.toFloat())
+
+        val contentW = (spanX * baseScale).toFloat()
+        val contentH = (spanY * baseScale).toFloat()
+        val baseX = (width - contentW) / 2f + ((lng - bounds.west) * cosLat * baseScale).toFloat()
+        val baseY = (height - contentH) / 2f + ((bounds.north - lat) * baseScale).toFloat()
+        return ScreenPoint(baseX, baseY)
+    }
+
+    /** 含手势变换的完整投影。 */
+    fun project(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        transform: MapTransform,
+        lng: Double,
+        lat: Double,
+    ): ScreenPoint {
+        val base = baseProject(bounds, width, height, lng, lat)
+        val cx = width / 2f
+        val cy = height / 2f
+        val sx = (base.x - cx) * transform.scale + cx + transform.offsetX
+        val sy = (base.y - cy) * transform.scale + cy + transform.offsetY
+        return ScreenPoint(sx, sy)
+    }
+
+    /** 屏幕坐标反解为经纬度（坐标拾取与相机计算用）。 */
+    fun unproject(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        transform: MapTransform,
+        x: Float,
+        y: Float,
+    ): LatLng {
+        val cosLat = midCosLat(bounds)
+        val spanX = max((bounds.east - bounds.west) * cosLat, 1.0)
+        val spanY = max(bounds.north - bounds.south, 1.0)
+
+        val availW = max(1f, width - PAD_PX * 2)
+        val availH = max(1f, height - PAD_PX * 2)
+        val baseScale = min(availW / spanX.toFloat(), availH / spanY.toFloat())
+
+        val contentW = (spanX * baseScale).toFloat()
+        val contentH = (spanY * baseScale).toFloat()
+        val cx = width / 2f
+        val cy = height / 2f
+        val baseX = (x - transform.offsetX - cx) / transform.scale + cx
+        val baseY = (y - transform.offsetY - cy) / transform.scale + cy
+
+        val lng = bounds.west + (baseX - (width - contentW) / 2f) / (cosLat * baseScale).toFloat()
+        val lat = bounds.north - (baseY - (height - contentH) / 2f) / baseScale
+        return LatLng(
+            latitude = lat.coerceIn(-85.0, 85.0),
+            longitude = lng.coerceIn(-180.0, 180.0),
+        )
+    }
+
+    /** 把指定经纬度置于画布中心所需的变换（含 -40px 的顶部偏移，给悬浮控件让位）。 */
+    fun centerOn(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        currentScale: Float,
+        target: LatLng,
+        targetScale: Float,
+    ): MapTransform {
+        val base = baseProject(bounds, width, height, target.longitude, target.latitude)
+        val cx = width / 2f
+        val cy = height / 2f
+        return MapTransform(
+            scale = targetScale,
+            offsetX = -(base.x - cx) * targetScale,
+            offsetY = -(base.y - cy) * targetScale - 40f,
+        )
+    }
+
+    /** 调整变换使一组点尽量铺满可视区（避开顶部 110px 与底部 38%）。 */
+    fun fitBounds(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        points: List<LatLng>,
+        currentScale: Float,
+    ): MapTransform {
+        if (points.isEmpty()) return MapTransform(scale = currentScale)
+        if (points.size == 1) {
+            return centerOn(
+                bounds = bounds,
+                width = width,
+                height = height,
+                currentScale = currentScale,
+                target = points.first(),
+                targetScale = max(currentScale, 3.2f),
+            )
+        }
+        val basePoints = points.map { baseProject(bounds, width, height, it.longitude, it.latitude) }
+        val minX = basePoints.minOf { it.x }
+        val maxX = basePoints.maxOf { it.x }
+        val minY = basePoints.minOf { it.y }
+        val maxY = basePoints.maxOf { it.y }
+
+        val spanX = max(maxX - minX, 18f)
+        val spanY = max(maxY - minY, 18f)
+        val topPad = 110f
+        val bottomPad = max(230f, height * 0.38f)
+        val sidePad = 44f
+        val availW = max(120f, width - sidePad * 2)
+        val availH = max(140f, height - topPad - bottomPad)
+
+        val rawScale = min(availW / spanX, availH / spanY) * 0.88f
+        val targetScale = rawScale.coerceIn(0.85f, 10.0f)
+
+        val midX = (minX + maxX) / 2f
+        val midY = (minY + maxY) / 2f
+        val cx = width / 2f
+        val cy = height / 2f
+        val visibleCenterY = topPad + availH / 2f
+        return MapTransform(
+            scale = targetScale,
+            offsetX = -(midX - cx) * targetScale,
+            offsetY = -(midY - cy) * targetScale + (visibleCenterY - cy),
+        )
+    }
+
+    /** 手势缩放的上限与 iOS 相同：0.75x–16x。 */
+    fun clampScale(value: Float): Float = value.coerceIn(0.75f, 16f)
+
+    private fun midCosLat(bounds: MapBounds): Double =
+        max(0.25, cos(((bounds.south + bounds.north) / 2.0) * Math.PI / 180.0))
+}

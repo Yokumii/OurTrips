@@ -75,8 +75,19 @@
     <string name="toast_space_link_denied">This account cannot access that travel space</string>
 
     <!-- Live data summaries shown by the tab shells -->
-    <string name="map_tab_summary">%1$d places · %2$d trips</string>
     <string name="trips_tab_summary">%1$d trips in total</string>
     <string name="calendar_tab_summary">Covering %1$d years</string>
     <string name="review_tab_summary">%1$d moments in total</string>
+
+    <!-- Map -->
+    <string name="map_reset_view">Reset view</string>
+    <string name="map_settings_open">Map settings</string>
+    <string name="map_settings_title">Map Settings</string>
+    <string name="map_settings_show_routes">Show trip routes</string>
+    <string name="map_settings_show_fog">Show footprint fog</string>
+    <string name="map_fog_stats">%1$d provinces · %2$d cities lit</string>
+    <string name="map_fog_top_cities">Most visited: %1$s</string>
+    <string name="map_year_all">All</string>
+    <string name="map_empty_title">No footprints yet</string>
+    <string name="map_empty_body">Once you add places and trips, the map will light up the cities you\'ve visited.</string>
 </resources>

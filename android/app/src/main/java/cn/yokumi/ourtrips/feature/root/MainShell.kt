@@ -42,6 +42,7 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
+import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
@@ -81,6 +82,7 @@ internal fun MainShell(
     onDismissInvite: () -> Unit,
     onAcceptInvite: () -> Unit,
     onEnterExistingSpace: (SpaceDTO) -> Unit,
+    mapTab: MapTabBindings,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -135,7 +137,7 @@ internal fun MainShell(
                     .padding(innerPadding),
             ) {
                 composable<MapTabRoute> {
-                    MapTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                    MapTabScreen(space = space, indexes = indexes, bindings = mapTab, onRetry = onRetrySpace)
                 }
                 composable<TripsTabRoute> {
                     TripsTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)

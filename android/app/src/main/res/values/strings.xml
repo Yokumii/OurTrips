@@ -75,8 +75,19 @@
     <string name="toast_space_link_denied">当前账号无法访问该旅行空间</string>
 
     <!-- Tab 外壳展示的真实数据摘要 -->
-    <string name="map_tab_summary">%1$d 个地点 · %2$d 条旅程</string>
     <string name="trips_tab_summary">共 %1$d 条旅程</string>
     <string name="calendar_tab_summary">覆盖 %1$d 个年份</string>
     <string name="review_tab_summary">共 %1$d 条时刻</string>
+
+    <!-- 地图 -->
+    <string name="map_reset_view">回到初始视图</string>
+    <string name="map_settings_open">地图设置</string>
+    <string name="map_settings_title">地图设置</string>
+    <string name="map_settings_show_routes">显示旅程路线</string>
+    <string name="map_settings_show_fog">显示足迹雾效</string>
+    <string name="map_fog_stats">已点亮 %1$d 省 · %2$d 城</string>
+    <string name="map_fog_top_cities">足迹最密：%1$s</string>
+    <string name="map_year_all">全部</string>
+    <string name="map_empty_title">还没有任何足迹</string>
+    <string name="map_empty_body">添加地点与旅程后，地图会点亮你走过的城市。</string>
 </resources>

@@ -26,6 +26,8 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
+import cn.yokumi.ourtrips.feature.map.MapTabBindings
+import cn.yokumi.ourtrips.feature.map.MapViewModel
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -74,13 +76,15 @@ internal fun OurTripsRoot(
             onLogin = viewModel::login,
         )
     },
-    // 主界面的内容槽：Hilt 接线 AppShellViewModel。
+    // 主界面的内容槽：Hilt 接线 AppShellViewModel（全局模态）与 MapViewModel（地图 Tab）。
     mainShellContent: @Composable () -> Unit = {
         val shellViewModel: AppShellViewModel = hiltViewModel()
+        val mapViewModel: MapViewModel = hiltViewModel()
         val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
         val existingSpace = shellState.invitePreview.preview?.let { preview ->
             shellViewModel.existingSpaceFor(preview)
         }
+        val mapTab = assembleMapBindings(mapViewModel)
         MainShell(
             session = sessionState,
             space = spaceState,
@@ -93,6 +97,7 @@ internal fun OurTripsRoot(
             onDismissInvite = shellViewModel::dismissInvite,
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
+            mapTab = mapTab,
         )
     },
 ) {
@@ -145,6 +150,25 @@ internal fun OurTripsRoot(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
+}
+
+/** 把地图 Tab 的 ViewModel 状态组装成纯参数绑定（快照数据由 MainShell 侧注入）。 */
+@Composable
+private fun assembleMapBindings(viewModel: MapViewModel): MapTabBindings {
+    val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val fogResult by viewModel.fogResult.collectAsStateWithLifecycle()
+    val cities by viewModel.cities.collectAsStateWithLifecycle()
+    return MapTabBindings(
+        selectedYear = selectedYear,
+        settings = settings,
+        fogResult = fogResult,
+        cities = cities,
+        onSetYear = viewModel::setYear,
+        onSetShowRoutes = viewModel::setShowRoutes,
+        onSetShowFog = viewModel::setShowFog,
+        computeFog = viewModel::computeFog,
+    )
 }
 
 private fun RootPhase.destination(): Any = when (this) {

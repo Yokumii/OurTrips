@@ -2,7 +2,6 @@ package cn.yokumi.ourtrips.feature.map
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 地图 Tab 外壳的三种状态：加载中、加载失败可重试、就绪后展示真实摘要。 */
+/** 地图 Tab：未就绪三态沿用通用外壳；就绪后渲染矢量地图与年份过滤。 */
 @RunWith(AndroidJUnit4::class)
 class MapTabScreenTest {
     @get:Rule
@@ -30,7 +29,12 @@ class MapTabScreenTest {
     fun showsLoadingWhileTheSnapshotIsMissing() {
         composeRule.setContent {
             OurTripsTheme {
-                MapTabScreen(space = ActiveSpaceState(), indexes = null, onRetry = {})
+                MapTabScreen(
+                    space = ActiveSpaceState(),
+                    indexes = null,
+                    bindings = MapTabBindings(),
+                    onRetry = {},
+                )
             }
         }
 
@@ -47,6 +51,7 @@ class MapTabScreenTest {
                         loadError = AppMessage.Resource(R.string.error_network, "timeout"),
                     ),
                     indexes = null,
+                    bindings = MapTabBindings(),
                     onRetry = { retried = true },
                 )
             }
@@ -57,19 +62,20 @@ class MapTabScreenTest {
     }
 
     @Test
-    fun showsTheLiveSummaryOnceTheSnapshotIsReady() {
+    fun readySnapshotShowsTheYearFilterOfTheVectorMap() {
         val snapshot = UiSamples.snapshot(placeCount = 12, tripCount = 3)
         composeRule.setContent {
             OurTripsTheme {
                 MapTabScreen(
                     space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
                     indexes = SnapshotIndexes(snapshot),
+                    bindings = MapTabBindings(),
                     onRetry = {},
                 )
             }
         }
 
-        composeRule.onNodeWithText(context.getString(R.string.map_tab_summary, 12, 3)).assertIsDisplayed()
-        composeRule.onAllNodesWithText(context.getString(R.string.tab_map))[0].assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.map_year_all)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.map_empty_title)).assertDoesNotExist()
     }
 }
