@@ -35,6 +35,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
@@ -43,6 +44,7 @@ import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
+import cn.yokumi.ourtrips.feature.trips.TripDetailScreen
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
@@ -140,7 +142,21 @@ internal fun MainShell(
                     MapTabScreen(space = space, indexes = indexes, bindings = mapTab, onRetry = onRetrySpace)
                 }
                 composable<TripsTabRoute> {
-                    TripsTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                    TripsTabScreen(
+                        space = space,
+                        indexes = indexes,
+                        onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
+                        onRefresh = onRetrySpace,
+                    )
+                }
+                composable<TripDetailRoute> { entry ->
+                    val detail = entry.toRoute<TripDetailRoute>()
+                    TripDetailScreen(
+                        space = space,
+                        indexes = indexes,
+                        tripId = detail.tripId,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
                 composable<CalendarTabRoute> {
                     CalendarTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)

@@ -32,6 +32,10 @@ data object CalendarTabRoute
 @Serializable
 data object ReviewTabRoute
 
+/** 旅程详情页，从旅程 Tab 的列表推入。 */
+@Serializable
+data class TripDetailRoute(val tripId: String)
+
 /** 根导航的三个阶段，由会话状态推导。 */
 sealed interface RootPhase {
     data object Launch : RootPhase

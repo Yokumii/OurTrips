@@ -75,9 +75,41 @@
     <string name="toast_space_link_denied">当前账号无法访问该旅行空间</string>
 
     <!-- Tab 外壳展示的真实数据摘要 -->
-    <string name="trips_tab_summary">共 %1$d 条旅程</string>
     <string name="calendar_tab_summary">覆盖 %1$d 个年份</string>
     <string name="review_tab_summary">共 %1$d 条时刻</string>
+
+    <!-- 旅程 Tab -->
+    <string name="trips_summary">%1$d 段旅程 · %2$d 天</string>
+    <string name="trips_summary_km">%1$d 段旅程 · %2$d 天 · %3$d km</string>
+    <string name="trips_search_hint">搜索旅程名称或简介</string>
+    <string name="trips_search_empty">没有匹配的旅程</string>
+    <string name="trips_meta_days">%1$d 天</string>
+    <string name="trips_meta_stops">%1$d 站</string>
+    <string name="trips_meta_km">%1$d km</string>
+    <string name="trips_empty_title">还没有旅程记录</string>
+    <string name="trips_empty_body">创建你的第一段旅程，记录沿途的地点与时刻。</string>
+    <string name="trips_detail_back">返回</string>
+    <string name="trips_detail_deleted_title">旅程已删除</string>
+    <string name="trips_detail_day">%1$s · %2$s</string>
+    <string name="trips_detail_checkin">打卡 · %1$s</string>
+    <string name="trips_detail_empty_timeline">这段旅程还没有记录。</string>
+    <string name="trips_detail_refund">退款 %1$s</string>
+    <string name="trips_unit_days">天</string>
+    <string name="trips_unit_moments">条</string>
+    <string name="trips_metric_places">%1$d 地点</string>
+    <string name="trips_metric_photos">%1$d 照片</string>
+    <string name="trips_metric_driving">驾车 %1$d km</string>
+    <string name="trips_metric_total_km">总里程</string>
+    <string name="trips_metric_spend">花销</string>
+    <string name="trips_metric_currencies">%1$d 币种</string>
+
+    <!-- 花销评价 -->
+    <string name="verdict_food_good">好吃</string>
+    <string name="verdict_food_ok">还行</string>
+    <string name="verdict_food_bad">踩雷</string>
+    <string name="verdict_general_good">值</string>
+    <string name="verdict_general_ok">还行</string>
+    <string name="verdict_general_bad">不值</string>
 
     <!-- 地图 -->
     <string name="map_reset_view">回到初始视图</string>

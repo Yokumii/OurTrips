@@ -65,7 +65,7 @@ class MainShellTest {
     @Test
     fun tappingATabShowsItsContent() {
         setReadyShell()
-        val tripsSummary = context.getString(R.string.trips_tab_summary, 3)
+        val tripsSummary = context.getString(R.string.trips_summary, 3, 21)
         composeRule.onNodeWithText(tripsSummary).assertDoesNotExist()
 
         composeRule.onNodeWithText(context.getString(R.string.tab_trips)).performClick()

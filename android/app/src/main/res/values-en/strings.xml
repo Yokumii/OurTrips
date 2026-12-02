@@ -75,9 +75,41 @@
     <string name="toast_space_link_denied">This account cannot access that travel space</string>
 
     <!-- Live data summaries shown by the tab shells -->
-    <string name="trips_tab_summary">%1$d trips in total</string>
     <string name="calendar_tab_summary">Covering %1$d years</string>
     <string name="review_tab_summary">%1$d moments in total</string>
+
+    <!-- Trips tab -->
+    <string name="trips_summary">%1$d trips · %2$d days</string>
+    <string name="trips_summary_km">%1$d trips · %2$d days · %3$d km</string>
+    <string name="trips_search_hint">Search trips by title or notes</string>
+    <string name="trips_search_empty">No matching trips</string>
+    <string name="trips_meta_days">%1$d days</string>
+    <string name="trips_meta_stops">%1$d stops</string>
+    <string name="trips_meta_km">%1$d km</string>
+    <string name="trips_empty_title">No trips yet</string>
+    <string name="trips_empty_body">Create your first trip to record places and moments along the way.</string>
+    <string name="trips_detail_back">Back</string>
+    <string name="trips_detail_deleted_title">Trip removed</string>
+    <string name="trips_detail_day">%1$s · %2$s</string>
+    <string name="trips_detail_checkin">Check-in · %1$s</string>
+    <string name="trips_detail_empty_timeline">No records in this trip yet.</string>
+    <string name="trips_detail_refund">Refund %1$s</string>
+    <string name="trips_unit_days">days</string>
+    <string name="trips_unit_moments">posts</string>
+    <string name="trips_metric_places">%1$d places</string>
+    <string name="trips_metric_photos">%1$d photos</string>
+    <string name="trips_metric_driving">driving %1$d km</string>
+    <string name="trips_metric_total_km">total distance</string>
+    <string name="trips_metric_spend">spending</string>
+    <string name="trips_metric_currencies">%1$d currencies</string>
+
+    <!-- Spending verdicts -->
+    <string name="verdict_food_good">Delicious</string>
+    <string name="verdict_food_ok">Okay</string>
+    <string name="verdict_food_bad">Disappointing</string>
+    <string name="verdict_general_good">Worth it</string>
+    <string name="verdict_general_ok">Okay</string>
+    <string name="verdict_general_bad">Not worth it</string>
 
     <!-- Map -->
     <string name="map_reset_view">Reset view</string>
