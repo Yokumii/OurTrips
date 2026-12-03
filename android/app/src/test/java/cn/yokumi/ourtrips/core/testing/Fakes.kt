@@ -2,6 +2,8 @@ package cn.yokumi.ourtrips.core.testing
 
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
+import cn.yokumi.ourtrips.core.data.preferences.MapSettings
+import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
@@ -13,6 +15,10 @@ import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiClient
 import cn.yokumi.ourtrips.core.security.SessionStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** 测试用的最小数据，字段取值不影响被测逻辑。 */
 object Fixtures {
@@ -74,6 +80,22 @@ class FakeLastSpaceStore : LastSpaceStore {
 
     override suspend fun set(origin: String, userId: String, slug: String) {
         slugs["$origin::$userId"] = slug
+    }
+}
+
+/** 内存里的地图显示设置替身。 */
+class FakeMapSettingsStore(initial: MapSettings = MapSettings()) : MapSettingsStore {
+    private val _settings = MutableStateFlow(initial)
+    override val settings: StateFlow<MapSettings> = _settings.asStateFlow()
+
+    override suspend fun ensureLoaded() = Unit
+
+    override suspend fun setShowRoutes(enabled: Boolean) {
+        _settings.update { it.copy(showRoutes = enabled) }
+    }
+
+    override suspend fun setShowFog(enabled: Boolean) {
+        _settings.update { it.copy(showFog = enabled) }
     }
 }
 

@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.feature.map
 
+import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.model.MomentDTO

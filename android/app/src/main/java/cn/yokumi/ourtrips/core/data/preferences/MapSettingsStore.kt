@@ -1,4 +1,4 @@
-package cn.yokumi.ourtrips.feature.map
+package cn.yokumi.ourtrips.core.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -15,13 +15,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 矢量地图引擎的显示设置；Mapbox 专属样式字段随 Mapbox 引擎迁移时再加入。 */
-data class MapSettings(
-    val showRoutes: Boolean = true,
-    val showFog: Boolean = false,
-)
-
-/** 地图设置的持久化接口（单测用内存替身）。 */
+/** 地图设置的持久化接口（单测使用测试源集中的内存替身）。 */
 interface MapSettingsStore {
     val settings: StateFlow<MapSettings>
 
@@ -31,22 +25,6 @@ interface MapSettingsStore {
     suspend fun setShowRoutes(enabled: Boolean)
 
     suspend fun setShowFog(enabled: Boolean)
-}
-
-/** 内存实现：预览与测试使用。 */
-class InMemoryMapSettingsStore(initial: MapSettings = MapSettings()) : MapSettingsStore {
-    private val _settings = MutableStateFlow(initial)
-    override val settings: StateFlow<MapSettings> = _settings.asStateFlow()
-
-    override suspend fun ensureLoaded() = Unit
-
-    override suspend fun setShowRoutes(enabled: Boolean) {
-        _settings.update { it.copy(showRoutes = enabled) }
-    }
-
-    override suspend fun setShowFog(enabled: Boolean) {
-        _settings.update { it.copy(showFog = enabled) }
-    }
 }
 
 @Singleton

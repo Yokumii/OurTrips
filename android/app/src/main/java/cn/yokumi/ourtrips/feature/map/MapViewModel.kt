@@ -2,6 +2,8 @@ package cn.yokumi.ourtrips.feature.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.yokumi.ourtrips.core.data.preferences.MapSettings
+import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
 import cn.yokumi.ourtrips.core.geo.FogOfWar
