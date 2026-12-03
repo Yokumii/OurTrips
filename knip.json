@@ -3,5 +3,6 @@
   "entry": ["scripts/**/*.mjs", "test/**/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs", "test/**/*.ts"],
   "ignore": ["src/vendor/**"],
-  "ignoreDependencies": ["@types/supercluster"]
+  "ignoreDependencies": ["@types/supercluster"],
+  "ignoreBinaries": ["java"]
 }
