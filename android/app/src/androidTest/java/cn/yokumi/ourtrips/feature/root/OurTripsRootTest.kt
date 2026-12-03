@@ -1,11 +1,15 @@
 package cn.yokumi.ourtrips.feature.root
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cn.yokumi.ourtrips.R
@@ -42,10 +46,13 @@ class OurTripsRootTest {
     }
 
     @Composable
-    private fun fakeMainShellContent(session: SessionState) {
+    private fun fakeMainShellContent(
+        session: SessionState,
+        space: ActiveSpaceState = ActiveSpaceState(),
+    ) {
         MainShell(
             session = session,
-            space = ActiveSpaceState(),
+            space = space,
             onLogout = {},
             onRetrySpace = {},
             onSwitchSpace = {},
@@ -140,5 +147,61 @@ class OurTripsRootTest {
         }
 
         composeRule.onNodeWithText(context.getString(R.string.auth_login_button)).assertIsDisplayed()
+    }
+
+    @Test
+    fun switchingSpaceRevisionResetsTripDetailBackToNewSpaceMap() {
+        val snapshotA = UiSamples.snapshot(slug = "trip-a", spaceName = "空间 A", placeCount = 2, tripCount = 2)
+        val snapshotB = UiSamples.snapshot(slug = "trip-b", spaceName = "空间 B", placeCount = 2, tripCount = 1)
+        val session = SessionState(
+            isBooting = false,
+            user = UiSamples.user(),
+            spaces = listOf(snapshotA.space, snapshotB.space),
+        )
+        val activeSpace = mutableStateOf(ActiveSpaceState(slug = snapshotA.space.slug, snapshot = snapshotA))
+        val revision = mutableIntStateOf(0)
+        val tripsLabel = context.getString(R.string.tab_trips)
+        val backLabel = context.getString(R.string.trips_detail_back)
+
+        composeRule.setContent {
+            OurTripsTheme {
+                OurTripsRoot(
+                    sessionState = session,
+                    spaceState = activeSpace.value,
+                    sessionRevision = revision.intValue,
+                    messages = emptyFlow(),
+                    onRetrySpace = {},
+                    onLogout = {},
+                    onSwitchSpace = {},
+                    authContent = { fakeAuthContent(session) },
+                    mainShellContent = { fakeMainShellContent(session, activeSpace.value) },
+                )
+            }
+        }
+
+        // 进入空间 A 的旅程详情页。
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(tripsLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(tripsLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("旅程 1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("旅程 1").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription(backLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(backLabel).assertIsDisplayed()
+
+        // 切换空间并递增代序，MainRoute 重建后应退出详情页并回到新空间的地图 Tab。
+        activeSpace.value = ActiveSpaceState(slug = snapshotB.space.slug, snapshot = snapshotB)
+        revision.intValue = 1
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("空间 B").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription(backLabel).assertDoesNotExist()
+        composeRule.onAllNodesWithText("空间 B")[0].assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.map_year_all)).assertIsDisplayed()
     }
 }

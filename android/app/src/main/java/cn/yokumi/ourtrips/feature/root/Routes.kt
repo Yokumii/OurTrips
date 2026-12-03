@@ -19,7 +19,7 @@ data object AuthRoute
 @Serializable
 data class MainRoute(val revision: Int)
 
-/** 四个 Tab 的路由。放在根导航图上，便于后续跨 Tab 导航与深链直达。 */
+/** 四个 Tab 的嵌套导航图路由（用于底栏选中态判定与独立返回栈保存/恢复）。 */
 @Serializable
 data object MapTabRoute
 
@@ -32,7 +32,20 @@ data object CalendarTabRoute
 @Serializable
 data object ReviewTabRoute
 
-/** 旅程详情页，从旅程 Tab 的列表推入。 */
+/** 四个 Tab 嵌套图的起始首页目的地。 */
+@Serializable
+data object MapHomeRoute
+
+@Serializable
+data object TripsHomeRoute
+
+@Serializable
+data object CalendarHomeRoute
+
+@Serializable
+data object ReviewHomeRoute
+
+/** 旅程详情页，归属 [TripsTabRoute] 嵌套图，由旅程列表推入。 */
 @Serializable
 data class TripDetailRoute(val tripId: String)
 

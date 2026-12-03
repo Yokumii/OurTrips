@@ -1,8 +1,11 @@
 package cn.yokumi.ourtrips.feature.root
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,7 +14,6 @@ import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
-import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.testing.UiSamples
 import org.junit.Rule
@@ -91,5 +93,76 @@ class MainShellTest {
         }
 
         composeRule.onNodeWithText(yearAllChip).assertIsDisplayed()
+    }
+
+    @Test
+    fun openingTripDetailHidesShellChromeAndBackReturnsToTrips() {
+        setReadyShell()
+        val tripsLabel = context.getString(R.string.tab_trips)
+        val backLabel = context.getString(R.string.trips_detail_back)
+        val tripsSummary = context.getString(R.string.trips_summary, 3, 21)
+
+        composeRule.onNodeWithText(tripsLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("旅程 1").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("旅程 1").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription(backLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 详情页仅展示自身 TopAppBar，外层空间顶栏与底部导航栏均隐藏。
+        composeRule.onNodeWithContentDescription(backLabel).assertIsDisplayed()
+        composeRule.onAllNodesWithText("旅程 1")[0].assertIsDisplayed()
+        composeRule.onNodeWithText("trip-a").assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.tab_map)).assertDoesNotExist()
+        composeRule.onNodeWithText(tripsLabel).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(backLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(tripsSummary).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 返回旅程列表后外层顶栏与底栏恢复，且旅程 Tab 保持选中。
+        composeRule.onAllNodesWithText("trip-a")[0].assertIsDisplayed()
+        composeRule.onNodeWithText(tripsLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(tripsLabel).assertIsSelected()
+    }
+
+    @Test
+    fun switchingTabsAfterDetailPopPreservesTabBackStacks() {
+        setReadyShell()
+        val tripsLabel = context.getString(R.string.tab_trips)
+        val mapLabel = context.getString(R.string.tab_map)
+        val backLabel = context.getString(R.string.trips_detail_back)
+        val tripsSummary = context.getString(R.string.trips_summary, 3, 21)
+        val yearAllChip = context.getString(R.string.map_year_all)
+
+        composeRule.onNodeWithText(tripsLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("旅程 1").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("旅程 1").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription(backLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(backLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(tripsSummary).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 切回地图 Tab 再切回旅程 Tab，返回栈仍停留在旅程列表且无残留详情页。
+        composeRule.onNodeWithText(mapLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(yearAllChip).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(tripsLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(tripsSummary).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription(backLabel).assertDoesNotExist()
+        composeRule.onNodeWithText(tripsSummary).assertIsDisplayed()
     }
 }
