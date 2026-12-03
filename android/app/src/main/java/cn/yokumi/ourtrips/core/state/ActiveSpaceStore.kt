@@ -1,19 +1,15 @@
 package cn.yokumi.ourtrips.core.state
 
+import androidx.annotation.MainThread
+import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
-import cn.yokumi.ourtrips.core.model.MomentDTO
-import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
-import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
-import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.network.ApiError
-import androidx.annotation.MainThread
-import cn.yokumi.ourtrips.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,20 +44,6 @@ data class ActiveSpaceState(
         get() = slug != null && snapshot?.space?.slug == slug
 }
 
-/** 由一份快照预先算好的查找表，快照不变时可以重复使用。 */
-class SnapshotIndexes(snapshot: SpaceSnapshotDTO) {
-    val placesById: Map<String, PlaceDTO> = snapshot.places.associateBy { it.id }
-    val momentsById: Map<String, MomentDTO> = snapshot.moments.associateBy { it.id }
-    val tripsById: Map<String, TripDTO> = snapshot.trips.associateBy { it.id }
-    val membersById: Map<String, SpaceMemberDTO> = snapshot.members.associateBy { it.userId }
-
-    /** 有记录或旅程的年份，按从新到旧排列。 */
-    val availableYears: List<Int> = buildSet {
-        snapshot.moments.forEach { moment -> moment.dateKey.take(4).toIntOrNull()?.let(::add) }
-        snapshot.trips.forEach { trip -> trip.startDate.take(4).toIntOrNull()?.let(::add) }
-    }.sortedDescending()
-}
-
 /**
  * 当前空间及其快照。
  * 切换空间时先让旧状态失效，再用磁盘缓存即时渲染，最后拉取最新快照；
@@ -89,25 +71,9 @@ class ActiveSpaceStore @Inject constructor(
     private var switchGeneration = 0
     private var refreshGeneration = 0
     private var userId: String? = null
-    private var indexes: SnapshotIndexes? = null
 
     val isActiveSpaceReady: Boolean
         get() = _state.value.isActiveSpaceReady
-
-    val placesById: Map<String, PlaceDTO>
-        get() = indexes?.placesById.orEmpty()
-
-    val momentsById: Map<String, MomentDTO>
-        get() = indexes?.momentsById.orEmpty()
-
-    val tripsById: Map<String, TripDTO>
-        get() = indexes?.tripsById.orEmpty()
-
-    val membersById: Map<String, SpaceMemberDTO>
-        get() = indexes?.membersById.orEmpty()
-
-    val availableYears: List<Int>
-        get() = indexes?.availableYears.orEmpty()
 
     /** 切换到指定空间并加载其快照。 */
     suspend fun selectSpace(slug: String) {
@@ -150,7 +116,6 @@ class ActiveSpaceStore @Inject constructor(
         refreshGeneration += 1
         _sessionRevision.update { it + 1 }
         userId = null
-        indexes = null
         // 整体回到初始状态。在途的刷新回来后不会再清除 isRefreshing，所以这里不能沿用旧状态。
         _state.value = ActiveSpaceState()
     }
@@ -192,7 +157,6 @@ class ActiveSpaceStore @Inject constructor(
         switchGeneration == expectedGeneration && _state.value.slug == slug
 
     private fun applySnapshot(snapshot: SpaceSnapshotDTO?, slug: String?) {
-        indexes = snapshot?.let(::SnapshotIndexes)
         _state.update { ActiveSpaceState(slug = slug, snapshot = snapshot, isRefreshing = it.isRefreshing) }
     }
 

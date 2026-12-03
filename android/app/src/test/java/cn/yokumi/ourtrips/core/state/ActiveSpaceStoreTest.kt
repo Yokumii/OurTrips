@@ -4,9 +4,6 @@ package cn.yokumi.ourtrips.core.state
 
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
-import cn.yokumi.ourtrips.core.model.MomentDTO
-import cn.yokumi.ourtrips.core.model.MomentKind
-import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.stateHarness
@@ -197,59 +194,4 @@ class ActiveSpaceStoreTest {
             assertEquals(revision, store.sessionRevision.value)
             assertEquals("reloaded", store.state.value.snapshot?.space?.name)
         }
-
-    @Test
-    fun `lookups are built from the current snapshot`() = runTest(UnconfinedTestDispatcher()) {
-        val harness = stateHarness(tempDir.newFolder())
-        val store = harness.activeSpaceStore
-        harness.api.onSnapshot = { slug ->
-            Fixtures.snapshot(slug).copy(
-                places = listOf(place("p1"), place("p2")),
-                moments = listOf(moment("m1", "2025-05-01"), moment("m2", "2026-01-01")),
-            )
-        }
-
-        store.activateSpace(slug = "a", userId = userId)
-
-        assertEquals(setOf("p1", "p2"), store.placesById.keys)
-        assertEquals(setOf("m1", "m2"), store.momentsById.keys)
-        assertEquals(listOf(2026, 2025), store.availableYears)
-        assertFalse(store.tripsById.isNotEmpty())
-
-        store.clear()
-
-        assertTrue(store.placesById.isEmpty())
-        assertTrue(store.availableYears.isEmpty())
-    }
-
-    private fun place(id: String) = PlaceDTO(
-        id = id,
-        spaceId = "s",
-        name = id,
-        latitude = 30.0,
-        longitude = 120.0,
-        kind = "spot",
-        province = "",
-        city = "",
-        district = "",
-        note = "",
-        station = null,
-        createdBy = "u",
-        updatedAt = "2026-01-01",
-    )
-
-    private fun moment(id: String, dateKey: String) = MomentDTO(
-        id = id,
-        spaceId = "s",
-        authorId = "u",
-        authorName = "U",
-        authorAvatarColor = "#000000",
-        kind = MomentKind.MOMENT,
-        occurredAt = "${dateKey}T10:00:00+08:00",
-        dateKey = dateKey,
-        text = "",
-        media = emptyList(),
-        createdAt = "2026-01-01",
-        updatedAt = "2026-01-01",
-    )
 }
