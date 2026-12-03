@@ -48,6 +48,7 @@ import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.colorForYear
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
+import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
@@ -93,14 +94,10 @@ internal fun MapTabScreen(
     var cameraTarget by remember { mutableStateOf<MapCameraTarget?>(null) }
     var showSettingsSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(snapshot.places, snapshot.moments, snapshot.trips, bindings.selectedYear) {
-        bindings.computeFog(snapshot.places, snapshot.moments, snapshot.trips, bindings.selectedYear)
-    }
-
     LaunchedEffect(selectedTripId) {
         val tripId = selectedTripId ?: return@LaunchedEffect
         val trip = snapshot.trips.firstOrNull { it.id == tripId } ?: return@LaunchedEffect
-        val points = trip.segments.flatMap { cn.yokumi.ourtrips.core.geo.GeoMath.coordinates(it) }
+        val points = trip.segments.flatMap { GeoMath.coordinates(it) }
         if (points.isNotEmpty()) {
             cameraTarget = MapCameraTarget.RouteBounds(points)
             cameraRevision += 1

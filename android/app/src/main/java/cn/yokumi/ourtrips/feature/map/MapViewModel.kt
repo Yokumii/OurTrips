@@ -1,33 +1,44 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package cn.yokumi.ourtrips.feature.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.yokumi.ourtrips.core.common.DefaultDispatcher
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
 import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
-import cn.yokumi.ourtrips.core.model.MomentDTO
-import cn.yokumi.ourtrips.core.model.PlaceDTO
-import cn.yokumi.ourtrips.core.model.TripDTO
-import cn.yokumi.ourtrips.core.state.ActiveSpaceState
+import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
+import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
  * 地图 Tab 的界面状态：年份过滤、雾效统计与显示设置。
- * 快照数据由界面层传入，雾权重在快照或选中年份变化时后台重算。
+ * 直接观察 [ActiveSpaceStore.state]，在快照、城市边界或选中年份变化时响应式重算雾效权重；
+ * 空间切换时外层 [cn.yokumi.ourtrips.feature.root.MainRoute] 重建条目，本 ViewModel 随之重置。
  */
 @HiltViewModel
 class MapViewModel @Inject constructor(
+    private val activeSpaceStore: ActiveSpaceStore,
     private val cityRegionsStore: CityRegionsStore,
     private val mapSettingsStore: MapSettingsStore,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _selectedYear = MutableStateFlow<Int?>(null)
@@ -35,11 +46,28 @@ class MapViewModel @Inject constructor(
 
     val settings: StateFlow<MapSettings> = mapSettingsStore.settings
 
-    private val _fogResult = MutableStateFlow<FogOfWarResult?>(null)
-    val fogResult: StateFlow<FogOfWarResult?> = _fogResult.asStateFlow()
-
     private val _cities = MutableStateFlow<List<CityBoundary>>(emptyList())
     val cities: StateFlow<List<CityBoundary>> = _cities.asStateFlow()
+
+    val fogResult: StateFlow<FogOfWarResult?> = combine(
+        activeSpaceStore.state.map { it.snapshot }.distinctUntilChanged(),
+        _selectedYear,
+        _cities,
+    ) { snapshot, year, cities ->
+        Triple(snapshot, year, cities)
+    }.mapLatest { (snapshot, year, cities) ->
+        if (snapshot == null || snapshot.places.isEmpty() || cities.isEmpty()) {
+            null
+        } else {
+            withContext(defaultDispatcher) {
+                computeFog(snapshot, cities, year)
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
 
     init {
         viewModelScope.launch {
@@ -60,45 +88,32 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch { mapSettingsStore.setShowFog(enabled) }
     }
 
-    /** 按当前选中年份重算雾效统计。 */
-    fun computeFog(
-        places: List<PlaceDTO>,
-        moments: List<MomentDTO>,
-        trips: List<TripDTO>,
+    private fun computeFog(
+        snapshot: SpaceSnapshotDTO,
+        cities: List<CityBoundary>,
         selectedYear: Int?,
-    ) {
-        if (places.isEmpty()) {
-            _fogResult.update { null }
-            return
+    ): FogOfWarResult {
+        // 与 iOS 一致：按选中年份过滤活动地点，权重为各地的时刻数（至少 1）。
+        val momentCountsByPlace = HashMap<String, Int>()
+        val activeIds = mutableSetOf<String>()
+        for (moment in snapshot.moments) {
+            if (selectedYear != null && moment.year != selectedYear) continue
+            moment.placeId?.let { placeId ->
+                momentCountsByPlace[placeId] = (momentCountsByPlace[placeId] ?: 0) + 1
+                activeIds.add(placeId)
+            }
         }
-        viewModelScope.launch {
-            val cities = cityRegionsStore.cities()
-            if (cities.isEmpty()) {
-                _fogResult.update { null }
-                return@launch
+        if (selectedYear != null) {
+            for (trip in snapshot.trips) {
+                if (trip.coversYear(selectedYear)) activeIds.addAll(trip.placeIds)
             }
-            // 与 iOS 一致：按选中年份过滤活动地点，权重为各地的时刻数（至少 1）。
-            val momentCountsByPlace = HashMap<String, Int>()
-            val activeIds = mutableSetOf<String>()
-            for (moment in moments) {
-                if (selectedYear != null && moment.year != selectedYear) continue
-                moment.placeId?.let { placeId ->
-                    momentCountsByPlace[placeId] = (momentCountsByPlace[placeId] ?: 0) + 1
-                    activeIds.add(placeId)
-                }
-            }
-            if (selectedYear != null) {
-                for (trip in trips) {
-                    if (trip.coversYear(selectedYear)) activeIds.addAll(trip.placeIds)
-                }
-            }
-            val weighted = places
-                .filter { selectedYear == null || it.id in activeIds }
-                .map { place ->
-                    // FogOfWar 的坐标约定为 (经度, 纬度)。
-                    (place.longitude to place.latitude) to maxOf(1, momentCountsByPlace[place.id] ?: 0)
-                }
-            _fogResult.update { FogOfWar.computeFogOfWar(cities, weighted) }
         }
+        val weighted = snapshot.places
+            .filter { selectedYear == null || it.id in activeIds }
+            .map { place ->
+                // FogOfWar 的坐标约定为 (经度, 纬度)。
+                (place.longitude to place.latitude) to maxOf(1, momentCountsByPlace[place.id] ?: 0)
+            }
+        return FogOfWar.computeFogOfWar(cities, weighted)
     }
 }

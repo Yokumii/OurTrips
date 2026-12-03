@@ -152,7 +152,7 @@ internal fun OurTripsRoot(
     }
 }
 
-/** 把地图 Tab 的 ViewModel 状态组装成纯参数绑定（快照数据由 MainShell 侧注入）。 */
+/** 把地图 Tab 的 ViewModel 状态组装成纯参数绑定。 */
 @Composable
 private fun assembleMapBindings(viewModel: MapViewModel): MapTabBindings {
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
@@ -167,7 +167,6 @@ private fun assembleMapBindings(viewModel: MapViewModel): MapTabBindings {
         onSetYear = viewModel::setYear,
         onSetShowRoutes = viewModel::setShowRoutes,
         onSetShowFog = viewModel::setShowFog,
-        computeFog = viewModel::computeFog,
     )
 }
 
