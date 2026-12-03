@@ -16,6 +16,7 @@ import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.RouteSegment
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.testing.UiSamples
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,7 +34,7 @@ class VectorFootprintMapTest {
     @Test
     fun bundledCitiesLoadFromAssets() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val cities = CityRegionsStore(context).cities()
+        val cities = CityRegionsStore(context, Dispatchers.IO).cities()
 
         // 370 个地级市（部分被 fogged 跳过），解析结果应接近该数量。
         assertTrue("actual=${cities.size}", cities.size >= 350)
