@@ -13,11 +13,7 @@ object TripsFilter {
     ): List<TripDTO> {
         val trimmed = query.trim()
         return trips.filter { trip ->
-            if (selectedYear != null) {
-                val sy = trip.startDate.take(4).toIntOrNull() ?: 0
-                val ey = trip.endDate.take(4).toIntOrNull() ?: 0
-                if (!(sy <= selectedYear && ey >= selectedYear)) return@filter false
-            }
+            if (selectedYear != null && !trip.coversYear(selectedYear)) return@filter false
             if (trimmed.isNotEmpty()) {
                 val q = trimmed.lowercase()
                 trip.title.lowercase().contains(q) || trip.description.lowercase().contains(q)
@@ -30,7 +26,7 @@ object TripsFilter {
     /** 按出发年份分组，年份从新到旧。 */
     fun groupByYear(trips: List<TripDTO>): List<Pair<String, List<TripDTO>>> =
         trips
-            .groupBy { it.startDate.take(4) }
+            .groupBy { trip -> trip.startYear.takeIf { it > 0 }?.toString() ?: trip.startDate.take(4) }
             .map { (year, group) -> year to group }
             .sortedByDescending { it.first }
 }

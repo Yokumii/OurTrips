@@ -15,7 +15,7 @@ class SnapshotIndexes(snapshot: SpaceSnapshotDTO) {
 
     /** 有记录或旅程的年份，按从新到旧排列。 */
     val availableYears: List<Int> = buildSet {
-        snapshot.moments.forEach { moment -> moment.dateKey.take(4).toIntOrNull()?.let(::add) }
-        snapshot.trips.forEach { trip -> trip.startDate.take(4).toIntOrNull()?.let(::add) }
+        snapshot.moments.forEach { moment -> moment.year?.let(::add) }
+        snapshot.trips.forEach { trip -> trip.startYear.takeIf { it > 0 }?.let(::add) }
     }.sortedDescending()
 }

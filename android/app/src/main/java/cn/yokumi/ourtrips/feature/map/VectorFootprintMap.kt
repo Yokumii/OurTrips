@@ -253,11 +253,7 @@ private fun visibleTrips(
     showRoutes -> if (selectedYear == null) {
         trips
     } else {
-        trips.filter { trip ->
-            val sy = trip.startDate.take(4).toIntOrNull() ?: 0
-            val ey = trip.endDate.take(4).toIntOrNull() ?: 0
-            sy <= selectedYear && ey >= selectedYear
-        }
+        trips.filter { it.coversYear(selectedYear) }
     }
 
     selectedTripId != null -> trips.filter { it.id == selectedTripId }
@@ -294,14 +290,12 @@ private fun activePlaceIds(
     if (selectedYear == null) return places.map { it.id }.toSet()
     val ids = mutableSetOf<String>()
     for (moment in moments) {
-        if (moment.dateKey.take(4).toIntOrNull() == selectedYear) {
+        if (moment.year == selectedYear) {
             moment.placeId?.let(ids::add)
         }
     }
     for (trip in trips) {
-        val sy = trip.startDate.take(4).toIntOrNull() ?: 0
-        val ey = trip.endDate.take(4).toIntOrNull() ?: 0
-        if (sy <= selectedYear && ey >= selectedYear) ids.addAll(trip.placeIds)
+        if (trip.coversYear(selectedYear)) ids.addAll(trip.placeIds)
     }
     return ids
 }

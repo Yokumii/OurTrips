@@ -81,7 +81,7 @@ class MapViewModel @Inject constructor(
             val momentCountsByPlace = HashMap<String, Int>()
             val activeIds = mutableSetOf<String>()
             for (moment in moments) {
-                if (selectedYear != null && moment.dateKey.take(4).toIntOrNull() != selectedYear) continue
+                if (selectedYear != null && moment.year != selectedYear) continue
                 moment.placeId?.let { placeId ->
                     momentCountsByPlace[placeId] = (momentCountsByPlace[placeId] ?: 0) + 1
                     activeIds.add(placeId)
@@ -89,9 +89,7 @@ class MapViewModel @Inject constructor(
             }
             if (selectedYear != null) {
                 for (trip in trips) {
-                    val sy = trip.startDate.take(4).toIntOrNull() ?: 0
-                    val ey = trip.endDate.take(4).toIntOrNull() ?: 0
-                    if (sy <= selectedYear && ey >= selectedYear) activeIds.addAll(trip.placeIds)
+                    if (trip.coversYear(selectedYear)) activeIds.addAll(trip.placeIds)
                 }
             }
             val weighted = places

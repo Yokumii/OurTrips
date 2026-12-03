@@ -42,6 +42,16 @@ class TripsFilterTest {
     }
 
     @Test
+    fun `year filter excludes malformed dates and keeps multi-year spans`() {
+        val extended = trips + listOf(
+            trip("multi", "2024-12-30", "2026-01-02", title = "多年行"),
+            trip("bad", "未知", "未知", title = "异常日期"),
+        )
+        val filtered2025 = TripsFilter.filter(extended, selectedYear = 2025, query = "")
+        assertEquals(listOf("spring", "winter", "multi"), filtered2025.map { it.id })
+    }
+
+    @Test
     fun `search matches title and description case insensitively`() {
         assertEquals(listOf("spring"), TripsFilter.filter(trips, null, "春日").map { it.id })
         assertEquals(listOf("winter"), TripsFilter.filter(trips, null, "去看雪").map { it.id })

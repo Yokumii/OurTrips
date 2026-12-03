@@ -103,4 +103,36 @@ class DtosJsonTest {
         assertTrue(space.isOrganization)
         assertTrue(space.isAdmin)
     }
+
+    @Test
+    fun `trip coversYear and moment year handle cross-year and malformed dates`() {
+        val crossYear = TripDTO(
+            id = "t1", spaceId = "s", slug = "t1", title = "跨年", startDate = "2024-12-28", endDate = "2026-01-03",
+            description = "", color = null, straightLegs = emptyList(), waypoints = emptyList(), createdBy = "u",
+            dayCount = 372, placeIds = emptyList(), momentIds = emptyList(), photoCount = 0, drivingKm = 0.0,
+            totalKm = 0.0, segments = emptyList(),
+        )
+        assertEquals(2024, crossYear.startYear)
+        assertEquals(2026, crossYear.endYear)
+        assertFalse(crossYear.coversYear(2023))
+        assertTrue(crossYear.coversYear(2024))
+        assertTrue(crossYear.coversYear(2025))
+        assertTrue(crossYear.coversYear(2026))
+        assertFalse(crossYear.coversYear(2027))
+
+        val malformed = crossYear.copy(startDate = "未知", endDate = "")
+        assertEquals(0, malformed.startYear)
+        assertEquals(0, malformed.endYear)
+        assertFalse(malformed.coversYear(2026))
+        assertTrue(malformed.coversYear(0))
+
+        val moment = MomentDTO(
+            id = "m1", spaceId = "s", authorId = "u", authorName = "U", authorAvatarColor = "#000000",
+            kind = MomentKind.MOMENT, occurredAt = "2026-05-02T10:00:00Z", dateKey = "2026-05-02",
+            text = "", media = emptyList(), createdAt = "2026-05-02", updatedAt = "2026-05-02",
+        )
+        assertEquals(2026, moment.year)
+        assertEquals(null, moment.copy(dateKey = "bad").year)
+        assertEquals(null, moment.copy(dateKey = "").year)
+    }
 }

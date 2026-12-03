@@ -121,7 +121,11 @@ data class MomentDTO(
     val media: List<MediaDTO>,
     val createdAt: String,
     val updatedAt: String,
-)
+) {
+    /** `dateKey`（`yyyy-MM-dd`）对应的年份；无法解析时为 null。 */
+    val year: Int?
+        get() = dateKey.take(4).toIntOrNull()
+}
 
 @Serializable
 data class BillDTO(
@@ -183,6 +187,12 @@ data class TripDTO(
 ) {
     val startYear: Int
         get() = startDate.take(4).toIntOrNull() ?: 0
+
+    val endYear: Int
+        get() = endDate.take(4).toIntOrNull() ?: 0
+
+    /** 旅程起止年份区间是否覆盖 [year]（含跨年旅程；解析失败的日期按 0 处理）。 */
+    fun coversYear(year: Int): Boolean = year in startYear..endYear
 }
 
 @Serializable

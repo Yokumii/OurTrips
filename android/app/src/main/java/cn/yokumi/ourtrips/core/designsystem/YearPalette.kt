@@ -48,14 +48,12 @@ fun placeYearColor(
     val momentYears = moments
         .filter { it.placeId == placeId }
         .sortedByDescending { it.occurredAt }
-        .mapNotNull { it.dateKey.take(4).toIntOrNull() }
+        .mapNotNull { it.year }
 
     if (selectedYear != null) {
         if (momentYears.contains(selectedYear)) return colorForYear(selectedYear, allYears)
         val tripCoversSelected = trips.any { trip ->
-            val sy = trip.startDate.take(4).toIntOrNull() ?: 0
-            val ey = trip.endDate.take(4).toIntOrNull() ?: 0
-            trip.placeIds.contains(placeId) && sy <= selectedYear && ey >= selectedYear
+            trip.placeIds.contains(placeId) && trip.coversYear(selectedYear)
         }
         if (tripCoversSelected) return colorForYear(selectedYear, allYears)
     }
