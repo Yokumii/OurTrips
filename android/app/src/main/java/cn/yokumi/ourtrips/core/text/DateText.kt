@@ -1,18 +1,15 @@
-package cn.yokumi.ourtrips.core.geo
+package cn.yokumi.ourtrips.core.text
 
-import cn.yokumi.ourtrips.core.model.BillDTO
-import cn.yokumi.ourtrips.core.model.BillKind
-import cn.yokumi.ourtrips.core.model.MomentDTO
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
+import java.util.TimeZone
 
 /**
- * 旅程相关的日期与货币文案：
+ * 旅程相关的日期与时间文案：
  * 按 App 语言输出中文（默认）或英文格式，`dateKey` 为 `yyyy-MM-dd`、
  * `occurredAt` 为 ISO 时间戳；无法解析时原样返回输入。
  */
-object TripText {
+object DateText {
 
     private val englishShortMonths = listOf(
         "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -75,68 +72,12 @@ object TripText {
         return afterT.take(5)
     }
 
-    // ---- 货币（与 Web/iOS 的统一聚合规则一致） ----
-
-    /** 归一化币种别名（`RMB`/`¥`/空 → `CNY`）。 */
-    fun normalizeCurrency(raw: String?): String {
-        val cleaned = raw.orEmpty().trim().uppercase(Locale.ROOT)
-        return if (cleaned.isEmpty() || cleaned == "RMB" || cleaned == "¥" || cleaned == "￥") "CNY" else cleaned
-    }
-
-    /** `1234.5` → 「¥1,234.5」；整数金额不带小数位。 */
-    fun formatCurrency(amount: Double, currency: String = "CNY"): String {
-        val normalized = normalizeCurrency(currency)
-        val symbols = mapOf(
-            "CNY" to "¥",
-            "USD" to "$",
-            "EUR" to "€",
-            "JPY" to "¥",
-            "HKD" to "HK$",
-            "GBP" to "£",
-            "KRW" to "₩",
-        )
-        val symbol = symbols[normalized] ?: "$normalized "
-        val isInt = abs(amount - amount.toLong()) < 0.001
-        val formatted = if (isInt) {
-            "%,d".format(Locale.ROOT, amount.toLong())
-        } else {
-            String.format(Locale.ROOT, "%,.1f", amount)
-        }
-        return symbol + formatted
-    }
-
     private fun parseDateKeyGmt(dateKey: String): Calendar? {
         val parts = dateKey.split("-").mapNotNull { it.toIntOrNull() }
         if (parts.size != 3) return null
-        return Calendar.getInstance(java.util.TimeZone.getTimeZone("GMT")).apply {
+        return Calendar.getInstance(TimeZone.getTimeZone("GMT")).apply {
             clear()
             set(parts[0], parts[1] - 1, parts[2])
         }
-    }
-}
-
-/** 旅程花销聚合（含时刻内嵌花费与账单，退款为负向），排序规则与 iOS 一致：CNY 优先、金额降序。 */
-object SpendingMath {
-
-    data class SpendingTotal(val currency: String, val total: Double)
-
-    fun aggregateSpending(moments: List<MomentDTO>, bills: List<BillDTO>): List<SpendingTotal> {
-        val map = HashMap<String, Double>()
-        for (bill in bills) {
-            val currency = TripText.normalizeCurrency(bill.currency)
-            val delta = if (bill.kind == BillKind.REFUND) -bill.amount else bill.amount
-            map[currency] = (map[currency] ?: 0.0) + delta
-        }
-        for (moment in moments) {
-            val amount = moment.cost?.amount ?: continue
-            if (amount <= 0) continue
-            val currency = TripText.normalizeCurrency(moment.cost.currency)
-            map[currency] = (map[currency] ?: 0.0) + amount
-        }
-        return map.map { SpendingTotal(it.key, it.value) }.sortedWith(
-            compareByDescending<SpendingTotal> { it.currency == "CNY" && it.total > 0 }
-                .thenByDescending { it.total }
-                .thenBy { it.currency },
-        )
     }
 }

@@ -1,4 +1,4 @@
-package cn.yokumi.ourtrips.core.geo
+package cn.yokumi.ourtrips.core.spending
 
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind

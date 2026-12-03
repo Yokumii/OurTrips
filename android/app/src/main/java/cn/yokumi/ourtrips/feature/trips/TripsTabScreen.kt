@@ -47,12 +47,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.tripColor
-import cn.yokumi.ourtrips.core.geo.TripText
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
+import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 /**
@@ -329,7 +329,7 @@ private fun TripRowCard(
 @Composable
 private fun metaLine(trip: TripDTO): String {
     val parts = buildList {
-        add(TripText.formatDateRange(trip.startDate, trip.endDate))
+        add(DateText.formatDateRange(trip.startDate, trip.endDate))
         add(stringResource(R.string.trips_meta_days, trip.dayCount))
         if (trip.placeIds.isNotEmpty()) {
             add(stringResource(R.string.trips_meta_stops, trip.placeIds.size))

@@ -45,8 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.parseHexColor
-import cn.yokumi.ourtrips.core.geo.SpendingMath
-import cn.yokumi.ourtrips.core.geo.TripText
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
@@ -59,8 +57,12 @@ import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.TripDTO
+import cn.yokumi.ourtrips.core.spending.SpendingMath
+import cn.yokumi.ourtrips.core.spending.SpendingTotal
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
+import cn.yokumi.ourtrips.core.text.CurrencyText
+import cn.yokumi.ourtrips.core.text.DateText
 
 /**
  * 旅程详情：头部（日期/标题/简介）、照片拼图、四项指标、按日聊天气泡时间线
@@ -164,7 +166,7 @@ private fun TripDetailContent(
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = TripText.formatDateRange(trip.startDate, trip.endDate),
+                    text = DateText.formatDateRange(trip.startDate, trip.endDate),
                     style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -285,8 +287,8 @@ private fun DayCapsule(dateKey: String) {
         Text(
             text = stringResource(
                 R.string.trips_detail_day,
-                TripText.formatDate(dateKey),
-                TripText.weekday(dateKey),
+                DateText.formatDate(dateKey),
+                DateText.weekday(dateKey),
             ),
             style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
@@ -341,7 +343,7 @@ private fun MomentBubble(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = TripText.formatTimeHm(moment.occurredAt),
+                            text = DateText.formatTimeHm(moment.occurredAt),
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -410,7 +412,7 @@ private fun MomentBubble(
                         }
                         if (!isOrganization) {
                             Text(
-                                text = TripText.formatTimeHm(moment.occurredAt),
+                                text = DateText.formatTimeHm(moment.occurredAt),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -481,7 +483,7 @@ private fun CostChips(cost: CostInfo, context: Context) {
 
         cost.amount?.takeIf { it > 0 }?.let { amount ->
             Text(
-                text = TripText.formatCurrency(amount, cost.currency),
+                text = CurrencyText.formatCurrency(amount, cost.currency),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -496,9 +498,9 @@ private fun CostChips(cost: CostInfo, context: Context) {
 private fun BillBubble(bill: BillDTO) {
     val context = LocalContext.current
     val amountText = if (bill.kind == BillKind.REFUND) {
-        stringResource(R.string.trips_detail_refund, TripText.formatCurrency(bill.amount, bill.currency))
+        stringResource(R.string.trips_detail_refund, CurrencyText.formatCurrency(bill.amount, bill.currency))
     } else {
-        TripText.formatCurrency(bill.amount, bill.currency)
+        CurrencyText.formatCurrency(bill.amount, bill.currency)
     }
     Row(modifier = Modifier.fillMaxWidth()) {
         Surface(
@@ -529,7 +531,7 @@ private fun BillBubble(bill: BillDTO) {
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = TripText.formatTimeHm(bill.occurredAt),
+                        text = DateText.formatTimeHm(bill.occurredAt),
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -661,7 +663,7 @@ private fun MediaGrid(
 private fun MetricsGrid(
     trip: TripDTO,
     momentsCount: Int,
-    spending: List<SpendingMath.SpendingTotal>,
+    spending: List<SpendingTotal>,
 ) {
     val items = buildList {
         add(Triple(trip.dayCount.toString(), stringResource(R.string.trips_unit_days), stringResource(R.string.trips_metric_places, trip.placeIds.size)))
@@ -682,7 +684,7 @@ private fun MetricsGrid(
         spending.firstOrNull { it.total > 0 }?.let { spend ->
             add(
                 Triple(
-                    TripText.formatCurrency(spend.total, spend.currency),
+                    CurrencyText.formatCurrency(spend.total, spend.currency),
                     "",
                     if (spending.size > 1) {
                         stringResource(R.string.trips_metric_currencies, spending.size)
