@@ -112,7 +112,7 @@ object MapProjection {
         return ScreenPoint(sx, sy)
     }
 
-    /** 屏幕坐标反解为经纬度（坐标拾取与相机计算用）。 */
+    /** 屏幕坐标反解为经纬度（预留给后续坐标拾取功能，当前未接入界面）。 */
     fun unproject(
         bounds: MapBounds,
         width: Float,

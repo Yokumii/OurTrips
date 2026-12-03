@@ -1,14 +1,12 @@
 package cn.yokumi.ourtrips.feature.map
 
-import cn.yokumi.ourtrips.core.geo.LatLng
-import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.designsystem.YearPaletteHex
 import cn.yokumi.ourtrips.core.designsystem.colorForYear
 import cn.yokumi.ourtrips.core.designsystem.hexForYear
-import cn.yokumi.ourtrips.core.designsystem.placeYearColor
-import cn.yokumi.ourtrips.core.designsystem.tripColorHex
+import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
+import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

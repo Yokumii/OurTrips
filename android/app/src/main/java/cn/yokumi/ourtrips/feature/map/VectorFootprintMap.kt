@@ -33,8 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.yokumi.ourtrips.core.designsystem.placeYearColor
-import cn.yokumi.ourtrips.core.designsystem.tripColor
+import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.GeoMath
@@ -448,7 +447,7 @@ private fun DrawScope.drawCities(
     unlitFill: Color,
     outlineColor: Color,
 ) {
-    val litBlue = Color(0xFF3B82F6)
+    val litBlue = YearPaletteDefaultColor
     val cullMargin = CITY_CULL_MARGIN.toPx()
     val litStrokeWidth = 0.8.dp.toPx()
     val unlitStrokeWidth = 0.6.dp.toPx()

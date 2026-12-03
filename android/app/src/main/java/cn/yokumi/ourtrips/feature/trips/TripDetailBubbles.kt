@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
@@ -23,13 +21,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.parseHexColor
+import cn.yokumi.ourtrips.core.designsystem.Danger
+import cn.yokumi.ourtrips.core.designsystem.Good
+import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
+import cn.yokumi.ourtrips.core.designsystem.Warn
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
 import cn.yokumi.ourtrips.core.model.CostInfo
@@ -95,7 +95,11 @@ internal fun MomentBubble(
                             .padding(horizontal = 12.dp)
                             .padding(top = 10.dp),
                     ) {
-                        AuthorDot(name = moment.authorName, hexColor = moment.authorAvatarColor)
+                        InitialAvatar(
+                            name = moment.authorName,
+                            hexColor = moment.authorAvatarColor,
+                            size = 18.dp,
+                        )
                         Text(
                             text = moment.authorName,
                             style = MaterialTheme.typography.labelSmall,
@@ -255,30 +259,13 @@ internal fun BillBubble(bill: BillDTO) {
 }
 
 @Composable
-private fun AuthorDot(name: String, hexColor: String) {
-    val background = parseHexColor(raw = hexColor, fallback = MaterialTheme.colorScheme.primary)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(18.dp)
-            .background(background, CircleShape),
-    ) {
-        Text(
-            text = name.trim().take(1).uppercase().ifEmpty { "?" },
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-        )
-    }
-}
-
-@Composable
 private fun CostChips(cost: CostInfo) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         cost.verdict?.let { verdict ->
             val color = when (verdict) {
-                CostVerdict.GOOD -> MaterialTheme.colorScheme.tertiary
-                CostVerdict.OK -> Color(0xFFD97706)
-                CostVerdict.BAD -> MaterialTheme.colorScheme.error
+                CostVerdict.GOOD -> Good
+                CostVerdict.OK -> Warn
+                CostVerdict.BAD -> Danger
             }
             Text(
                 text = stringResource(verdictLabelRes(cost.kind, verdict)),

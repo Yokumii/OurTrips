@@ -1,9 +1,9 @@
 package cn.yokumi.ourtrips.core.designsystem
 
-import cn.yokumi.ourtrips.core.model.MomentDTO
-import cn.yokumi.ourtrips.core.model.TripDTO
 import androidx.compose.ui.graphics.Color
-import java.util.Calendar
+
+/** 年份色板与雾效点亮共用的默认主蓝（与 `YearPaletteHex[0]` 同源）。 */
+val YearPaletteDefaultColor: Color = Color(0xFF3B82F6)
 
 /** 年份色板（与 Web `MapStage`、iOS `OTTheme.yearPaletteHex` 共用同一组值）。 */
 val YearPaletteHex: List<String> = listOf(
@@ -23,47 +23,4 @@ fun hexForYear(year: Int, allYears: List<Int>): String {
 }
 
 fun colorForYear(year: Int, allYears: List<Int>): Color =
-    parseHexColor(hexForYear(year, allYears), fallback = Color(0xFF3B82F6))
-
-/** 旅程颜色：优先 trip.color，否则按出发年份取色（与 Web `trip.color || yearColor(startYear)` 一致）。 */
-fun tripColorHex(trip: TripDTO, allYears: List<Int>): String {
-    val hex = trip.color?.trim()?.takeIf { it.isNotEmpty() } ?: return hexForYear(trip.startYear, allYears)
-    return hex
-}
-
-fun tripColor(trip: TripDTO, allYears: List<Int>): Color =
-    parseHexColor(tripColorHex(trip, allYears), fallback = Color(0xFF3B82F6))
-
-/**
- * 地点 pin 的主题色（按到访年份），与 iOS placeYearColor 逐条对应：
- * 选中年份优先（时刻或旅程命中），否则取最近一次时刻年份，其次旅程最大出发年份，最后回退最新年份。
- */
-fun placeYearColor(
-    placeId: String,
-    moments: List<MomentDTO>,
-    trips: List<TripDTO>,
-    allYears: List<Int>,
-    selectedYear: Int? = null,
-): Color {
-    val momentYears = moments
-        .filter { it.placeId == placeId }
-        .sortedByDescending { it.occurredAt }
-        .mapNotNull { it.year }
-
-    if (selectedYear != null) {
-        if (momentYears.contains(selectedYear)) return colorForYear(selectedYear, allYears)
-        val tripCoversSelected = trips.any { trip ->
-            trip.placeIds.contains(placeId) && trip.coversYear(selectedYear)
-        }
-        if (tripCoversSelected) return colorForYear(selectedYear, allYears)
-    }
-
-    momentYears.firstOrNull()?.let { return colorForYear(it, allYears) }
-    val latestTripYear = trips
-        .filter { it.placeIds.contains(placeId) }
-        .mapNotNull { it.startYear.takeIf { year -> year > 0 } }
-        .maxOrNull()
-    if (latestTripYear != null) return colorForYear(latestTripYear, allYears)
-    val fallbackYear = allYears.maxOrNull() ?: Calendar.getInstance().get(Calendar.YEAR)
-    return colorForYear(fallbackYear, allYears)
-}
+    parseHexColor(hexForYear(year, allYears), fallback = YearPaletteDefaultColor)

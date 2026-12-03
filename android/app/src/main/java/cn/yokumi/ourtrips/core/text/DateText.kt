@@ -19,14 +19,17 @@ object DateText {
 
     private val weekdayShortEn = listOf("", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
-    private val isChinese: Boolean
-        get() = Locale.getDefault().language == "zh"
+    private fun isChinese(locale: Locale): Boolean = locale.language == "zh"
 
     /** `2026-05-02` → 「5 月 2 日」；[includeYear] 时带年份。 */
-    fun formatDate(dateKey: String, includeYear: Boolean = false): String {
+    fun formatDate(
+        dateKey: String,
+        includeYear: Boolean = false,
+        locale: Locale = Locale.getDefault(),
+    ): String {
         val parts = dateKey.split("-").mapNotNull { it.toIntOrNull() }
         if (parts.size != 3) return dateKey
-        return if (isChinese) {
+        return if (isChinese(locale)) {
             if (includeYear) "${parts[0]} 年 ${parts[1]} 月 ${parts[2]} 日" else "${parts[1]} 月 ${parts[2]} 日"
         } else {
             val month = englishShortMonths.getOrNull(parts[1]) ?: parts[1].toString()
@@ -35,11 +38,15 @@ object DateText {
     }
 
     /** 日期区间：同年同月 / 同年 / 跨年各有中文格式（与 iOS formatDateRangeZh 分支一致）。 */
-    fun formatDateRange(startDate: String, endDate: String): String {
+    fun formatDateRange(
+        startDate: String,
+        endDate: String,
+        locale: Locale = Locale.getDefault(),
+    ): String {
         val s = startDate.split("-").mapNotNull { it.toIntOrNull() }
         val e = endDate.split("-").mapNotNull { it.toIntOrNull() }
         if (s.size != 3) return startDate
-        if (isChinese) {
+        if (isChinese(locale)) {
             if (startDate == endDate) return "${s[0]} 年 ${s[1]} 月 ${s[2]} 日"
             if (e.size != 3) return startDate
             return when {
@@ -56,10 +63,10 @@ object DateText {
     }
 
     /** `2026-05-02` → 「周六」；按 GMT 解析（与 iOS 一致，避免时区漂移）。 */
-    fun weekday(dateKey: String): String {
+    fun weekday(dateKey: String, locale: Locale = Locale.getDefault()): String {
         val calendar = parseDateKeyGmt(dateKey) ?: return ""
         val weekday = calendar.get(Calendar.DAY_OF_WEEK)
-        val labels = if (isChinese) weekdayShortZh else weekdayShortEn
+        val labels = if (isChinese(locale)) weekdayShortZh else weekdayShortEn
         return labels.getOrNull(weekday) ?: ""
     }
 

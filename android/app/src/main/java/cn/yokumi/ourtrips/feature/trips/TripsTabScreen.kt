@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Route
@@ -32,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,13 +47,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.tripColor
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.core.text.DateText
+import cn.yokumi.ourtrips.feature.map.tripColor
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 /**
@@ -81,79 +82,77 @@ internal fun TripsTabScreen(
     }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedYear by rememberSaveable { mutableIntStateOf(-1) }
-    val yearFilter = selectedYear.takeIf { it >= 0 }
+    var selectedYear by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val filtered = remember(snapshot.trips, yearFilter, query) {
-        TripsFilter.filter(snapshot.trips, yearFilter, query)
+    val filtered = remember(snapshot.trips, selectedYear, query) {
+        TripsFilter.filter(snapshot.trips, selectedYear, query)
     }
     val groups = remember(filtered) { TripsFilter.groupByYear(filtered) }
     val allYears = indexes.availableYears
-
-    if (snapshot.trips.isEmpty()) {
-        EmptyTripsState(modifier = modifier)
-        return
-    }
 
     PullToRefreshBox(
         isRefreshing = space.isRefreshing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                bottom = 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "summary") {
-                TripsSummaryHeader(
-                    count = filtered.size,
-                    totalDays = filtered.sumOf { it.dayCount },
-                    totalKm = filtered.sumOf { it.totalKm }.toInt(),
-                    years = allYears,
-                    selectedYear = yearFilter,
-                    onYearChange = { year -> selectedYear = year ?: -1 },
-                    query = query,
-                    onQueryChange = { query = it },
-                )
-            }
-
-            if (filtered.isEmpty()) {
-                item(key = "no-match") {
-                    Text(
-                        text = stringResource(R.string.trips_search_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 32.dp),
+        if (snapshot.trips.isEmpty()) {
+            EmptyTripsState()
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "summary") {
+                    TripsSummaryHeader(
+                        count = filtered.size,
+                        totalDays = filtered.sumOf { it.dayCount },
+                        totalKm = filtered.sumOf { it.totalKm }.toInt(),
+                        years = allYears,
+                        selectedYear = selectedYear,
+                        onYearChange = { selectedYear = it },
+                        query = query,
+                        onQueryChange = { query = it },
                     )
                 }
-            } else {
-                for ((year, tripsInYear) in groups) {
-                    item(key = "year-$year") {
+
+                if (filtered.isEmpty()) {
+                    item(key = "no-match") {
                         Text(
-                            text = year,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
+                            text = stringResource(R.string.trips_search_empty),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 32.dp),
                         )
                     }
-                    for (trip in tripsInYear) {
-                        item(key = trip.id) {
-                            TripRowCard(
-                                trip = trip,
-                                cover = coverMediaFor(trip, indexes),
-                                allYears = allYears,
-                                onClick = { onOpenTrip(trip.id) },
+                } else {
+                    for ((year, tripsInYear) in groups) {
+                        item(key = "year-$year") {
+                            Text(
+                                text = year,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                             )
+                        }
+                        for (trip in tripsInYear) {
+                            item(key = trip.id) {
+                                TripRowCard(
+                                    trip = trip,
+                                    cover = coverMediaFor(trip, indexes),
+                                    allYears = allYears,
+                                    onClick = { onOpenTrip(trip.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -343,29 +342,32 @@ private fun metaLine(trip: TripDTO): String {
 
 @Composable
 private fun EmptyTripsState(modifier: Modifier = Modifier) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
-        Spacer(Modifier.weight(1f))
-        Icon(
-            imageVector = Icons.Outlined.Route,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(42.dp),
-        )
-        Text(
-            text = stringResource(R.string.trips_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.trips_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.weight(1f))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Route,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(42.dp),
+            )
+            Text(
+                text = stringResource(R.string.trips_empty_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.trips_empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

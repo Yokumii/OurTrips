@@ -4,43 +4,43 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale
 
-/** 旅程日期与时间文案（强制中文 Locale，与 iOS 中文分支逐字对齐）。 */
+/** 旅程日期与时间文案：通过显式注入 Locale 验证中英文分支，不依赖全局默认 Locale。 */
 class DateTextTest {
 
-    private val zhLocale = Locale.CHINA
-    private val original: Locale = Locale.getDefault()
-
-    private fun withChineseLocale(block: () -> Unit) {
-        Locale.setDefault(zhLocale)
-        try {
-            block()
-        } finally {
-            Locale.setDefault(original)
-        }
+    @Test
+    fun `date formats use the chinese branch`() {
+        val zh = Locale.CHINA
+        assertEquals("5 月 2 日", DateText.formatDate("2026-05-02", locale = zh))
+        assertEquals("2026 年 5 月 2 日", DateText.formatDate("2026-05-02", includeYear = true, locale = zh))
+        assertEquals("2026 年 5 月 2 日", DateText.formatDateRange("2026-05-02", "2026-05-02", locale = zh))
+        assertEquals("2026 年 5 月 2–4 日", DateText.formatDateRange("2026-05-02", "2026-05-04", locale = zh))
+        assertEquals("2026 年 5 月 2 日 – 6 月 4 日", DateText.formatDateRange("2026-05-02", "2026-06-04", locale = zh))
+        assertEquals("2025.12.30 – 2026.1.2", DateText.formatDateRange("2025-12-30", "2026-01-02", locale = zh))
     }
 
     @Test
-    fun `date formats use the chinese branch`() = withChineseLocale {
-        assertEquals("5 月 2 日", DateText.formatDate("2026-05-02"))
-        assertEquals("2026 年 5 月 2 日", DateText.formatDate("2026-05-02", includeYear = true))
-        assertEquals("2026 年 5 月 2 日", DateText.formatDateRange("2026-05-02", "2026-05-02"))
-        assertEquals("2026 年 5 月 2–4 日", DateText.formatDateRange("2026-05-02", "2026-05-04"))
-        assertEquals("2026 年 5 月 2 日 – 6 月 4 日", DateText.formatDateRange("2026-05-02", "2026-06-04"))
-        assertEquals("2025.12.30 – 2026.1.2", DateText.formatDateRange("2025-12-30", "2026-01-02"))
+    fun `date formats use the english branch`() {
+        val en = Locale.US
+        assertEquals("May 2", DateText.formatDate("2026-05-02", locale = en))
+        assertEquals("May 2, 2026", DateText.formatDate("2026-05-02", includeYear = true, locale = en))
+        assertEquals("May 2, 2026", DateText.formatDateRange("2026-05-02", "2026-05-02", locale = en))
+        assertEquals("May 2 – Jun 4, 2026", DateText.formatDateRange("2026-05-02", "2026-06-04", locale = en))
+        assertEquals("Dec 30, 2025 – Jan 2, 2026", DateText.formatDateRange("2025-12-30", "2026-01-02", locale = en))
     }
 
     @Test
-    fun `unparseable date keys fall back to the raw input`() = withChineseLocale {
-        assertEquals("未知", DateText.formatDate("未知"))
-        assertEquals("未知", DateText.formatDateRange("未知", "2026-01-02"))
+    fun `unparseable date keys fall back to the raw input`() {
+        assertEquals("未知", DateText.formatDate("未知", locale = Locale.CHINA))
+        assertEquals("未知", DateText.formatDateRange("未知", "2026-01-02", locale = Locale.CHINA))
     }
 
     @Test
-    fun `weekday resolves through gmt calendar`() = withChineseLocale {
+    fun `weekday resolves through gmt calendar`() {
         // 2026-05-02 是周六。
-        assertEquals("周六", DateText.weekday("2026-05-02"))
-        assertEquals("周日", DateText.weekday("2026-05-03"))
-        assertEquals("", DateText.weekday("bad"))
+        assertEquals("周六", DateText.weekday("2026-05-02", locale = Locale.CHINA))
+        assertEquals("周日", DateText.weekday("2026-05-03", locale = Locale.CHINA))
+        assertEquals("Sat", DateText.weekday("2026-05-02", locale = Locale.US))
+        assertEquals("", DateText.weekday("bad", locale = Locale.CHINA))
     }
 
     @Test

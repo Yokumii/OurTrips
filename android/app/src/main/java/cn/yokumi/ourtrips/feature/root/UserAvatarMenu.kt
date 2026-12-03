@@ -2,7 +2,6 @@ package cn.yokumi.ourtrips.feature.root
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -25,19 +24,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
-import cn.yokumi.ourtrips.core.designsystem.parseHexColor
 import cn.yokumi.ourtrips.core.media.rememberAvatarMediaLoader
 import cn.yokumi.ourtrips.core.model.UserDTO
 
@@ -101,11 +98,6 @@ private fun AvatarBadge(
     avatarColorHex: String,
     onClick: () -> Unit,
 ) {
-    val initial = name.trim().take(1).uppercase()
-    val background = parseHexColor(
-        raw = avatarColorHex,
-        fallback = MaterialTheme.colorScheme.primary,
-    )
     val openDescription = stringResource(R.string.user_menu_open)
     val avatarLoader = rememberAvatarMediaLoader()
     var avatar by remember(email) { mutableStateOf<ImageBitmap?>(null) }
@@ -120,7 +112,6 @@ private fun AvatarBadge(
             .padding(6.dp)
             .clickable(onClick = onClick)
             .size(34.dp)
-            .background(background, CircleShape)
             .semantics { contentDescription = openDescription },
     ) {
         val bitmap = avatar
@@ -134,12 +125,12 @@ private fun AvatarBadge(
                     .clip(CircleShape),
             )
         } else {
-            Text(
-                text = initial.ifEmpty { "?" },
-                style = MaterialTheme.typography.titleMedium,
+            InitialAvatar(
+                name = name,
+                hexColor = avatarColorHex,
+                size = 34.dp,
+                textStyle = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
             )
         }
     }
