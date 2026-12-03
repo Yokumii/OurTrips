@@ -19,6 +19,22 @@ data class MapTransform(
     val offsetY: Float = 0f,
 )
 
+/** 地图投影与相机让位所需的像素边距（由界面层按 `LocalDensity` 从 dp 换算后传入）。 */
+data class MapViewportPadding(
+    val canvasPx: Float = DEFAULT_CANVAS_PADDING_PX,
+    val topControlsPx: Float = 86f,
+    val bottomControlsPx: Float = 126f,
+    val sidePx: Float = 44f,
+    val centerVerticalShiftPx: Float = 40f,
+    val minFitSpanPx: Float = 18f,
+    val minFitWidthPx: Float = 120f,
+    val minFitHeightPx: Float = 140f,
+) {
+    companion object {
+        const val DEFAULT_CANVAS_PADDING_PX: Float = 24f
+    }
+}
+
 /**
  * 矢量足迹地图的投影，移植自 iOS VectorFootprintMapView：
  * 以中国范围（或与地点包围盒的并集）为基准，按可用面积等比缩放并居中，
@@ -30,7 +46,6 @@ object MapProjection {
     private const val DEFAULT_EAST = 135.0
     private const val DEFAULT_SOUTH = 18.0
     private const val DEFAULT_NORTH = 53.5
-    private const val PAD_PX = 24f
 
     /** 中国默认包围盒 ∪ 地点包围盒（外扩 25%），与 iOS baseBounds 一致。 */
     fun baseBounds(places: List<PlaceDTO>): MapBounds {
@@ -55,14 +70,21 @@ object MapProjection {
         return MapBounds(west = west, east = east, south = south, north = north)
     }
 
-    /** 不含手势变换的基准投影：内容等比适配画布（留 24px 边距）并居中。 */
-    fun baseProject(bounds: MapBounds, width: Float, height: Float, lng: Double, lat: Double): ScreenPoint {
+    /** 不含手势变换的基准投影：内容等比适配画布（留 [paddingPx] 边距）并居中。 */
+    fun baseProject(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        lng: Double,
+        lat: Double,
+        paddingPx: Float = MapViewportPadding.DEFAULT_CANVAS_PADDING_PX,
+    ): ScreenPoint {
         val cosLat = midCosLat(bounds)
         val spanX = max((bounds.east - bounds.west) * cosLat, 1.0)
         val spanY = max(bounds.north - bounds.south, 1.0)
 
-        val availW = max(1f, width - PAD_PX * 2)
-        val availH = max(1f, height - PAD_PX * 2)
+        val availW = max(1f, width - paddingPx * 2)
+        val availH = max(1f, height - paddingPx * 2)
         val baseScale = min(availW / spanX.toFloat(), availH / spanY.toFloat())
 
         val contentW = (spanX * baseScale).toFloat()
@@ -80,8 +102,9 @@ object MapProjection {
         transform: MapTransform,
         lng: Double,
         lat: Double,
+        paddingPx: Float = MapViewportPadding.DEFAULT_CANVAS_PADDING_PX,
     ): ScreenPoint {
-        val base = baseProject(bounds, width, height, lng, lat)
+        val base = baseProject(bounds, width, height, lng, lat, paddingPx)
         val cx = width / 2f
         val cy = height / 2f
         val sx = (base.x - cx) * transform.scale + cx + transform.offsetX
@@ -97,13 +120,14 @@ object MapProjection {
         transform: MapTransform,
         x: Float,
         y: Float,
+        paddingPx: Float = MapViewportPadding.DEFAULT_CANVAS_PADDING_PX,
     ): LatLng {
         val cosLat = midCosLat(bounds)
         val spanX = max((bounds.east - bounds.west) * cosLat, 1.0)
         val spanY = max(bounds.north - bounds.south, 1.0)
 
-        val availW = max(1f, width - PAD_PX * 2)
-        val availH = max(1f, height - PAD_PX * 2)
+        val availW = max(1f, width - paddingPx * 2)
+        val availH = max(1f, height - paddingPx * 2)
         val baseScale = min(availW / spanX.toFloat(), availH / spanY.toFloat())
 
         val contentW = (spanX * baseScale).toFloat()
@@ -121,32 +145,33 @@ object MapProjection {
         )
     }
 
-    /** 把指定经纬度置于画布中心所需的变换（含 -40px 的顶部偏移，给悬浮控件让位）。 */
+    /** 把指定经纬度置于画布中心所需的变换（按 [viewportPadding] 向上微移以给底部控件让位）。 */
     fun centerOn(
         bounds: MapBounds,
         width: Float,
         height: Float,
-        currentScale: Float,
         target: LatLng,
         targetScale: Float,
+        viewportPadding: MapViewportPadding = MapViewportPadding(),
     ): MapTransform {
-        val base = baseProject(bounds, width, height, target.longitude, target.latitude)
+        val base = baseProject(bounds, width, height, target.longitude, target.latitude, viewportPadding.canvasPx)
         val cx = width / 2f
         val cy = height / 2f
         return MapTransform(
             scale = targetScale,
             offsetX = -(base.x - cx) * targetScale,
-            offsetY = -(base.y - cy) * targetScale - 40f,
+            offsetY = -(base.y - cy) * targetScale - viewportPadding.centerVerticalShiftPx,
         )
     }
 
-    /** 调整变换使一组点尽量铺满可视区（避开顶部 110px 与底部 38%）。 */
+    /** 调整变换使一组点尽量铺满可视区（避开顶部与底部悬浮控件区域）。 */
     fun fitBounds(
         bounds: MapBounds,
         width: Float,
         height: Float,
         points: List<LatLng>,
         currentScale: Float,
+        viewportPadding: MapViewportPadding = MapViewportPadding(),
     ): MapTransform {
         if (points.isEmpty()) return MapTransform(scale = currentScale)
         if (points.size == 1) {
@@ -154,24 +179,26 @@ object MapProjection {
                 bounds = bounds,
                 width = width,
                 height = height,
-                currentScale = currentScale,
                 target = points.first(),
                 targetScale = max(currentScale, 3.2f),
+                viewportPadding = viewportPadding,
             )
         }
-        val basePoints = points.map { baseProject(bounds, width, height, it.longitude, it.latitude) }
+        val basePoints = points.map {
+            baseProject(bounds, width, height, it.longitude, it.latitude, viewportPadding.canvasPx)
+        }
         val minX = basePoints.minOf { it.x }
         val maxX = basePoints.maxOf { it.x }
         val minY = basePoints.minOf { it.y }
         val maxY = basePoints.maxOf { it.y }
 
-        val spanX = max(maxX - minX, 18f)
-        val spanY = max(maxY - minY, 18f)
-        val topPad = 110f
-        val bottomPad = max(230f, height * 0.38f)
-        val sidePad = 44f
-        val availW = max(120f, width - sidePad * 2)
-        val availH = max(140f, height - topPad - bottomPad)
+        val spanX = max(maxX - minX, viewportPadding.minFitSpanPx)
+        val spanY = max(maxY - minY, viewportPadding.minFitSpanPx)
+        val topPad = viewportPadding.topControlsPx
+        val bottomPad = max(viewportPadding.bottomControlsPx, height * 0.38f)
+        val sidePad = viewportPadding.sidePx
+        val availW = max(viewportPadding.minFitWidthPx, width - sidePad * 2)
+        val availH = max(viewportPadding.minFitHeightPx, height - topPad - bottomPad)
 
         val rawScale = min(availW / spanX, availH / spanY) * 0.88f
         val targetScale = rawScale.coerceIn(0.85f, 10.0f)

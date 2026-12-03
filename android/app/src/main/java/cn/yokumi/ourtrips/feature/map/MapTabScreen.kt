@@ -53,6 +53,11 @@ import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
+private val MAP_OVERLAY_PADDING = 14.dp
+private val MAP_FLOATING_BUTTON_SIZE = 48.dp
+private val MAP_TOP_CONTROLS_INSET = MAP_OVERLAY_PADDING + MAP_FLOATING_BUTTON_SIZE + 24.dp
+private val MAP_BOTTOM_CONTROLS_INSET = MAP_OVERLAY_PADDING + 32.dp + 8.dp + 48.dp + 24.dp
+
 /**
  * 地图 Tab：零外部依赖矢量足迹引擎（网格 / 雾效 / 路线 / 地点标记），
  * 顶部提供回到初始视图与地图设置，底部是雾效统计徽章与年份过滤。
@@ -124,6 +129,8 @@ internal fun MapTabScreen(
                 selectedTripId = tripId
                 selectedPlaceId = null
             },
+            topControlsInset = MAP_TOP_CONTROLS_INSET,
+            bottomControlsInset = MAP_BOTTOM_CONTROLS_INSET,
         )
 
         // 顶部浮动控制：回初始视图 + 地图设置。
@@ -131,7 +138,7 @@ internal fun MapTabScreen(
             horizontalArrangement = Arrangement.End,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(14.dp),
+                .padding(MAP_OVERLAY_PADDING),
         ) {
             FloatingMapButton(
                 icon = Icons.Filled.Home,
@@ -181,7 +188,7 @@ internal fun MapTabScreen(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(MAP_OVERLAY_PADDING),
         ) {
             if (bindings.settings.showFog) {
                 bindings.fogResult?.let { FogStatsBadge(fogResult = it) }

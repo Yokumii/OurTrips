@@ -78,9 +78,40 @@ class MapProjectionTest {
     fun `fit bounds centers on the point midpoint`() {
         val points = listOf(LatLng(39.9, 116.4), LatLng(31.2, 121.5))
         val transform = MapProjection.fitBounds(bounds, 400f, 800f, points, currentScale = 1f)
-        // 内容避开顶部 110px，所以向上平移。
+        // 内容避开顶部与底部悬浮控件区域，且底部让位更大，因此整体向上平移。
         assertTrue(transform.offsetY < 0)
         assertTrue(transform.scale > 1f)
+    }
+
+    @Test
+    fun `camera transforms stay density invariant when viewport padding scales with density`() {
+        val density = 3f
+        val basePadding = MapViewportPadding()
+        val scaledPadding = MapViewportPadding(
+            canvasPx = basePadding.canvasPx * density,
+            topControlsPx = basePadding.topControlsPx * density,
+            bottomControlsPx = basePadding.bottomControlsPx * density,
+            sidePx = basePadding.sidePx * density,
+            centerVerticalShiftPx = basePadding.centerVerticalShiftPx * density,
+            minFitSpanPx = basePadding.minFitSpanPx * density,
+            minFitWidthPx = basePadding.minFitWidthPx * density,
+            minFitHeightPx = basePadding.minFitHeightPx * density,
+        )
+        val points = listOf(LatLng(39.9, 116.4), LatLng(31.2, 121.5))
+
+        val fit1x = MapProjection.fitBounds(bounds, 400f, 800f, points, currentScale = 1f, viewportPadding = basePadding)
+        val fit3x = MapProjection.fitBounds(bounds, 400f * density, 800f * density, points, currentScale = 1f, viewportPadding = scaledPadding)
+
+        assertEquals(fit1x.scale, fit3x.scale, 1e-4f)
+        assertEquals(fit1x.offsetX * density, fit3x.offsetX, 1e-3f)
+        assertEquals(fit1x.offsetY * density, fit3x.offsetY, 1e-3f)
+
+        val center1x = MapProjection.centerOn(bounds, 400f, 800f, points.first(), targetScale = 3.2f, viewportPadding = basePadding)
+        val center3x = MapProjection.centerOn(bounds, 400f * density, 800f * density, points.first(), targetScale = 3.2f, viewportPadding = scaledPadding)
+
+        assertEquals(center1x.scale, center3x.scale, 1e-4f)
+        assertEquals(center1x.offsetX * density, center3x.offsetX, 1e-3f)
+        assertEquals(center1x.offsetY * density, center3x.offsetY, 1e-3f)
     }
 
     // ---- 年份着色 ----
