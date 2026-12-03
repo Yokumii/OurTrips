@@ -5,14 +5,15 @@ import androidx.lifecycle.viewModelScope
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
+import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.network.ApiError
-import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.state.SessionEvent
 import cn.yokumi.ourtrips.core.state.SessionManager
+import cn.yokumi.ourtrips.core.state.SessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -49,7 +50,7 @@ class AppShellViewModel @Inject constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val appMessages: AppMessages,
 ) : ViewModel() {
-    val sessionState: StateFlow<cn.yokumi.ourtrips.core.state.SessionState> = sessionManager.state
+    val sessionState: StateFlow<SessionState> = sessionManager.state
 
     private val _uiState = MutableStateFlow(ShellUiState())
     val uiState: StateFlow<ShellUiState> = _uiState.asStateFlow()

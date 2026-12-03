@@ -1,9 +1,11 @@
 package cn.yokumi.ourtrips.feature.map
 
+import cn.yokumi.ourtrips.core.geo.LatLng
+
 /** 地图相机指令：聚焦地点、适配一组点的范围或回到初始视图。 */
 sealed interface MapCameraTarget {
-    data class Place(val target: cn.yokumi.ourtrips.core.geo.LatLng) : MapCameraTarget
-    data class RouteBounds(val points: List<cn.yokumi.ourtrips.core.geo.LatLng>) : MapCameraTarget
+    data class Place(val target: LatLng) : MapCameraTarget
+    data class RouteBounds(val points: List<LatLng>) : MapCameraTarget
     data object FitAll : MapCameraTarget
 }
 

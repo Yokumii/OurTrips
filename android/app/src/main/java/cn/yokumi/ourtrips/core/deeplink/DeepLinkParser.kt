@@ -3,6 +3,7 @@ package cn.yokumi.ourtrips.core.deeplink
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import java.net.URI
 import java.net.URLDecoder
+import java.util.Locale
 
 /**
  * 深链解析器：
@@ -112,7 +113,7 @@ object DeepLinkParser {
 
     // 邀请码：去空白、统一大写，2–64 位且仅限字母数字与 "-_"；不合法时返回 null。
     private fun sanitizeInviteCode(raw: String): String? {
-        val cleaned = raw.trim().uppercase(java.util.Locale.ROOT)
+        val cleaned = raw.trim().uppercase(Locale.ROOT)
         if (cleaned.length !in 2..64) return null
         val isAllowed = cleaned.all { it.isLetterOrDigit() || it == '-' || it == '_' }
         return cleaned.takeIf { isAllowed }

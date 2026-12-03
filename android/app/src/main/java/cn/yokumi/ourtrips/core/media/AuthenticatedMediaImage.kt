@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.core.media
 
 import android.content.res.Configuration
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -131,7 +132,7 @@ private fun MediaImage(
     contentScale: ContentScale,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.foundation.Image(
+    Image(
         bitmap = bitmap,
         contentDescription = contentDescription,
         contentScale = contentScale,
