@@ -4,19 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 雾效透明度曲线与几何工具，数值与 iOS/Web 公式逐点对齐。 */
+/** 雾效点亮强度曲线与几何工具，数值与 iOS 矢量地图公式逐点对齐。 */
 class FogOfWarMathTest {
 
     @Test
-    fun `fog opacity matches the web curve`() {
-        assertEquals(FogOfWar.FOG_BASE_OPACITY, FogOfWar.fogOpacity(0), 1e-9)
-        // 一次到访即减半：0.22 * 0.6
-        assertEquals(0.132, FogOfWar.fogOpacity(1), 1e-9)
-        // 约 20 次完全点亮。
-        assertEquals(0.0, FogOfWar.fogOpacity(20), 1e-9)
-        // 中间段单调下降。
-        assertTrue(FogOfWar.fogOpacity(2) < 0.132)
-        assertTrue(FogOfWar.fogOpacity(10) < FogOfWar.fogOpacity(2))
+    fun `fog intensity scales with square root of weight ratio`() {
+        assertEquals(0.0, FogOfWar.fogIntensity(weight = 0, maxWeight = 10), 1e-9)
+        assertEquals(0.0, FogOfWar.fogIntensity(weight = -2, maxWeight = 10), 1e-9)
+        // weight / maxWeight = 1/4 → 0.22 + 0.52 * 0.5 = 0.48
+        assertEquals(0.48, FogOfWar.fogIntensity(weight = 1, maxWeight = 4), 1e-9)
+        // 最大权重城市达到上限 0.22 + 0.52 = 0.74
+        assertEquals(0.74, FogOfWar.fogIntensity(weight = 10, maxWeight = 10), 1e-9)
+        // 中间段单调递增
+        assertTrue(FogOfWar.fogIntensity(1, 10) < FogOfWar.fogIntensity(4, 10))
+        assertTrue(FogOfWar.fogIntensity(4, 10) < FogOfWar.fogIntensity(10, 10))
+        // 越界输入被钳制到上限，避免非法的 alpha 值
+        assertEquals(0.74, FogOfWar.fogIntensity(weight = 20, maxWeight = 10), 1e-9)
+        assertEquals(0.74, FogOfWar.fogIntensity(weight = 1, maxWeight = 0), 1e-9)
     }
 
     @Test

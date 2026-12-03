@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.core.geo
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -26,30 +27,6 @@ internal data class RawProperties(
 
 @Serializable
 internal data class RawGeometry(val type: String = "", val coordinates: JsonElement = JsonNull)
-
-/**
- * 城市边界：多边形环集合 `[polygon][ring][(lng, lat)]` 与包围盒，来自 cities.json（370 个中国地级市）。
- */
-data class CityBoundary(
-    val id: String,
-    val name: String,
-    val shortName: String,
-    val polygons: List<List<List<Pair<Double, Double>>>>,
-    val west: Double,
-    val south: Double,
-    val east: Double,
-    val north: Double,
-)
-
-/** 雾效统计结果：命中的城市数、省份数、各城市权重与计数前列的城市。 */
-data class FogOfWarResult(
-    val citiesCount: Int,
-    val provincesCount: Int,
-    val weights: Map<String, Int>,
-    val topCities: List<TopCity>,
-) {
-    data class TopCity(val id: String, val name: String, val count: Int)
-}
 
 /** 城市边界解析；输入为 cities.json 的文本。 */
 internal object CityRegionParser {
@@ -136,4 +113,4 @@ internal object CityRegionParser {
     }
 }
 
-private val OurTripsGeoJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+private val OurTripsGeoJson = Json { ignoreUnknownKeys = true }

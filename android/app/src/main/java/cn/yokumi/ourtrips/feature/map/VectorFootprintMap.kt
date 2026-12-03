@@ -28,19 +28,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.core.designsystem.placeYearColor
 import cn.yokumi.ourtrips.core.designsystem.tripColor
 import cn.yokumi.ourtrips.core.geo.CityBoundary
+import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.GeoMath
-import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /** 手势缩放边界，与 iOS 相同。 */
 private const val MIN_SCALE = 0.75f
@@ -87,7 +85,7 @@ internal fun VectorFootprintMap(
     }
 
     val fogWeightsEffective = if (showFog) fogWeights else emptyMap()
-    val maxWeight = (fogWeightsEffective.values.maxOrNull() ?: 1).coerceAtLeast(1).toDouble()
+    val maxWeight = (fogWeightsEffective.values.maxOrNull() ?: 1).coerceAtLeast(1)
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val unlitFill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     val inkColor = MaterialTheme.colorScheme.onSurface
@@ -376,7 +374,7 @@ private fun DrawScope.drawGraticule(
 private fun DrawScope.drawCities(
     cities: List<CityBoundary>,
     weights: Map<String, Int>,
-    maxWeight: Double,
+    maxWeight: Int,
     bounds: MapBounds,
     width: Float,
     height: Float,
@@ -410,7 +408,7 @@ private fun DrawScope.drawCities(
 
         val weight = weights[city.id] ?: 0
         if (weight > 0) {
-            val intensity = 0.22 + 0.52 * sqrt(weight.toDouble() / maxWeight)
+            val intensity = FogOfWar.fogIntensity(weight, maxWeight)
             drawPath(path, color = litBlue.copy(alpha = intensity.toFloat()))
             drawPath(path, color = litBlue.copy(alpha = 0.45f), style = Stroke(width = 0.8f))
         } else {
