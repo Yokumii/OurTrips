@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -46,14 +47,16 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                 modifier = modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, shape),
+                    .clip(shape),
             )
         }
 
         2 -> {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = modifier.fillMaxWidth(),
+                modifier = modifier
+                    .fillMaxWidth()
+                    .clip(shape),
             ) {
                 for (item in media.take(2)) {
                     AuthenticatedMediaImage(
@@ -74,7 +77,8 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = modifier
                     .fillMaxWidth()
-                    .aspectRatio(3f / 2f),
+                    .aspectRatio(3f / 2f)
+                    .clip(shape),
             ) {
                 AuthenticatedMediaImage(
                     path = media[0].thumbUrl,

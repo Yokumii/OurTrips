@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -250,22 +251,24 @@ private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, on
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(12.dp),
         ) {
-            Box(modifier = Modifier.size(66.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(66.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+            ) {
                 if (cover != null) {
                     AuthenticatedMediaImage(
                         path = cover.thumbUrl,
                         mimeTypeHint = cover.mimeType,
                         contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)),
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Route,
