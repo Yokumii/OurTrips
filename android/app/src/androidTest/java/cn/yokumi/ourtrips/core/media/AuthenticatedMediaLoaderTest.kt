@@ -3,6 +3,7 @@
 package cn.yokumi.ourtrips.core.media
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -16,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -183,6 +185,93 @@ class AuthenticatedMediaLoaderTest {
         val second = loader.load("/api/spaces/space-a/media/demo.svg")
         assertTrue(second is MediaPayload.Svg)
         assertEquals(1, requestCount.get())
+    }
+
+    @Test
+    fun decodeSvgBitmapFillsEntireHighDensityCanvasForFixedSizeSvg() {
+        val svgMarkup =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">""" +
+                """<rect width="800" height="600" fill="#FF3300"/></svg>"""
+
+        val imageBitmap = decodeSvgBitmap(markup = svgMarkup, density = 3f)
+        assertNotNull(imageBitmap)
+        val bitmap = imageBitmap!!.asAndroidBitmap()
+
+        assertEquals(1280, bitmap.width)
+        assertEquals(960, bitmap.height)
+        assertCanvasFilled(bitmap = bitmap, expectedColor = 0xFFFF3300.toInt())
+    }
+
+    @Test
+    fun decodeSvgBitmapFillsCanvasForViewBoxOnlyAndFixedSizeWithoutViewBox() {
+        val viewBoxOnly =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">""" +
+                """<rect width="400" height="200" fill="#22AA44"/></svg>"""
+        val viewBoxBitmap = decodeSvgBitmap(markup = viewBoxOnly, density = 2f)!!.asAndroidBitmap()
+        assertEquals(800, viewBoxBitmap.width)
+        assertEquals(400, viewBoxBitmap.height)
+        assertCanvasFilled(bitmap = viewBoxBitmap, expectedColor = 0xFF22AA44.toInt())
+
+        val fixedSizeOnly =
+            """<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">""" +
+                """<rect width="200" height="100" fill="#3366FF"/></svg>"""
+        val fixedBitmap = decodeSvgBitmap(markup = fixedSizeOnly, density = 3f)!!.asAndroidBitmap()
+        assertEquals(600, fixedBitmap.width)
+        assertEquals(300, fixedBitmap.height)
+        assertCanvasFilled(bitmap = fixedBitmap, expectedColor = 0xFF3366FF.toInt())
+    }
+
+    @Test
+    fun loadBitmapCachesRasterizedSvgAndEvictsOnNamespaceChange() = runBlocking {
+        val dispatcher = UnconfinedTestDispatcher()
+        val svgMarkup =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60" width="80" height="60">""" +
+                """<rect width="80" height="60" fill="#FF3300"/></svg>"""
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                respond(
+                    svgMarkup.toByteArray(),
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, listOf("image/svg+xml")),
+                )
+            },
+        )
+        val loader = AuthenticatedMediaLoader(
+            baseDirectory = baseDirectory,
+            client = client,
+            io = dispatcher,
+            defaultDispatcher = dispatcher,
+        )
+        loader.setNamespace(origin = "https://media.example", userId = "usr_1", spaceSlug = "space-a")
+
+        val path = "/api/spaces/space-a/media/card.svg"
+        assertNull(loader.cachedBitmap(path = path, density = 2f))
+
+        val loaded = loader.loadBitmap(path = path, density = 2f)
+        assertNotNull(loaded)
+        assertNotNull(loader.cachedBitmap(path = path, density = 2f))
+        assertEquals(1, requestCount.get())
+
+        val cached = loader.loadBitmap(path = path, density = 2f)
+        assertNotNull(cached)
+        assertEquals(1, requestCount.get())
+
+        loader.setNamespace(origin = "https://media.example", userId = "usr_1", spaceSlug = "space-b")
+        assertNull(loader.cachedBitmap(path = path, density = 2f))
+    }
+
+    private fun assertCanvasFilled(bitmap: Bitmap, expectedColor: Int) {
+        val points = listOf(
+            2 to 2,
+            (bitmap.width - 3) to 2,
+            2 to (bitmap.height - 3),
+            (bitmap.width - 3) to (bitmap.height - 3),
+            (bitmap.width / 2) to (bitmap.height / 2),
+        )
+        for ((x, y) in points) {
+            assertEquals("Pixel mismatch at ($x, $y)", expectedColor, bitmap.getPixel(x, y))
+        }
     }
 
     // 与 AuthenticatedMediaLoader 相同的目录哈希：按前 16 字节十六进制截断。
