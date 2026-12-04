@@ -19,7 +19,39 @@ object DateText {
 
     private val weekdayShortEn = listOf("", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
+    private val weekdayColumnsZh = listOf("一", "二", "三", "四", "五", "六", "日")
+
+    private val weekdayColumnsEn = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
     private fun isChinese(locale: Locale): Boolean = locale.language == "zh"
+
+    /** 周一到周日的日历列头。 */
+    fun weekdayColumnHeaders(locale: Locale = Locale.getDefault()): List<String> =
+        if (isChinese(locale)) weekdayColumnsZh else weekdayColumnsEn
+
+    /** `(2026, 5)` → 「2026 年 5 月」 / 「May 2026」。 */
+    fun formatMonthYear(year: Int, month: Int, locale: Locale = Locale.getDefault()): String = if (isChinese(locale)) {
+        "$year 年 $month 月"
+    } else {
+        val monthName = englishShortMonths.getOrNull(month) ?: month.toString()
+        "$monthName $year"
+    }
+
+    /** `5` → 「5 月」 / 「May」。 */
+    fun formatMonthLabel(month: Int, locale: Locale = Locale.getDefault()): String = if (isChinese(locale)) {
+        "$month 月"
+    } else {
+        englishShortMonths.getOrNull(month) ?: month.toString()
+    }
+
+    /** 按指定时区与时间戳格式化本地日期键 `yyyy-MM-dd`。 */
+    fun todayKey(timeZone: TimeZone = TimeZone.getDefault(), nowMillis: Long = System.currentTimeMillis()): String {
+        val calendar = Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        return String.format(Locale.ROOT, "%04d-%02d-%02d", year, month, day)
+    }
 
     /** `2026-05-02` → 「5 月 2 日」；[includeYear] 时带年份。 */
     fun formatDate(dateKey: String, includeYear: Boolean = false, locale: Locale = Locale.getDefault()): String {

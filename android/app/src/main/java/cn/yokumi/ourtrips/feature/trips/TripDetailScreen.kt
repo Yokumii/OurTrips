@@ -34,6 +34,7 @@ import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.core.text.DateText
+import cn.yokumi.ourtrips.core.ui.MediaGrid
 
 /**
  * 旅程详情：头部（日期/标题/简介）、照片拼图、四项指标、按日聊天气泡时间线

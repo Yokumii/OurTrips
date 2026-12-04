@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -164,5 +165,40 @@ class MainShellTest {
 
         composeRule.onNodeWithContentDescription(backLabel).assertDoesNotExist()
         composeRule.onNodeWithText(tripsSummary).assertIsDisplayed()
+    }
+
+    @Test
+    fun openingTripDetailFromCalendarReturnsToCalendarTab() {
+        setReadyShell()
+        val calendarLabel = context.getString(R.string.tab_calendar)
+        val gridLabel = context.getString(R.string.calendar_mode_grid)
+        val backLabel = context.getString(R.string.trips_detail_back)
+        val tripBanner = context.getString(R.string.calendar_day_trip, "旅程 1")
+
+        composeRule.onNodeWithText(calendarLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(gridLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // UiSamples 的所有时刻落在 2026-01-02，且「旅程 1」区间为 2026-01-01..07。
+        composeRule.onNodeWithTag("calendar.day.2026-01-02").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(tripBanner).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(tripBanner).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription(backLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 详情页隐藏外层顶栏与底栏。
+        composeRule.onNodeWithText("trip-a").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(backLabel).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(gridLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 返回后仍在日历 Tab 且底栏日历项保持选中。
+        composeRule.onAllNodesWithText("trip-a")[0].assertIsDisplayed()
+        composeRule.onNodeWithText(calendarLabel).assertIsSelected()
     }
 }

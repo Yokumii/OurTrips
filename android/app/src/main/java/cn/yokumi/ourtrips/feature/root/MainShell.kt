@@ -206,7 +206,25 @@ internal fun MainShell(
                 }
                 navigation<CalendarTabRoute>(startDestination = CalendarHomeRoute) {
                     composable<CalendarHomeRoute> {
-                        CalendarTabScreen(space = space, indexes = indexes, onRetry = onRetrySpace)
+                        CalendarTabScreen(
+                            space = space,
+                            indexes = indexes,
+                            onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
+                            onRefresh = onRetrySpace,
+                        )
+                    }
+                    composable<CalendarTripDetailRoute> { entry ->
+                        val detail = entry.toRoute<CalendarTripDetailRoute>()
+                        TripDetailScreen(
+                            space = space,
+                            indexes = indexes,
+                            tripId = detail.tripId,
+                            onBack = {
+                                if (navController.currentDestination?.hasRoute<CalendarTripDetailRoute>() == true) {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
                     }
                 }
                 navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {

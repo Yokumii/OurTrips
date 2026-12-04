@@ -1,6 +1,5 @@
 package cn.yokumi.ourtrips.feature.trips
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,20 +25,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.Danger
-import cn.yokumi.ourtrips.core.designsystem.Good
 import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
-import cn.yokumi.ourtrips.core.designsystem.Warn
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
-import cn.yokumi.ourtrips.core.model.CostInfo
-import cn.yokumi.ourtrips.core.model.CostKind
-import cn.yokumi.ourtrips.core.model.CostVerdict
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
+import cn.yokumi.ourtrips.core.ui.CostChips
+import cn.yokumi.ourtrips.core.ui.MediaGrid
 
 /** 按日分组的时间胶囊。 */
 @Composable
@@ -251,64 +246,5 @@ internal fun BillBubble(bill: BillDTO) {
             }
         }
         Spacer(Modifier.width(30.dp))
-    }
-}
-
-@Composable
-private fun CostChips(cost: CostInfo) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        cost.verdict?.let { verdict ->
-            val color = when (verdict) {
-                CostVerdict.GOOD -> Good
-                CostVerdict.OK -> Warn
-                CostVerdict.BAD -> Danger
-            }
-            Text(
-                text = stringResource(verdictLabelRes(cost.kind, verdict)),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = color,
-                modifier = Modifier
-                    .background(color.copy(alpha = 0.15f), RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-
-        if (cost.items.isNotEmpty()) {
-            Text(
-                text = cost.items.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-
-        cost.amount?.takeIf { it > 0 }?.let { amount ->
-            Text(
-                text = CurrencyText.formatCurrency(amount, cost.currency),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-    }
-}
-
-@StringRes
-private fun verdictLabelRes(kind: CostKind, verdict: CostVerdict): Int = when (kind) {
-    CostKind.FOOD -> when (verdict) {
-        CostVerdict.GOOD -> R.string.verdict_food_good
-        CostVerdict.OK -> R.string.verdict_food_ok
-        CostVerdict.BAD -> R.string.verdict_food_bad
-    }
-
-    CostKind.GENERAL -> when (verdict) {
-        CostVerdict.GOOD -> R.string.verdict_general_good
-        CostVerdict.OK -> R.string.verdict_general_ok
-        CostVerdict.BAD -> R.string.verdict_general_bad
     }
 }

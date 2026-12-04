@@ -75,8 +75,40 @@
     <string name="toast_space_link_denied">当前账号无法访问该旅行空间</string>
 
     <!-- Tab 外壳展示的真实数据摘要 -->
-    <string name="calendar_tab_summary">覆盖 %1$d 个年份</string>
     <string name="review_tab_summary">共 %1$d 条时刻</string>
+
+    <!-- 日历 Tab -->
+    <string name="calendar_mode_grid">月历</string>
+    <string name="calendar_mode_agenda">时间流</string>
+    <string name="calendar_today">今天</string>
+    <string name="calendar_prev_month">上个月</string>
+    <string name="calendar_next_month">下个月</string>
+    <string name="calendar_pick_month">选择年月</string>
+    <string name="calendar_picker_title">选择月份</string>
+    <string name="calendar_picker_year">%1$d 年</string>
+    <string name="calendar_prev_active_day">上一个有记录的日子</string>
+    <string name="calendar_next_active_day">下一个有记录的日子</string>
+    <string name="calendar_day_header">%1$s · %2$s</string>
+    <string name="calendar_day_trip">属于旅程：%1$s</string>
+    <string name="calendar_day_moments_count">%1$d 条记录</string>
+    <string name="calendar_day_bills_count">%1$d 笔花销</string>
+    <string name="calendar_day_summary_join">%1$s · %2$s</string>
+    <string name="calendar_day_empty">这一天还没有旅行记录或花销。</string>
+    <string name="calendar_month_agenda_title">%1$s 动态</string>
+    <string name="calendar_month_active_days">%1$d 天有记录</string>
+    <string name="calendar_month_empty">%1$s暂无旅行记录</string>
+    <string name="calendar_badge_day_off">休</string>
+    <string name="calendar_badge_workday">班</string>
+    <string name="calendar_holiday_day_off">%1$s假期</string>
+    <string name="calendar_holiday_workday">%1$s调休上班</string>
+    <string name="calendar_holiday_separator">、</string>
+    <string name="calendar_holiday_new_year">元旦</string>
+    <string name="calendar_holiday_spring_festival">新春</string>
+    <string name="calendar_holiday_qingming">清明</string>
+    <string name="calendar_holiday_labor_day">五一</string>
+    <string name="calendar_holiday_dragon_boat">端午</string>
+    <string name="calendar_holiday_mid_autumn">中秋</string>
+    <string name="calendar_holiday_national_day">国庆</string>
 
     <!-- 旅程 Tab -->
     <string name="trips_summary">%1$d 段旅程 · %2$d 天</string>
@@ -103,13 +135,21 @@
     <string name="trips_metric_spend">花销</string>
     <string name="trips_metric_currencies">%1$d 币种</string>
 
-    <!-- 花销评价 -->
+    <!-- 花销评价与分类 -->
     <string name="verdict_food_good">好吃</string>
     <string name="verdict_food_ok">还行</string>
     <string name="verdict_food_bad">踩雷</string>
     <string name="verdict_general_good">值</string>
     <string name="verdict_general_ok">还行</string>
     <string name="verdict_general_bad">不值</string>
+    <string name="cost_amount_per_people">%1$s / %2$d 人</string>
+    <string name="bill_category_food">餐饮</string>
+    <string name="bill_category_transport">交通</string>
+    <string name="bill_category_lodging">住宿</string>
+    <string name="bill_category_tickets">门票</string>
+    <string name="bill_category_shopping">购物</string>
+    <string name="bill_category_experience">体验</string>
+    <string name="bill_category_other">其他</string>
 
     <!-- 地图 -->
     <string name="map_reset_view">回到初始视图</string>

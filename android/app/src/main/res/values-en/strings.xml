@@ -75,8 +75,40 @@
     <string name="toast_space_link_denied">This account cannot access that travel space</string>
 
     <!-- Live data summaries shown by the tab shells -->
-    <string name="calendar_tab_summary">Covering %1$d years</string>
     <string name="review_tab_summary">%1$d moments in total</string>
+
+    <!-- Calendar tab -->
+    <string name="calendar_mode_grid">Calendar</string>
+    <string name="calendar_mode_agenda">Timeline</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_prev_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_pick_month">Select month</string>
+    <string name="calendar_picker_title">Select Month</string>
+    <string name="calendar_picker_year">%1$d</string>
+    <string name="calendar_prev_active_day">Previous active day</string>
+    <string name="calendar_next_active_day">Next active day</string>
+    <string name="calendar_day_header">%1$s · %2$s</string>
+    <string name="calendar_day_trip">Part of trip: %1$s</string>
+    <string name="calendar_day_moments_count">%1$d moments</string>
+    <string name="calendar_day_bills_count">%1$d expenses</string>
+    <string name="calendar_day_summary_join">%1$s · %2$s</string>
+    <string name="calendar_day_empty">No travel moments or expenses recorded on this day.</string>
+    <string name="calendar_month_agenda_title">%1$s Activity</string>
+    <string name="calendar_month_active_days">%1$d active days</string>
+    <string name="calendar_month_empty">No travel records in %1$s</string>
+    <string name="calendar_badge_day_off">Off</string>
+    <string name="calendar_badge_workday">Work</string>
+    <string name="calendar_holiday_day_off">%1$s Holiday</string>
+    <string name="calendar_holiday_workday">%1$s Adjusted Workday</string>
+    <string name="calendar_holiday_separator">\u0020&amp;\u0020</string>
+    <string name="calendar_holiday_new_year">New Year</string>
+    <string name="calendar_holiday_spring_festival">Spring Festival</string>
+    <string name="calendar_holiday_qingming">Qingming</string>
+    <string name="calendar_holiday_labor_day">Labor Day</string>
+    <string name="calendar_holiday_dragon_boat">Dragon Boat</string>
+    <string name="calendar_holiday_mid_autumn">Mid-Autumn</string>
+    <string name="calendar_holiday_national_day">National Day</string>
 
     <!-- Trips tab -->
     <string name="trips_summary">%1$d trips · %2$d days</string>
@@ -103,13 +135,21 @@
     <string name="trips_metric_spend">spending</string>
     <string name="trips_metric_currencies">%1$d currencies</string>
 
-    <!-- Spending verdicts -->
+    <!-- Spending verdicts & categories -->
     <string name="verdict_food_good">Delicious</string>
     <string name="verdict_food_ok">Okay</string>
     <string name="verdict_food_bad">Disappointing</string>
     <string name="verdict_general_good">Worth it</string>
     <string name="verdict_general_ok">Okay</string>
     <string name="verdict_general_bad">Not worth it</string>
+    <string name="cost_amount_per_people">%1$s / %2$d ppl</string>
+    <string name="bill_category_food">Dining</string>
+    <string name="bill_category_transport">Transport</string>
+    <string name="bill_category_lodging">Lodging</string>
+    <string name="bill_category_tickets">Tickets</string>
+    <string name="bill_category_shopping">Shopping</string>
+    <string name="bill_category_experience">Experience</string>
+    <string name="bill_category_other">Other</string>
 
     <!-- Map -->
     <string name="map_reset_view">Reset view</string>
