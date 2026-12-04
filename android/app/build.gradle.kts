@@ -108,6 +108,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.tink.android)
     implementation(libs.androidsvg)
+    implementation(libs.mapbox.maps)
+    implementation(libs.mapbox.maps.compose)
 
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
