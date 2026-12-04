@@ -3,7 +3,9 @@ package cn.yokumi.ourtrips.core.media
 import android.graphics.BitmapFactory
 import androidx.collection.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import cn.yokumi.ourtrips.core.common.DefaultDispatcher
 import cn.yokumi.ourtrips.core.common.IoDispatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -14,6 +16,7 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -33,11 +36,19 @@ class AuthenticatedMediaLoader @Inject constructor(
     @param:MediaCacheDirectory private val baseDirectory: File,
     private val client: HttpClient,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = io,
 ) {
-    /** 内存缓存：键为 `origin|userId|spaceSlug|path`，容量约为最大堆内存的四分之一。 */
-    private val memoryImages = LruCache<String, ImageBitmap>(
-        (Runtime.getRuntime().maxMemory() / 1024L).toInt() / 4,
-    )
+    companion object {
+        /** 内存位图缓存上限：90 MiB（以 KiB 计），对齐 iOS 的 totalCostLimit。 */
+        private const val MAX_MEMORY_CACHE_KIB = 90 * 1024
+        private const val MIN_MEMORY_CACHE_KIB = 1024
+    }
+
+    /** 内存缓存：键为 `origin|userId|spaceSlug|path`（SVG 光栅图附带密度后缀），按位图实际 KiB 计费。 */
+    private val memoryImages = object : LruCache<String, ImageBitmap>(computeMemoryCacheKiB()) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().allocationByteCount / 1024).coerceAtLeast(1)
+    }
 
     private val memorySvgs = HashMap<String, String>()
     private val inFlightMutex = Mutex()
@@ -97,9 +108,42 @@ class AuthenticatedMediaLoader @Inject constructor(
         runCatching { baseDirectory.deleteRecursively() }
     }
 
+    /** 同步读取内存缓存中的已解码位图（匹配普通位图与同密度下的 SVG 光栅结果）。 */
+    fun cachedBitmap(path: String, density: Float): ImageBitmap? {
+        val baseKey = baseCacheKey(path)
+        return memoryImages.get(baseKey) ?: memoryImages.get(svgBitmapCacheKey(baseKey, density))
+    }
+
+    /**
+     * 加载并返回可直接渲染的位图：
+     * 普通位图直接返回；SVG 在后台线程按屏幕密度光栅化后纳入同一内存缓存。
+     */
+    suspend fun loadBitmap(path: String, density: Float, mimeTypeHint: String? = null): ImageBitmap? {
+        cachedBitmap(path = path, density = density)?.let { return it }
+
+        val namespace = currentNamespaceKey()
+        return when (val payload = load(path = path, mimeTypeHint = mimeTypeHint)) {
+            is MediaPayload.Image -> payload.bitmap
+
+            is MediaPayload.Svg -> {
+                val cacheKey = svgBitmapCacheKey(baseKey = "$namespace|$path", density = density)
+                memoryImages.get(cacheKey)?.let { return it }
+                val bitmap = withContext(defaultDispatcher) {
+                    decodeSvgBitmap(markup = payload.markup, density = density)
+                }
+                if (bitmap != null && currentNamespaceKey() == namespace) {
+                    memoryImages.put(cacheKey, bitmap)
+                }
+                bitmap
+            }
+
+            null -> null
+        }
+    }
+
     /** 主入口：内存 → 磁盘 → 网络；相同路径的并发加载自动合并为一次请求。 */
     suspend fun load(path: String, mimeTypeHint: String? = null): MediaPayload? = coroutineScope {
-        val cacheKey = "$origin|$userId|$spaceSlug|$path"
+        val cacheKey = baseCacheKey(path)
 
         memoryImages.get(cacheKey)?.let { return@coroutineScope MediaPayload.Image(it) }
         synchronized(memorySvgs) { memorySvgs[cacheKey] }?.let { return@coroutineScope MediaPayload.Svg(it) }
@@ -176,7 +220,7 @@ class AuthenticatedMediaLoader @Inject constructor(
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             null
         }
 
@@ -217,6 +261,20 @@ class AuthenticatedMediaLoader @Inject constructor(
 
     private fun namespaceDirectory(origin: String, userId: String, spaceSlug: String): File =
         File(userDirectory(origin = origin, userId = userId), hashed(spaceSlug))
+
+    private fun computeMemoryCacheKiB(): Int {
+        val eighthHeapKiB = (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt()
+        return eighthHeapKiB.coerceIn(MIN_MEMORY_CACHE_KIB, MAX_MEMORY_CACHE_KIB)
+    }
+
+    private fun currentNamespaceKey(): String = "$origin|$userId|$spaceSlug"
+
+    private fun baseCacheKey(path: String): String = "${currentNamespaceKey()}|$path"
+
+    private fun svgBitmapCacheKey(baseKey: String, density: Float): String {
+        val safeDensity = density.takeIf { it.isFinite() && it > 0f } ?: 1f
+        return "$baseKey#svg@${(safeDensity * 100f).roundToInt()}"
+    }
 
     private fun hashed(text: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())

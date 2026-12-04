@@ -64,7 +64,7 @@ fun rememberAvatarMediaLoader(): AvatarMediaLoader {
 /**
  * 带认证的媒体图：
  * 占位色打底，加载中显示进度条，失败显示破损图图标；
- * 位图直接渲染，SVG 先按屏幕密度解码为位图再渲染。
+ * 普通位图直出，SVG 在后台按屏幕密度光栅化并复用内存缓存。
  */
 @Composable
 fun AuthenticatedMediaImage(
@@ -76,51 +76,52 @@ fun AuthenticatedMediaImage(
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val loader = rememberAuthenticatedMediaLoader()
-    var payload by remember(path) { mutableStateOf<MediaPayload?>(null) }
-    var failed by remember(path) { mutableStateOf(false) }
+    val density = LocalDensity.current.density
+    var bitmap by remember(path, density) {
+        mutableStateOf(loader.cachedBitmap(path = path, density = density))
+    }
+    var failed by remember(path, density) { mutableStateOf(false) }
 
-    LaunchedEffect(path) {
+    LaunchedEffect(path, mimeTypeHint, density) {
+        if (bitmap != null) {
+            failed = false
+            return@LaunchedEffect
+        }
         failed = false
-        payload = loader.load(path = path, mimeTypeHint = mimeTypeHint)
-        if (payload == null) failed = true
+        val loaded = loader.loadBitmap(
+            path = path,
+            density = density,
+            mimeTypeHint = mimeTypeHint,
+        )
+        bitmap = loaded
+        if (loaded == null) failed = true
     }
 
-    val density = LocalDensity.current.density
     Box(
         modifier = modifier.background(placeholderColor),
         contentAlignment = Alignment.Center,
     ) {
-        when (val result = payload) {
-            is MediaPayload.Image -> MediaImage(
-                bitmap = result.bitmap,
+        val currentBitmap = bitmap
+        when {
+            currentBitmap != null -> MediaImage(
+                bitmap = currentBitmap,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.matchParentSize(),
             )
 
-            is MediaPayload.Svg -> decodeSvgBitmap(markup = result.markup, density = density)?.let { bitmap ->
-                MediaImage(
-                    bitmap = bitmap,
-                    contentDescription = contentDescription,
-                    contentScale = contentScale,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
+            failed -> Icon(
+                imageVector = Icons.Outlined.BrokenImage,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
 
-            null -> if (failed) {
-                Icon(
-                    imageVector = Icons.Outlined.BrokenImage,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            } else {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            else -> CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
