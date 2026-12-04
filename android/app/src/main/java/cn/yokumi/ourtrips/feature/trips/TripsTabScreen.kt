@@ -224,11 +224,7 @@ private fun TripsSummaryHeader(
 }
 
 @Composable
-private fun YearChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun YearChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -240,12 +236,7 @@ private fun YearChip(
 }
 
 @Composable
-private fun TripRowCard(
-    trip: TripDTO,
-    cover: MediaDTO?,
-    allYears: List<Int>,
-    onClick: () -> Unit,
-) {
+private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, onClick: () -> Unit) {
     val accent = tripColor(trip, allYears)
     Surface(
         shape = RoundedCornerShape(18.dp),

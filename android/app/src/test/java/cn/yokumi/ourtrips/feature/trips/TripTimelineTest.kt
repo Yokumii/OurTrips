@@ -40,38 +40,33 @@ class TripTimelineTest {
         segments = emptyList(),
     )
 
-    private fun moment(
-        id: String,
-        dateKey: String,
-        occurredAt: String,
-        amount: Double? = null,
-        mediaCount: Int = 0,
-    ) = MomentDTO(
-        id = id,
-        spaceId = "spc",
-        tripId = "t1",
-        placeId = null,
-        authorId = "usr",
-        authorName = "测试",
-        authorAvatarColor = "#3b82f6",
-        kind = MomentKind.MOMENT,
-        occurredAt = occurredAt,
-        dateKey = dateKey,
-        text = id,
-        cost = amount?.let { CostInfo(amount = it, currency = "CNY") },
-        media = List(mediaCount) { idx ->
-            MediaDTO(
-                id = "$id-media-$idx",
-                momentId = id,
-                url = "/media/$id-$idx.jpg",
-                thumbUrl = "/media/$id-$idx-thumb.jpg",
-                mimeType = "image/jpeg",
-                sortOrder = idx,
-            )
-        },
-        createdAt = occurredAt,
-        updatedAt = occurredAt,
-    )
+    private fun moment(id: String, dateKey: String, occurredAt: String, amount: Double? = null, mediaCount: Int = 0) =
+        MomentDTO(
+            id = id,
+            spaceId = "spc",
+            tripId = "t1",
+            placeId = null,
+            authorId = "usr",
+            authorName = "测试",
+            authorAvatarColor = "#3b82f6",
+            kind = MomentKind.MOMENT,
+            occurredAt = occurredAt,
+            dateKey = dateKey,
+            text = id,
+            cost = amount?.let { CostInfo(amount = it, currency = "CNY") },
+            media = List(mediaCount) { idx ->
+                MediaDTO(
+                    id = "$id-media-$idx",
+                    momentId = id,
+                    url = "/media/$id-$idx.jpg",
+                    thumbUrl = "/media/$id-$idx-thumb.jpg",
+                    mimeType = "image/jpeg",
+                    sortOrder = idx,
+                )
+            },
+            createdAt = occurredAt,
+            updatedAt = occurredAt,
+        )
 
     private fun bill(
         id: String,

@@ -16,12 +16,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
-import java.io.File
-import javax.inject.Singleton
 
 private val Context.ourTripsDataStore: DataStore<Preferences> by preferencesDataStore(name = "ourtrips_preferences")
 
@@ -41,8 +41,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        context.ourTripsDataStore
+    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.ourTripsDataStore
 
     @Provides
     @Singleton
@@ -59,8 +58,7 @@ object AppModule {
     @Provides
     @Singleton
     @MediaCacheDirectory
-    fun provideMediaBaseDirectory(@ApplicationContext context: Context): File =
-        File(context.cacheDir, "OurTripsMedia")
+    fun provideMediaBaseDirectory(@ApplicationContext context: Context): File = File(context.cacheDir, "OurTripsMedia")
 
     @Provides
     @Singleton

@@ -152,12 +152,7 @@ private fun SpaceGlyph(space: SpaceDTO?, size: Dp) {
 }
 
 @Composable
-private fun SpaceMenuItem(
-    space: SpaceDTO,
-    showMemberCount: Boolean,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun SpaceMenuItem(space: SpaceDTO, showMemberCount: Boolean, isSelected: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Text(

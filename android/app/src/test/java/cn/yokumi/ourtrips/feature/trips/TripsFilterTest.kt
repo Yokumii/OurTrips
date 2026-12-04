@@ -7,27 +7,32 @@ import org.junit.Test
 /** 旅程列表的过滤与分组规则。 */
 class TripsFilterTest {
 
-    private fun trip(id: String, startDate: String, endDate: String = startDate, title: String = id, description: String = "") =
-        TripDTO(
-            id = id,
-            spaceId = "spc",
-            slug = id,
-            title = title,
-            startDate = startDate,
-            endDate = endDate,
-            description = description,
-            color = null,
-            straightLegs = emptyList(),
-            waypoints = emptyList(),
-            createdBy = "usr",
-            dayCount = 3,
-            placeIds = emptyList(),
-            momentIds = emptyList(),
-            photoCount = 0,
-            drivingKm = 0.0,
-            totalKm = 0.0,
-            segments = emptyList(),
-        )
+    private fun trip(
+        id: String,
+        startDate: String,
+        endDate: String = startDate,
+        title: String = id,
+        description: String = "",
+    ) = TripDTO(
+        id = id,
+        spaceId = "spc",
+        slug = id,
+        title = title,
+        startDate = startDate,
+        endDate = endDate,
+        description = description,
+        color = null,
+        straightLegs = emptyList(),
+        waypoints = emptyList(),
+        createdBy = "usr",
+        dayCount = 3,
+        placeIds = emptyList(),
+        momentIds = emptyList(),
+        photoCount = 0,
+        drivingKm = 0.0,
+        totalKm = 0.0,
+        segments = emptyList(),
+    )
 
     private val trips = listOf(
         trip("spring", "2025-04-01", "2025-04-05", title = "春日赏花"),

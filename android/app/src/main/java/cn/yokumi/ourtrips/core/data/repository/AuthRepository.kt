@@ -43,12 +43,8 @@ class AuthRepository @Inject constructor(
 
     suspend fun login(email: String, password: String): AuthSessionResponse = api.login(email, password)
 
-    suspend fun register(
-        email: String,
-        name: String,
-        password: String,
-        inviteCode: String?,
-    ): AuthSessionResponse = api.register(email, name, password, inviteCode)
+    suspend fun register(email: String, name: String, password: String, inviteCode: String?): AuthSessionResponse =
+        api.register(email, name, password, inviteCode)
 
     suspend fun logout() = api.logout()
 

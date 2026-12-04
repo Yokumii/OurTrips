@@ -27,4 +27,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "OurTrips"
 include(":app")
- 

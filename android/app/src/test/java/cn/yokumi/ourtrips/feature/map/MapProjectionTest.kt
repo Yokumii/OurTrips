@@ -97,15 +97,43 @@ class MapProjectionTest {
         )
         val points = listOf(LatLng(39.9, 116.4), LatLng(31.2, 121.5))
 
-        val fit1x = MapProjection.fitBounds(bounds, 400f, 800f, points, currentScale = 1f, viewportPadding = basePadding)
-        val fit3x = MapProjection.fitBounds(bounds, 400f * density, 800f * density, points, currentScale = 1f, viewportPadding = scaledPadding)
+        val fit1x = MapProjection.fitBounds(
+            bounds,
+            400f,
+            800f,
+            points,
+            currentScale = 1f,
+            viewportPadding = basePadding,
+        )
+        val fit3x = MapProjection.fitBounds(
+            bounds,
+            400f * density,
+            800f * density,
+            points,
+            currentScale = 1f,
+            viewportPadding = scaledPadding,
+        )
 
         assertEquals(fit1x.scale, fit3x.scale, 1e-4f)
         assertEquals(fit1x.offsetX * density, fit3x.offsetX, 1e-3f)
         assertEquals(fit1x.offsetY * density, fit3x.offsetY, 1e-3f)
 
-        val center1x = MapProjection.centerOn(bounds, 400f, 800f, points.first(), targetScale = 3.2f, viewportPadding = basePadding)
-        val center3x = MapProjection.centerOn(bounds, 400f * density, 800f * density, points.first(), targetScale = 3.2f, viewportPadding = scaledPadding)
+        val center1x = MapProjection.centerOn(
+            bounds,
+            400f,
+            800f,
+            points.first(),
+            targetScale = 3.2f,
+            viewportPadding = basePadding,
+        )
+        val center3x = MapProjection.centerOn(
+            bounds,
+            400f * density,
+            800f * density,
+            points.first(),
+            targetScale = 3.2f,
+            viewportPadding = scaledPadding,
+        )
 
         assertEquals(center1x.scale, center3x.scale, 1e-4f)
         assertEquals(center1x.offsetX * density, center3x.offsetX, 1e-3f)

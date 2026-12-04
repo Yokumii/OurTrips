@@ -65,8 +65,20 @@ private data class MainTabSpec(
 private val mainTabs = listOf(
     MainTabSpec(MapTabRoute, MapHomeRoute, R.string.tab_map, Icons.Outlined.Map, Icons.Filled.Map),
     MainTabSpec(TripsTabRoute, TripsHomeRoute, R.string.tab_trips, Icons.Outlined.Route, Icons.Filled.Route),
-    MainTabSpec(CalendarTabRoute, CalendarHomeRoute, R.string.tab_calendar, Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
-    MainTabSpec(ReviewTabRoute, ReviewHomeRoute, R.string.tab_review, Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
+    MainTabSpec(
+        CalendarTabRoute,
+        CalendarHomeRoute,
+        R.string.tab_calendar,
+        Icons.Outlined.CalendarMonth,
+        Icons.Filled.CalendarMonth,
+    ),
+    MainTabSpec(
+        ReviewTabRoute,
+        ReviewHomeRoute,
+        R.string.tab_review,
+        Icons.Outlined.AutoAwesome,
+        Icons.Filled.AutoAwesome,
+    ),
 )
 
 private val topLevelDestinations = listOf(
@@ -226,9 +238,7 @@ private fun NavHostController.navigateToTab(route: Any) {
 }
 
 /** 当前目的地是否属于某个 Tab 嵌套图（含其内部推入的子页面）。 */
-private fun NavDestination?.inTab(route: Any): Boolean =
-    this?.hierarchy?.any { it.hasRoute(route::class) } == true
+private fun NavDestination?.inTab(route: Any): Boolean = this?.hierarchy?.any { it.hasRoute(route::class) } == true
 
 /** 当前是否处于四个顶层 Tab 首页；首帧目的地尚未就绪时视为顶层，避免顶/底栏闪烁。 */
-private fun NavDestination?.isTopLevelDestination(): Boolean =
-    this == null || topLevelDestinations.any { hasRoute(it) }
+private fun NavDestination?.isTopLevelDestination(): Boolean = this == null || topLevelDestinations.any { hasRoute(it) }

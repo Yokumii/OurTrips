@@ -5,18 +5,10 @@ import kotlinx.serialization.Serializable
 // 与后端 API 交互用的请求体和响应体定义。
 
 @Serializable
-data class LoginRequest(
-    val email: String,
-    val password: String,
-)
+data class LoginRequest(val email: String, val password: String)
 
 @Serializable
-data class RegisterRequest(
-    val email: String,
-    val name: String,
-    val password: String,
-    val inviteCode: String? = null,
-)
+data class RegisterRequest(val email: String, val name: String, val password: String, val inviteCode: String? = null)
 
 @Serializable
 data class AuthMeResponse(
@@ -46,22 +38,13 @@ data class InvitePreviewDTO(
 )
 
 @Serializable
-data class AcceptInviteResponse(
-    val spaceSlug: String,
-    val spaces: List<SpaceDTO> = emptyList(),
-)
+data class AcceptInviteResponse(val spaceSlug: String, val spaces: List<SpaceDTO> = emptyList())
 
 @Serializable
-data class SpacesListResponse(
-    val spaces: List<SpaceDTO> = emptyList(),
-)
+data class SpacesListResponse(val spaces: List<SpaceDTO> = emptyList())
 
 @Serializable
-data class OkResponse(
-    val ok: Boolean,
-)
+data class OkResponse(val ok: Boolean)
 
 @Serializable
-internal data class ApiErrorBody(
-    val error: String,
-)
+internal data class ApiErrorBody(val error: String)

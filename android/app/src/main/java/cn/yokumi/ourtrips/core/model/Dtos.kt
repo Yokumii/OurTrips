@@ -3,13 +3,7 @@ package cn.yokumi.ourtrips.core.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class UserDTO(
-    val id: String,
-    val email: String,
-    val name: String,
-    val avatarColor: String,
-    val createdAt: String,
-)
+data class UserDTO(val id: String, val email: String, val name: String, val avatarColor: String, val createdAt: String)
 
 @Serializable
 data class SpaceDTO(
@@ -53,11 +47,7 @@ data class SpaceInviteDTO(
 )
 
 @Serializable
-data class StationPoint(
-    val name: String,
-    val latitude: Double,
-    val longitude: Double,
-)
+data class StationPoint(val name: String, val latitude: Double, val longitude: Double)
 
 @Serializable
 data class PlaceDTO(
@@ -146,11 +136,7 @@ data class BillDTO(
 )
 
 @Serializable
-data class StraightLeg(
-    val from: String,
-    val to: String,
-    val mode: RouteMode,
-)
+data class StraightLeg(val from: String, val to: String, val mode: RouteMode)
 
 @Serializable
 data class RouteSegment(

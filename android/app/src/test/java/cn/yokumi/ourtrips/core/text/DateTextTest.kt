@@ -1,8 +1,8 @@
 package cn.yokumi.ourtrips.core.text
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.util.Locale
 
 /** 旅程日期与时间文案：通过显式注入 Locale 验证中英文分支，不依赖全局默认 Locale。 */
 class DateTextTest {

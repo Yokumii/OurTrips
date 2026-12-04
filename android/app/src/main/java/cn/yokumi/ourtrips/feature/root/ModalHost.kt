@@ -5,8 +5,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
 
 /**

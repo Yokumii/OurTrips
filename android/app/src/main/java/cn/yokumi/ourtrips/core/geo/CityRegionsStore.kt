@@ -3,12 +3,12 @@ package cn.yokumi.ourtrips.core.geo
 import android.content.Context
 import cn.yokumi.ourtrips.core.common.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * 内置城市边界的加载与查询，对齐 iOS CityRegionsStore：
@@ -16,10 +16,7 @@ import javax.inject.Singleton
  * 雾效统计的输入是"每个地点的坐标 + 时刻数权重"。
  */
 @Singleton
-class CityRegionsStore private constructor(
-    private val io: CoroutineDispatcher,
-    private val readJson: () -> String?,
-) {
+class CityRegionsStore private constructor(private val io: CoroutineDispatcher, private val readJson: () -> String?) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
@@ -52,9 +49,7 @@ class CityRegionsStore private constructor(
     }.getOrDefault(emptyList())
 
     internal companion object {
-        internal fun forTesting(
-            io: CoroutineDispatcher,
-            readJson: () -> String?,
-        ): CityRegionsStore = CityRegionsStore(io = io, readJson = readJson)
+        internal fun forTesting(io: CoroutineDispatcher, readJson: () -> String?): CityRegionsStore =
+            CityRegionsStore(io = io, readJson = readJson)
     }
 }

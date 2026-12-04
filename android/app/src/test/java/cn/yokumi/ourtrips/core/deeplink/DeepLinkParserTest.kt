@@ -77,7 +77,7 @@ class DeepLinkParserTest {
 
     @Test
     fun `custom scheme link with matching origin query is accepted`() {
-        val link = DeepLinkParser.parse("ourtrips://invite/ABCD2345?origin=${origin}", origin)
+        val link = DeepLinkParser.parse("ourtrips://invite/ABCD2345?origin=$origin", origin)
         assertEquals(AppDeepLink.Invite::class, link!!::class)
     }
 

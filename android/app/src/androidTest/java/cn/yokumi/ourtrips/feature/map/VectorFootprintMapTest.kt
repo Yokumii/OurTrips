@@ -16,6 +16,7 @@ import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.RouteSegment
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.testing.UiSamples
+import kotlin.math.hypot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,7 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.hypot
 
 /** 矢量地图：设备上验证内置城市库加载与 Canvas 点击命中。 */
 @RunWith(AndroidJUnit4::class)

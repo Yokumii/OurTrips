@@ -125,7 +125,12 @@ internal fun VectorFootprintMap(
     val textMeasurer = rememberTextMeasurer()
 
     val visibleTrips = remember(trips, selectedYear, showRoutes, selectedTripId) {
-        visibleTrips(trips = trips, selectedYear = selectedYear, showRoutes = showRoutes, selectedTripId = selectedTripId)
+        visibleTrips(
+            trips = trips,
+            selectedYear = selectedYear,
+            showRoutes = showRoutes,
+            selectedTripId = selectedTripId,
+        )
     }
     val visiblePlaces = remember(places, trips, selectedTripId, selectedYear, moments) {
         visiblePlaces(places, trips, moments, selectedTripId, selectedYear)
@@ -249,6 +254,7 @@ private fun visibleTrips(
     selectedTripId: String?,
 ): List<TripDTO> = when {
     selectedTripId != null && !showRoutes -> trips.filter { it.id == selectedTripId }
+
     showRoutes -> if (selectedYear == null) {
         trips
     } else {
@@ -256,6 +262,7 @@ private fun visibleTrips(
     }
 
     selectedTripId != null -> trips.filter { it.id == selectedTripId }
+
     else -> emptyList()
 }
 
@@ -453,7 +460,15 @@ private fun DrawScope.drawCities(
     val unlitStrokeWidth = 0.6.dp.toPx()
     for (city in cities) {
         val topLeft = MapProjection.project(bounds, width, height, transform, city.west, city.north, canvasPaddingPx)
-        val bottomRight = MapProjection.project(bounds, width, height, transform, city.east, city.south, canvasPaddingPx)
+        val bottomRight = MapProjection.project(
+            bounds,
+            width,
+            height,
+            transform,
+            city.east,
+            city.south,
+            canvasPaddingPx,
+        )
         if (bottomRight.x < -cullMargin || topLeft.x > width + cullMargin ||
             bottomRight.y < -cullMargin || topLeft.y > height + cullMargin
         ) {
@@ -628,7 +643,13 @@ private fun DrawScope.drawPlacePins(
                     measured.size.height + labelPadY * 2,
                 ),
             )
-            drawText(measured, topLeft = Offset(labelCenter.x - measured.size.width / 2f, labelCenter.y - measured.size.height / 2f))
+            drawText(
+                measured,
+                topLeft = Offset(
+                    labelCenter.x - measured.size.width / 2f,
+                    labelCenter.y - measured.size.height / 2f,
+                ),
+            )
         }
     }
 }

@@ -55,48 +55,46 @@ class ActiveSpaceStoreTest {
         }
 
     @Test
-    fun `a late response for a previously selected space is dropped`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            val store = harness.activeSpaceStore
-            val releaseFirst = CompletableDeferred<Unit>()
-            harness.api.onSnapshot = { slug ->
-                if (slug == "a") releaseFirst.await()
-                Fixtures.snapshot(slug)
-            }
-            val firstActivation = launch { store.activateSpace(slug = "a", userId = userId) }
-
-            store.activateSpace(slug = "b", userId = userId)
-            releaseFirst.complete(Unit)
-            firstActivation.join()
-
-            assertEquals("b", store.state.value.slug)
-            assertEquals("b", store.state.value.snapshot?.space?.slug)
-            assertNull(harness.snapshotCache.load(origin, userId, "a"))
-            assertEquals("b", harness.lastSpaceSlug())
-            assertEquals(2, store.sessionRevision.value)
+    fun `a late response for a previously selected space is dropped`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        val store = harness.activeSpaceStore
+        val releaseFirst = CompletableDeferred<Unit>()
+        harness.api.onSnapshot = { slug ->
+            if (slug == "a") releaseFirst.await()
+            Fixtures.snapshot(slug)
         }
+        val firstActivation = launch { store.activateSpace(slug = "a", userId = userId) }
+
+        store.activateSpace(slug = "b", userId = userId)
+        releaseFirst.complete(Unit)
+        firstActivation.join()
+
+        assertEquals("b", store.state.value.slug)
+        assertEquals("b", store.state.value.snapshot?.space?.slug)
+        assertNull(harness.snapshotCache.load(origin, userId, "a"))
+        assertEquals("b", harness.lastSpaceSlug())
+        assertEquals(2, store.sessionRevision.value)
+    }
 
     @Test
-    fun `clearing the space invalidates a load that is still in flight`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            val store = harness.activeSpaceStore
-            val release = CompletableDeferred<Unit>()
-            harness.api.onSnapshot = { slug ->
-                release.await()
-                Fixtures.snapshot(slug)
-            }
-            val activation = launch { store.activateSpace(slug = "a", userId = userId) }
-
-            store.clear()
-            release.complete(Unit)
-            activation.join()
-
-            assertEquals(ActiveSpaceState(), store.state.value)
-            assertEquals(2, store.sessionRevision.value)
-            assertNull(harness.snapshotCache.load(origin, userId, "a"))
+    fun `clearing the space invalidates a load that is still in flight`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        val store = harness.activeSpaceStore
+        val release = CompletableDeferred<Unit>()
+        harness.api.onSnapshot = { slug ->
+            release.await()
+            Fixtures.snapshot(slug)
         }
+        val activation = launch { store.activateSpace(slug = "a", userId = userId) }
+
+        store.clear()
+        release.complete(Unit)
+        activation.join()
+
+        assertEquals(ActiveSpaceState(), store.state.value)
+        assertEquals(2, store.sessionRevision.value)
+        assertNull(harness.snapshotCache.load(origin, userId, "a"))
+    }
 
     @Test
     fun `a failed first load reports an error and a toast`() = runTest(UnconfinedTestDispatcher()) {
@@ -114,19 +112,18 @@ class ActiveSpaceStoreTest {
     }
 
     @Test
-    fun `a failed refresh keeps the cached snapshot and shows no error state`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            val store = harness.activeSpaceStore
-            harness.snapshotCache.save(Fixtures.snapshot("a", "cached"), origin, userId, "a")
-            harness.api.onSnapshot = { throw ApiError.Http(500, "服务器内部错误") }
+    fun `a failed refresh keeps the cached snapshot and shows no error state`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        val store = harness.activeSpaceStore
+        harness.snapshotCache.save(Fixtures.snapshot("a", "cached"), origin, userId, "a")
+        harness.api.onSnapshot = { throw ApiError.Http(500, "服务器内部错误") }
 
-            store.activateSpace(slug = "a", userId = userId)
+        store.activateSpace(slug = "a", userId = userId)
 
-            assertEquals("cached", store.state.value.snapshot?.space?.name)
-            assertNull(store.state.value.loadError)
-            assertEquals(AppMessage.Plain("服务器内部错误"), harness.messages.single())
-        }
+        assertEquals("cached", store.state.value.snapshot?.space?.name)
+        assertNull(store.state.value.loadError)
+        assertEquals(AppMessage.Plain("服务器内部错误"), harness.messages.single())
+    }
 
     @Test
     fun `losing access to the active space switches to another one and tells the session`() =

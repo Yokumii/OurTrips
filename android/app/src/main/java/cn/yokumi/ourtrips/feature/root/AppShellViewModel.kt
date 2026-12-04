@@ -15,6 +15,7 @@ import cn.yokumi.ourtrips.core.state.SessionEvent
 import cn.yokumi.ourtrips.core.state.SessionManager
 import cn.yokumi.ourtrips.core.state.SessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** "受邀加入"确认层的展示状态，对应 iOS InviteArrivalSheet 的加载/预览/错误三态。 */
 data class InvitePreviewUiState(

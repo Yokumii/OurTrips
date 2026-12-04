@@ -4,6 +4,7 @@ package cn.yokumi.ourtrips.core.data.cache
 
 import cn.yokumi.ourtrips.core.network.OurTripsJson
 import cn.yokumi.ourtrips.core.testing.Fixtures
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -15,7 +16,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class SnapshotCacheTest {
 
@@ -81,17 +81,18 @@ class SnapshotCacheTest {
     }
 
     @Test
-    fun `saving leaves no temporary files behind and overwrites older snapshots`() = runTest(UnconfinedTestDispatcher()) {
-        val directory = tempDir.newFolder()
-        val cache = SnapshotCache(directory, json, UnconfinedTestDispatcher(testScheduler))
+    fun `saving leaves no temporary files behind and overwrites older snapshots`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val directory = tempDir.newFolder()
+            val cache = SnapshotCache(directory, json, UnconfinedTestDispatcher(testScheduler))
 
-        cache.save(Fixtures.snapshot("a", "old"), origin, userId, "a")
-        cache.save(Fixtures.snapshot("a", "new"), origin, userId, "a")
+            cache.save(Fixtures.snapshot("a", "old"), origin, userId, "a")
+            cache.save(Fixtures.snapshot("a", "new"), origin, userId, "a")
 
-        assertEquals("new", cache.load(origin, userId, "a")?.space?.name)
-        val files = directory.walkTopDown().filter(File::isFile).map { it.name }.toList()
-        assertEquals(1, files.size)
-        assertTrue(files.single().endsWith(".json"))
-        assertFalse(files.single().endsWith(".tmp"))
-    }
+            assertEquals("new", cache.load(origin, userId, "a")?.space?.name)
+            val files = directory.walkTopDown().filter(File::isFile).map { it.name }.toList()
+            assertEquals(1, files.size)
+            assertTrue(files.single().endsWith(".json"))
+            assertFalse(files.single().endsWith(".tmp"))
+        }
 }

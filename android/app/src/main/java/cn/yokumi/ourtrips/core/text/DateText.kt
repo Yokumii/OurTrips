@@ -22,11 +22,7 @@ object DateText {
     private fun isChinese(locale: Locale): Boolean = locale.language == "zh"
 
     /** `2026-05-02` → 「5 月 2 日」；[includeYear] 时带年份。 */
-    fun formatDate(
-        dateKey: String,
-        includeYear: Boolean = false,
-        locale: Locale = Locale.getDefault(),
-    ): String {
+    fun formatDate(dateKey: String, includeYear: Boolean = false, locale: Locale = Locale.getDefault()): String {
         val parts = dateKey.split("-").mapNotNull { it.toIntOrNull() }
         if (parts.size != 3) return dateKey
         return if (isChinese(locale)) {
@@ -38,11 +34,7 @@ object DateText {
     }
 
     /** 日期区间：同年同月 / 同年 / 跨年各有中文格式（与 iOS formatDateRangeZh 分支一致）。 */
-    fun formatDateRange(
-        startDate: String,
-        endDate: String,
-        locale: Locale = Locale.getDefault(),
-    ): String {
+    fun formatDateRange(startDate: String, endDate: String, locale: Locale = Locale.getDefault()): String {
         val s = startDate.split("-").mapNotNull { it.toIntOrNull() }
         val e = endDate.split("-").mapNotNull { it.toIntOrNull() }
         if (s.size != 3) return startDate

@@ -16,12 +16,12 @@ import cn.yokumi.ourtrips.core.state.SessionManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import java.io.File
 
 /**
  * 状态层的测试夹具：网络、令牌存储和"上次打开的空间"记录用内存替身
@@ -29,11 +29,7 @@ import java.io.File
  * 磁盘缓存、数据仓库和两个状态持有者都用真实实现，测到的是它们实际的协作逻辑。
  * [messages]、[events] 与 [sessionEvents] 记录夹具创建之后收到的全部提示与事件。
  */
-class StateTestHarness(
-    scope: TestScope,
-    cacheDirectory: File,
-    dispatcher: CoroutineDispatcher,
-) {
+class StateTestHarness(scope: TestScope, cacheDirectory: File, dispatcher: CoroutineDispatcher) {
     val api = FakeApiClient()
     val sessionStore = FakeSessionStore()
     val lastSpaceStore = FakeLastSpaceStore()
@@ -90,5 +86,8 @@ class StateTestHarness(
 }
 
 /** 在当前测试调度器上创建夹具；配合 `runTest(UnconfinedTestDispatcher())` 使用，协程会立即执行。 */
-fun TestScope.stateHarness(cacheDirectory: File): StateTestHarness =
-    StateTestHarness(scope = this, cacheDirectory = cacheDirectory, dispatcher = UnconfinedTestDispatcher(testScheduler))
+fun TestScope.stateHarness(cacheDirectory: File): StateTestHarness = StateTestHarness(
+    scope = this,
+    cacheDirectory = cacheDirectory,
+    dispatcher = UnconfinedTestDispatcher(testScheduler),
+)

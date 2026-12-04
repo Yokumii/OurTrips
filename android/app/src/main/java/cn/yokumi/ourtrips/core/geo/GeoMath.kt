@@ -1,7 +1,7 @@
 package cn.yokumi.ourtrips.core.geo
 
-import cn.yokumi.ourtrips.core.model.RouteSegment
 import cn.yokumi.ourtrips.core.model.RouteMode
+import cn.yokumi.ourtrips.core.model.RouteSegment
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos

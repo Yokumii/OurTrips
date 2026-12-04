@@ -69,11 +69,7 @@ internal fun DayCapsule(dateKey: String) {
 
 /** 靠右展示的时刻聊天气泡。 */
 @Composable
-internal fun MomentBubble(
-    moment: MomentDTO,
-    place: PlaceDTO?,
-    isOrganization: Boolean,
-) {
+internal fun MomentBubble(moment: MomentDTO, place: PlaceDTO?, isOrganization: Boolean) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.width(30.dp))
         Surface(

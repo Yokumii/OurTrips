@@ -2,9 +2,9 @@
 
 package cn.yokumi.ourtrips.core.state
 
-import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.deeplink.AppDeepLink
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.stateHarness
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

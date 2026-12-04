@@ -10,6 +10,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpHeaders
+import java.io.File
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -18,10 +22,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.security.MessageDigest
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * 带认证的媒体加载器，移植自 iOS 的 AuthenticatedImageLoader：
@@ -127,71 +127,70 @@ class AuthenticatedMediaLoader @Inject constructor(
         }
     }
 
-    private suspend fun loadUncached(path: String, mimeTypeHint: String?): MediaPayload? =
-        withContext(io) {
-            val dir = namespaceDirectory(origin = origin, userId = userId, spaceSlug = spaceSlug)
-            val fileName = hashed(path)
-            val dataFile = File(dir, fileName)
-            val svgFile = File(dir, "$fileName.svg")
+    private suspend fun loadUncached(path: String, mimeTypeHint: String?): MediaPayload? = withContext(io) {
+        val dir = namespaceDirectory(origin = origin, userId = userId, spaceSlug = spaceSlug)
+        val fileName = hashed(path)
+        val dataFile = File(dir, fileName)
+        val svgFile = File(dir, "$fileName.svg")
 
-            // 磁盘命中（SVG 先查，同一内容不会同时以两种形式落盘）。
-            runCatching { svgFile.readText() }.getOrNull()?.let { return@withContext MediaPayload.Svg(it) }
-            runCatching { dataFile.readBytes() }
-                .getOrNull()
-                ?.let { bytes -> decodeBitmap(bytes)?.let { return@withContext MediaPayload.Image(it) } }
+        // 磁盘命中（SVG 先查，同一内容不会同时以两种形式落盘）。
+        runCatching { svgFile.readText() }.getOrNull()?.let { return@withContext MediaPayload.Svg(it) }
+        runCatching { dataFile.readBytes() }
+            .getOrNull()
+            ?.let { bytes -> decodeBitmap(bytes)?.let { return@withContext MediaPayload.Image(it) } }
 
-            val url = resolveUrl(path) ?: return@withContext null
-            val token = bearerToken
-            val download = try {
-                client.prepareGet(url) {
-                    if (!token.isNullOrEmpty()) header(HttpHeaders.Authorization, "Bearer $token")
-                }.execute { response ->
-                    when {
-                        response.status.value == 401 -> {
-                            // 只在"发出去的令牌仍是当前令牌"时通知会话失效。
-                            if (!token.isNullOrEmpty() && token == bearerToken) {
-                                unauthorizedHandler?.invoke()
-                            }
-                            null
+        val url = resolveUrl(path) ?: return@withContext null
+        val token = bearerToken
+        val download = try {
+            client.prepareGet(url) {
+                if (!token.isNullOrEmpty()) header(HttpHeaders.Authorization, "Bearer $token")
+            }.execute { response ->
+                when {
+                    response.status.value == 401 -> {
+                        // 只在"发出去的令牌仍是当前令牌"时通知会话失效。
+                        if (!token.isNullOrEmpty() && token == bearerToken) {
+                            unauthorizedHandler?.invoke()
                         }
+                        null
+                    }
 
-                        response.status.value !in 200..299 -> null
+                    response.status.value !in 200..299 -> null
 
-                        else -> {
-                            val bytes = response.bodyAsBytes()
-                            val contentType = response.headers[HttpHeaders.ContentType]?.lowercase().orEmpty()
-                            val looksSvg = contentType.contains("svg") ||
-                                mimeTypeHint?.lowercase()?.contains("svg") == true ||
-                                String(bytes.take(200).toByteArray()).contains("<svg")
-                            dir.mkdirs()
-                            if (looksSvg) {
-                                val markup = String(bytes)
-                                runCatching { svgFile.writeText(markup) }
-                                Download.SvgText(markup)
-                            } else {
-                                runCatching { dataFile.writeBytes(bytes) }
-                                Download.BitmapBytes(bytes)
-                            }
+                    else -> {
+                        val bytes = response.bodyAsBytes()
+                        val contentType = response.headers[HttpHeaders.ContentType]?.lowercase().orEmpty()
+                        val looksSvg = contentType.contains("svg") ||
+                            mimeTypeHint?.lowercase()?.contains("svg") == true ||
+                            String(bytes.take(200).toByteArray()).contains("<svg")
+                        dir.mkdirs()
+                        if (looksSvg) {
+                            val markup = String(bytes)
+                            runCatching { svgFile.writeText(markup) }
+                            Download.SvgText(markup)
+                        } else {
+                            runCatching { dataFile.writeBytes(bytes) }
+                            Download.BitmapBytes(bytes)
                         }
                     }
                 }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                null
             }
-
-            val payload = when (download) {
-                is Download.SvgText -> MediaPayload.Svg(download.markup)
-                is Download.BitmapBytes -> decodeBitmap(download.bytes)?.let { MediaPayload.Image(it) }
-                null -> null
-            }
-            if (payload == null && download != null) {
-                // 下载成功但解码失败：清掉刚写的缓存文件，避免永久占用。
-                runCatching { dataFile.delete() }
-            }
-            payload
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
         }
+
+        val payload = when (download) {
+            is Download.SvgText -> MediaPayload.Svg(download.markup)
+            is Download.BitmapBytes -> decodeBitmap(download.bytes)?.let { MediaPayload.Image(it) }
+            null -> null
+        }
+        if (payload == null && download != null) {
+            // 下载成功但解码失败：清掉刚写的缓存文件，避免永久占用。
+            runCatching { dataFile.delete() }
+        }
+        payload
+    }
 
     // 下载结果的中转：SVG 是 markup，其余是原始字节。
     private sealed interface Download {
@@ -214,8 +213,7 @@ class AuthenticatedMediaLoader @Inject constructor(
         return "$origin$suffix"
     }
 
-    private fun userDirectory(origin: String, userId: String): File =
-        File(baseDirectory, hashed("$origin::$userId"))
+    private fun userDirectory(origin: String, userId: String): File = File(baseDirectory, hashed("$origin::$userId"))
 
     private fun namespaceDirectory(origin: String, userId: String, spaceSlug: String): File =
         File(userDirectory(origin = origin, userId = userId), hashed(spaceSlug))

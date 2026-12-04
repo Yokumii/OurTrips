@@ -4,9 +4,9 @@ import android.app.Application
 import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.state.SessionManager
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** 应用入口，Hilt 的依赖图以它为根生成。 */
 @HiltAndroidApp

@@ -9,10 +9,10 @@ import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.state.SessionManager
 import cn.yokumi.ourtrips.core.state.SessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * 根界面的状态来源：把会话与当前空间的状态原样交给界面层收集，

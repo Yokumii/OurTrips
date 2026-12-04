@@ -27,7 +27,7 @@
     "check:deps": "node ./scripts/check-dependencies.mjs",
     "check:deps:ci": "node ./scripts/check-dependencies.mjs --mode=ci",
     "check:deps:commit": "node ./scripts/check-dependencies.mjs --mode=commit",
-    "check:ci": "pnpm lint && pnpm typecheck && pnpm check:tokens && pnpm check:ios && pnpm test && pnpm check:deps:ci && pnpm build",
+    "check:ci": "pnpm lint && pnpm typecheck && pnpm check:tokens && pnpm check:ios && pnpm check:android && pnpm test && pnpm check:deps:ci && pnpm build",
     "db:migrate:local": "wrangler d1 migrations apply ourtrips-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply ourtrips-db --remote",
     "deploy": "pnpm build && wrangler deploy",

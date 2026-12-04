@@ -46,10 +46,7 @@ class OurTripsRootTest {
     }
 
     @Composable
-    private fun fakeMainShellContent(
-        session: SessionState,
-        space: ActiveSpaceState = ActiveSpaceState(),
-    ) {
+    private fun fakeMainShellContent(session: SessionState, space: ActiveSpaceState = ActiveSpaceState()) {
         MainShell(
             session = session,
             space = space,

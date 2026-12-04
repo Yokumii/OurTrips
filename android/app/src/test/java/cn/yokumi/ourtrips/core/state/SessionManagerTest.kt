@@ -10,8 +10,8 @@ import cn.yokumi.ourtrips.core.model.AuthSessionResponse
 import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.stateHarness
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,47 +29,45 @@ class SessionManagerTest {
     private val origin = Fixtures.origin
 
     @Test
-    fun `boot restores the session and reopens the space used last`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            harness.saveTokenLocally("t1")
-            harness.api.onMe = {
-                AuthMeResponse(
-                    user = Fixtures.user(),
-                    spaces = listOf(Fixtures.space("a"), Fixtures.space("b")),
-                    allowRegistration = false,
-                    hasGlobalMapboxToken = true,
-                )
-            }
-            harness.lastSpaceStore.set(origin = origin, userId = userId, slug = "b")
-
-            harness.sessionManager.boot()
-
-            val session = harness.sessionManager.state.value
-            assertFalse(session.isBooting)
-            assertTrue(session.isAuthenticated)
-            assertEquals(userId, session.user?.id)
-            assertEquals(listOf("a", "b"), session.spaces.map { it.slug })
-            assertFalse(session.allowRegistration)
-            assertTrue(session.hasGlobalMapboxToken)
-            assertEquals("t1", harness.api.token)
-            assertEquals("b", harness.activeSpaceStore.state.value.slug)
-            assertEquals("b", harness.activeSpaceStore.state.value.snapshot?.space?.slug)
+    fun `boot restores the session and reopens the space used last`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        harness.saveTokenLocally("t1")
+        harness.api.onMe = {
+            AuthMeResponse(
+                user = Fixtures.user(),
+                spaces = listOf(Fixtures.space("a"), Fixtures.space("b")),
+                allowRegistration = false,
+                hasGlobalMapboxToken = true,
+            )
         }
+        harness.lastSpaceStore.set(origin = origin, userId = userId, slug = "b")
+
+        harness.sessionManager.boot()
+
+        val session = harness.sessionManager.state.value
+        assertFalse(session.isBooting)
+        assertTrue(session.isAuthenticated)
+        assertEquals(userId, session.user?.id)
+        assertEquals(listOf("a", "b"), session.spaces.map { it.slug })
+        assertFalse(session.allowRegistration)
+        assertTrue(session.hasGlobalMapboxToken)
+        assertEquals("t1", harness.api.token)
+        assertEquals("b", harness.activeSpaceStore.state.value.slug)
+        assertEquals("b", harness.activeSpaceStore.state.value.snapshot?.space?.slug)
+    }
 
     @Test
-    fun `boot falls back to the first space when the last one is unknown`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            harness.api.onMe = {
-                AuthMeResponse(user = Fixtures.user(), spaces = listOf(Fixtures.space("a"), Fixtures.space("b")))
-            }
-            harness.lastSpaceStore.set(origin = origin, userId = userId, slug = "deleted-space")
-
-            harness.sessionManager.boot()
-
-            assertEquals("a", harness.activeSpaceStore.state.value.slug)
+    fun `boot falls back to the first space when the last one is unknown`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        harness.api.onMe = {
+            AuthMeResponse(user = Fixtures.user(), spaces = listOf(Fixtures.space("a"), Fixtures.space("b")))
         }
+        harness.lastSpaceStore.set(origin = origin, userId = userId, slug = "deleted-space")
+
+        harness.sessionManager.boot()
+
+        assertEquals("a", harness.activeSpaceStore.state.value.slug)
+    }
 
     @Test
     fun `an expired local token is discarded`() = runTest(UnconfinedTestDispatcher()) {
@@ -116,46 +114,49 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `registering with an invite opens the space that was joined`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            harness.api.onRegister = {
-                AuthSessionResponse(
-                    user = Fixtures.user(),
-                    spaces = listOf(Fixtures.space("personal"), Fixtures.space("team")),
-                    defaultSpaceSlug = "team",
-                    token = "t3",
-                )
-            }
-
-            harness.sessionManager.register(email = "user@example.com", name = "U", password = "pw", inviteCode = "ABCD2345")
-
-            assertEquals("team", harness.activeSpaceStore.state.value.slug)
-            assertEquals("t3", harness.sessionStore.tokens[origin])
+    fun `registering with an invite opens the space that was joined`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        harness.api.onRegister = {
+            AuthSessionResponse(
+                user = Fixtures.user(),
+                spaces = listOf(Fixtures.space("personal"), Fixtures.space("team")),
+                defaultSpaceSlug = "team",
+                token = "t3",
+            )
         }
+
+        harness.sessionManager.register(
+            email = "user@example.com",
+            name = "U",
+            password = "pw",
+            inviteCode = "ABCD2345",
+        )
+
+        assertEquals("team", harness.activeSpaceStore.state.value.slug)
+        assertEquals("t3", harness.sessionStore.tokens[origin])
+    }
 
     @Test
-    fun `a late unauthorized response logs out without calling the server`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val harness = stateHarness(tempDir.newFolder())
-            harness.api.onMe = {
-                AuthMeResponse(user = Fixtures.user(), spaces = listOf(Fixtures.space("a")))
-            }
-            harness.sessionManager.boot()
-            harness.snapshotCache.save(Fixtures.snapshot("a"), origin, userId, "a")
-            harness.api.onSnapshot = { throw ApiError.Http(401, null) }
-
-            harness.activeSpaceStore.refresh()
-
-            assertFalse(harness.sessionManager.state.value.isAuthenticated)
-            assertTrue(harness.sessionStore.tokens.isEmpty())
-            assertNull(harness.api.token)
-            assertFalse(harness.api.calls.contains("logout"))
-            assertNull(harness.snapshotCache.load(origin, userId, "a"))
-            assertEquals(ActiveSpaceState(), harness.activeSpaceStore.state.value)
-            val toast = harness.messages.single() as AppMessage.Resource
-            assertEquals(R.string.toast_session_expired, toast.id)
+    fun `a late unauthorized response logs out without calling the server`() = runTest(UnconfinedTestDispatcher()) {
+        val harness = stateHarness(tempDir.newFolder())
+        harness.api.onMe = {
+            AuthMeResponse(user = Fixtures.user(), spaces = listOf(Fixtures.space("a")))
         }
+        harness.sessionManager.boot()
+        harness.snapshotCache.save(Fixtures.snapshot("a"), origin, userId, "a")
+        harness.api.onSnapshot = { throw ApiError.Http(401, null) }
+
+        harness.activeSpaceStore.refresh()
+
+        assertFalse(harness.sessionManager.state.value.isAuthenticated)
+        assertTrue(harness.sessionStore.tokens.isEmpty())
+        assertNull(harness.api.token)
+        assertFalse(harness.api.calls.contains("logout"))
+        assertNull(harness.snapshotCache.load(origin, userId, "a"))
+        assertEquals(ActiveSpaceState(), harness.activeSpaceStore.state.value)
+        val toast = harness.messages.single() as AppMessage.Resource
+        assertEquals(R.string.toast_session_expired, toast.id)
+    }
 
     @Test
     fun `an unauthorized callback from the api client also logs out`() = runTest(UnconfinedTestDispatcher()) {

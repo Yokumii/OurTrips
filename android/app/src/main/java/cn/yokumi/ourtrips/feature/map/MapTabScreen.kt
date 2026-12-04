@@ -250,11 +250,7 @@ internal fun MapTabScreen(
 }
 
 @Composable
-private fun FloatingMapButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
+private fun FloatingMapButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -271,12 +267,7 @@ private fun FloatingMapButton(
 }
 
 @Composable
-private fun YearChip(
-    label: String,
-    colorDot: Color?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun YearChip(label: String, colorDot: Color?, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -342,11 +333,7 @@ private fun FogStatsRow(fogResult: FogOfWarResult) {
 }
 
 @Composable
-private fun SettingRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
+private fun SettingRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),

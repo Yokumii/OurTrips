@@ -24,10 +24,7 @@ internal sealed interface TimelineItem {
 }
 
 /** 旅程时间线按日分组。 */
-internal data class TimelineDay(
-    val dateKey: String,
-    val items: List<TimelineItem>,
-)
+internal data class TimelineDay(val dateKey: String, val items: List<TimelineItem>)
 
 /** 旅程详情页的派生展示数据（由稳定快照输入一次性计算并记忆）。 */
 internal data class TripDetailTimeline(
@@ -44,13 +41,12 @@ internal object TripTimeline {
     private const val COLLAGE_LIMIT = 6
 
     /** 归属于 [trip] 的账单：显式绑定该旅程，或未绑定任何旅程且日期落在旅程起止区间内。 */
-    fun billsForTrip(trip: TripDTO, allBills: List<BillDTO>): List<BillDTO> =
-        allBills
-            .filter { bill ->
-                bill.tripId == trip.id ||
-                    (bill.tripId == null && bill.dateKey >= trip.startDate && bill.dateKey <= trip.endDate)
-            }
-            .sortedBy { it.occurredAt }
+    fun billsForTrip(trip: TripDTO, allBills: List<BillDTO>): List<BillDTO> = allBills
+        .filter { bill ->
+            bill.tripId == trip.id ||
+                (bill.tripId == null && bill.dateKey >= trip.startDate && bill.dateKey <= trip.endDate)
+        }
+        .sortedBy { it.occurredAt }
 
     /** 按 `dateKey` 合并时刻与账单，日内按 `occurredAt` 稳定排序（同时间戳时刻在前），日期升序。 */
     fun groupDays(moments: List<MomentDTO>, bills: List<BillDTO>): List<TimelineDay> {
@@ -67,11 +63,7 @@ internal object TripTimeline {
     }
 
     /** 基于快照索引与全部账单构建旅程详情所需的全部派生集合。 */
-    fun build(
-        trip: TripDTO,
-        momentsById: Map<String, MomentDTO>,
-        allBills: List<BillDTO>,
-    ): TripDetailTimeline {
+    fun build(trip: TripDTO, momentsById: Map<String, MomentDTO>, allBills: List<BillDTO>): TripDetailTimeline {
         val moments = trip.momentIds.mapNotNull { momentsById[it] }.sortedBy { it.occurredAt }
         val bills = billsForTrip(trip, allBills)
         val collage = moments.flatMap { it.media }.take(COLLAGE_LIMIT)

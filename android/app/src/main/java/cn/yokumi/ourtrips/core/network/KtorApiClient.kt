@@ -24,16 +24,13 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
 
 /** 基于 Ktor 的 [ApiClient] 实现。 */
-class KtorApiClient @Inject constructor(
-    private val client: HttpClient,
-    private val json: Json,
-) : ApiClient {
+class KtorApiClient @Inject constructor(private val client: HttpClient, private val json: Json) : ApiClient {
 
     @Volatile
     private var bearerToken: String? = null
@@ -49,17 +46,15 @@ class KtorApiClient @Inject constructor(
         unauthorizedHandler = handler
     }
 
-    override suspend fun me(): AuthMeResponse =
-        request(HttpMethod.Get, "/api/auth/me", notifyUnauthorized = false)
+    override suspend fun me(): AuthMeResponse = request(HttpMethod.Get, "/api/auth/me", notifyUnauthorized = false)
 
-    override suspend fun login(email: String, password: String): AuthSessionResponse =
-        request(
-            method = HttpMethod.Post,
-            path = "/api/auth/login",
-            body = json.encodeToString(LoginRequest(email, password)),
-            extraHeaders = mapOf("X-Auth-Mode" to "bearer"),
-            notifyUnauthorized = false,
-        )
+    override suspend fun login(email: String, password: String): AuthSessionResponse = request(
+        method = HttpMethod.Post,
+        path = "/api/auth/login",
+        body = json.encodeToString(LoginRequest(email, password)),
+        extraHeaders = mapOf("X-Auth-Mode" to "bearer"),
+        notifyUnauthorized = false,
+    )
 
     override suspend fun register(
         email: String,

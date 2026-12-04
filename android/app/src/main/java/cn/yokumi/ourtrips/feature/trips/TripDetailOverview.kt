@@ -34,10 +34,7 @@ import cn.yokumi.ourtrips.core.text.CurrencyText
 
 /** 照片网格：1 张 4:3，2 张双列，3 张及以上 58/42 拼图并叠加 +N（对齐 iOS MomentPhotoGrid）。 */
 @Composable
-internal fun MediaGrid(
-    media: List<MediaDTO>,
-    modifier: Modifier = Modifier,
-) {
+internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(12.dp)
     when (media.size) {
         1 -> {
@@ -52,6 +49,7 @@ internal fun MediaGrid(
                     .background(MaterialTheme.colorScheme.surfaceVariant, shape),
             )
         }
+
         2 -> {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -70,6 +68,7 @@ internal fun MediaGrid(
                 }
             }
         }
+
         else -> {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -136,11 +135,7 @@ internal fun MediaGrid(
 
 /** 指标条：天数(+地点)、时刻(+照片)、里程(+驾车)、花销（按需出现）。 */
 @Composable
-internal fun MetricsGrid(
-    trip: TripDTO,
-    momentsCount: Int,
-    spending: List<SpendingTotal>,
-) {
+internal fun MetricsGrid(trip: TripDTO, momentsCount: Int, spending: List<SpendingTotal>) {
     val items = buildList {
         add(
             Triple(

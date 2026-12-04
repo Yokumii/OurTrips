@@ -14,23 +14,20 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.net.ConnectException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.ConnectException
 
 class KtorApiClientTest {
 
     private val json = OurTripsJson.default
     private val requests = mutableListOf<HttpRequestData>()
 
-    private fun MockRequestHandleScope.jsonResponse(
-        body: String,
-        status: HttpStatusCode = HttpStatusCode.OK,
-    ) = respond(
+    private fun MockRequestHandleScope.jsonResponse(body: String, status: HttpStatusCode = HttpStatusCode.OK) = respond(
         body.encodeToByteArray(),
         status,
         headersOf(HttpHeaders.ContentType, listOf(ContentType.Application.Json.toString())),
@@ -43,10 +40,12 @@ class KtorApiClientTest {
     private fun apiClient(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): KtorApiClient = KtorApiClient(
-        HttpClient(MockEngine { request ->
-            requests += request
-            handler(request)
-        }),
+        HttpClient(
+            MockEngine { request ->
+                requests += request
+                handler(request)
+            },
+        ),
         json,
     )
 
@@ -61,13 +60,14 @@ class KtorApiClientTest {
     }
 
     // 取出字符串资源消息的格式化参数。
-    private fun messageArgs(error: ApiError): List<Any> =
-        (error.userMessage as AppMessage.Resource).args.toList()
+    private fun messageArgs(error: ApiError): List<Any> = (error.userMessage as AppMessage.Resource).args.toList()
 
     @Test
     fun `sends the bearer token and the request goes to the configured origin`() = runTest {
         val api = apiClient {
-            jsonResponse("""{"user":null,"spaces":[],"allowRegistration":true,"hasUsers":false,"hasGlobalMapboxToken":false}""")
+            jsonResponse(
+                """{"user":null,"spaces":[],"allowRegistration":true,"hasUsers":false,"hasGlobalMapboxToken":false}""",
+            )
         }
         api.setToken("t1")
 
@@ -111,7 +111,9 @@ class KtorApiClientTest {
     @Test
     fun `register omits a missing invite code`() = runTest {
         val api = apiClient {
-            jsonResponse("""{"user":{"id":"u1","email":"a@b.c","name":"A","avatarColor":"#000000","createdAt":"2026-01-01"},"spaces":[]}""")
+            jsonResponse(
+                """{"user":{"id":"u1","email":"a@b.c","name":"A","avatarColor":"#000000","createdAt":"2026-01-01"},"spaces":[]}""",
+            )
         }
 
         api.register(email = "a@b.c", name = "A", password = "pw", inviteCode = null)
@@ -208,7 +210,9 @@ class KtorApiClientTest {
     @Test
     fun `invite codes are trimmed and uppercased`() = runTest {
         val api = apiClient {
-            jsonResponse("""{"code":"ABCD2345","role":"member","spaceName":"团队","spaceSlug":"team","spaceDescription":""}""")
+            jsonResponse(
+                """{"code":"ABCD2345","role":"member","spaceName":"团队","spaceSlug":"team","spaceDescription":""}""",
+            )
         }
 
         val preview = api.previewInvite("  abcd2345 ")

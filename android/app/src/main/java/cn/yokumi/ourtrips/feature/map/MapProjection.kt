@@ -13,11 +13,7 @@ data class MapBounds(val west: Double, val east: Double, val south: Double, val 
 data class ScreenPoint(val x: Float, val y: Float)
 
 /** 视图变换：基础投影之上叠加捏合缩放与平移。 */
-data class MapTransform(
-    val scale: Float = 1f,
-    val offsetX: Float = 0f,
-    val offsetY: Float = 0f,
-)
+data class MapTransform(val scale: Float = 1f, val offsetX: Float = 0f, val offsetY: Float = 0f)
 
 /** 地图投影与相机让位所需的像素边距（由界面层按 `LocalDensity` 从 dp 换算后传入）。 */
 data class MapViewportPadding(

@@ -9,6 +9,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpHeaders
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -17,10 +21,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * 从邮箱地址解析 QQ 头像地址（当前仅支持数字 QQ 邮箱），与 iOS 的 AvatarResolver 一致；
@@ -29,10 +29,9 @@ import javax.inject.Singleton
 object AvatarResolver {
     private val qqEmailRegex = Regex("""^([1-9]\d{4,10})@qq\.com$""", RegexOption.IGNORE_CASE)
 
-    fun qqNumber(email: String?): String? =
-        email?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { qqEmailRegex.matchEntire(it)?.groupValues?.get(1) }
+    fun qqNumber(email: String?): String? = email?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { qqEmailRegex.matchEntire(it)?.groupValues?.get(1) }
 
     fun qqAvatarUrl(email: String?, size: Int = 640): String? =
         qqNumber(email)?.let { "https://q1.qlogo.cn/g?b=qq&nk=$it&s=$size" }
@@ -129,6 +128,5 @@ class AvatarMediaLoader @Inject constructor(
         }
     }
 
-    private fun diskFile(qq: String): File =
-        File(baseDirectory, "qq-$qq.img")
+    private fun diskFile(qq: String): File = File(baseDirectory, "qq-$qq.img")
 }

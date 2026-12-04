@@ -7,12 +7,14 @@ import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
+import cn.yokumi.ourtrips.core.deeplink.AppDeepLink
+import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiError
-import cn.yokumi.ourtrips.core.deeplink.AppDeepLink
-import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,8 +25,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
 
 data class SessionState(
     val isBooting: Boolean = true,
@@ -84,6 +84,7 @@ class SessionManager @Inject constructor(
             activeSpaceStore.events.collect { event ->
                 when (event) {
                     ActiveSpaceEvent.Unauthorized -> handleUnauthorizedSession()
+
                     is ActiveSpaceEvent.SpaceMetadataChanged -> _state.update { current ->
                         current.copy(
                             spaces = current.spaces.map { space ->
@@ -91,6 +92,7 @@ class SessionManager @Inject constructor(
                             },
                         )
                     }
+
                     is ActiveSpaceEvent.SpacesReplaced -> _state.update { current ->
                         current.copy(spaces = event.spaces)
                     }

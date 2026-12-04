@@ -45,11 +45,7 @@ import cn.yokumi.ourtrips.core.model.UserDTO
  * iOS 菜单里的"创建新旅程/记一笔花销/空间与账号设置"随对应功能迁移后再加入。
  */
 @Composable
-internal fun UserAvatarMenu(
-    user: UserDTO,
-    onLogout: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun UserAvatarMenu(user: UserDTO, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -92,12 +88,7 @@ internal fun UserAvatarMenu(
 
 /** 圆形头像徽章：QQ 头像优先，否则账号主题色圆底压首字母；名字为空时显示问号。 */
 @Composable
-private fun AvatarBadge(
-    name: String,
-    email: String,
-    avatarColorHex: String,
-    onClick: () -> Unit,
-) {
+private fun AvatarBadge(name: String, email: String, avatarColorHex: String, onClick: () -> Unit) {
     val openDescription = stringResource(R.string.user_menu_open)
     val avatarLoader = rememberAvatarMediaLoader()
     var avatar by remember(email) { mutableStateOf<ImageBitmap?>(null) }

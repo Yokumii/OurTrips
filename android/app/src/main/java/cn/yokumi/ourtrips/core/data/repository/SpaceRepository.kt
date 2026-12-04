@@ -10,10 +10,7 @@ import javax.inject.Singleton
 
 /** 空间列表与空间快照的数据访问，并负责快照的磁盘缓存。 */
 @Singleton
-class SpaceRepository @Inject constructor(
-    private val api: ApiClient,
-    private val snapshotCache: SnapshotCache,
-) {
+class SpaceRepository @Inject constructor(private val api: ApiClient, private val snapshotCache: SnapshotCache) {
     private val origin: String
         get() = ServerConfig.currentOrigin
 
@@ -27,8 +24,7 @@ class SpaceRepository @Inject constructor(
     suspend fun cacheSnapshot(snapshot: SpaceSnapshotDTO, userId: String, slug: String) =
         snapshotCache.save(snapshot, origin, userId, slug)
 
-    suspend fun removeCachedSpace(userId: String, slug: String) =
-        snapshotCache.removeSpace(origin, userId, slug)
+    suspend fun removeCachedSpace(userId: String, slug: String) = snapshotCache.removeSpace(origin, userId, slug)
 
     suspend fun clearUserCache(userId: String) = snapshotCache.clearUser(origin, userId)
 }

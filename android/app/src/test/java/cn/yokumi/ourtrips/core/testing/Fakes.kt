@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.update
 /** 测试用的最小数据，字段取值不影响被测逻辑。 */
 object Fixtures {
     val origin: String = ServerConfig.currentOrigin
-    const val userId = "usr_test"
+    val userId: String = "usr_test"
 
     fun user(id: String = userId): UserDTO = UserDTO(
         id = id,

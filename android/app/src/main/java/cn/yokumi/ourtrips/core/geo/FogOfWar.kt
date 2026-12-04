@@ -117,12 +117,7 @@ object FogOfWar {
         return inside
     }
 
-    private fun segmentDistance(
-        px: Double,
-        py: Double,
-        a: Pair<Double, Double>,
-        b: Pair<Double, Double>,
-    ): Double {
+    private fun segmentDistance(px: Double, py: Double, a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
         val dx = b.first - a.first
         val dy = b.second - a.second
         val lenSq = dx * dx + dy * dy

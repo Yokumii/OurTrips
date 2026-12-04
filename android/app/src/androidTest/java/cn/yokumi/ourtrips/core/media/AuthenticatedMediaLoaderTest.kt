@@ -10,8 +10,11 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,9 +23,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 认证媒体加载器的设备端测试（需要 BitmapFactory 与真实文件系统）：
@@ -54,14 +54,16 @@ class AuthenticatedMediaLoaderTest {
 
     private fun newLoader(): AuthenticatedMediaLoader {
         val dispatcher = UnconfinedTestDispatcher()
-        val client = HttpClient(MockEngine { _ ->
-            requestCount.incrementAndGet()
-            respond(
-                pngBytes,
-                HttpStatusCode.OK,
-                headersOf(HttpHeaders.ContentType, listOf("image/png")),
-            )
-        })
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                respond(
+                    pngBytes,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, listOf("image/png")),
+                )
+            },
+        )
         return AuthenticatedMediaLoader(
             baseDirectory = baseDirectory,
             client = client,
@@ -130,10 +132,12 @@ class AuthenticatedMediaLoaderTest {
     @Test
     fun unauthorizedResponsesNotifyTheHandlerOnlyWhenTokenIsCurrent() = runBlocking {
         val dispatcher = UnconfinedTestDispatcher()
-        val client = HttpClient(MockEngine { _ ->
-            requestCount.incrementAndGet()
-            respond(ByteArray(0), HttpStatusCode.Unauthorized)
-        })
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                respond(ByteArray(0), HttpStatusCode.Unauthorized)
+            },
+        )
         val loader = AuthenticatedMediaLoader(
             baseDirectory = baseDirectory,
             client = client,
@@ -157,14 +161,16 @@ class AuthenticatedMediaLoaderTest {
     fun svgPayloadsAreDetectedFromContentTypeAndCachedAsMarkup() = runBlocking {
         val dispatcher = UnconfinedTestDispatcher()
         val svgMarkup = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"></svg>"
-        val client = HttpClient(MockEngine { _ ->
-            requestCount.incrementAndGet()
-            respond(
-                svgMarkup.toByteArray(),
-                HttpStatusCode.OK,
-                headersOf(HttpHeaders.ContentType, listOf("image/svg+xml")),
-            )
-        })
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                respond(
+                    svgMarkup.toByteArray(),
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, listOf("image/svg+xml")),
+                )
+            },
+        )
         val loader = AuthenticatedMediaLoader(
             baseDirectory = baseDirectory,
             client = client,

@@ -1,5 +1,7 @@
 package cn.yokumi.ourtrips.core.geo
 
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -7,8 +9,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
 
 /** 城市边界缓存仓库：验证注入调度器、并发首调仅解析一次与异常回退。 */
 class CityRegionsStoreTest {

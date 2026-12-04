@@ -6,11 +6,7 @@ import cn.yokumi.ourtrips.core.model.TripDTO
 object TripsFilter {
 
     /** 按选中年份（旅程区间覆盖该年）与搜索词（标题/简介大小写不敏感）过滤。 */
-    fun filter(
-        trips: List<TripDTO>,
-        selectedYear: Int?,
-        query: String,
-    ): List<TripDTO> {
+    fun filter(trips: List<TripDTO>, selectedYear: Int?, query: String): List<TripDTO> {
         val trimmed = query.trim()
         return trips.filter { trip ->
             if (selectedYear != null && !trip.coversYear(selectedYear)) return@filter false
@@ -24,9 +20,8 @@ object TripsFilter {
     }
 
     /** 按出发年份分组，年份从新到旧。 */
-    fun groupByYear(trips: List<TripDTO>): List<Pair<String, List<TripDTO>>> =
-        trips
-            .groupBy { trip -> trip.startYear.takeIf { it > 0 }?.toString() ?: trip.startDate.take(4) }
-            .map { (year, group) -> year to group }
-            .sortedByDescending { it.first }
+    fun groupByYear(trips: List<TripDTO>): List<Pair<String, List<TripDTO>>> = trips
+        .groupBy { trip -> trip.startYear.takeIf { it > 0 }?.toString() ?: trip.startDate.take(4) }
+        .map { (year, group) -> year to group }
+        .sortedByDescending { it.first }
 }

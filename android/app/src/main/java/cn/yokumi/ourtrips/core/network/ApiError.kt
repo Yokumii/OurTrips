@@ -12,14 +12,12 @@ sealed class ApiError(val statusCode: Int?, val userMessage: AppMessage) : Excep
 
     class Network(detail: String) : ApiError(null, AppMessage.Resource(R.string.error_network, detail))
 
-    class InvalidServerResponse :
-        ApiError(null, AppMessage.Resource(R.string.error_invalid_server_response))
+    class InvalidServerResponse : ApiError(null, AppMessage.Resource(R.string.error_invalid_server_response))
 
     class Http(statusCode: Int, serverMessage: String?) :
         ApiError(statusCode, serverMessage?.let(AppMessage::Plain) ?: fallbackMessage(statusCode))
 
-    class Decoding(detail: String) :
-        ApiError(null, AppMessage.Resource(R.string.error_decoding, detail))
+    class Decoding(detail: String) : ApiError(null, AppMessage.Resource(R.string.error_decoding, detail))
 
     val isUnauthorized: Boolean
         get() = statusCode == 401
