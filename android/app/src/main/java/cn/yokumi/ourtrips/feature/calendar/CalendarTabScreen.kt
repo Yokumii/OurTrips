@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,12 +34,8 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,8 +61,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialPullToRefreshBox
+import cn.yokumi.ourtrips.core.designsystem.EditorialSegmentedControl
+import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
-import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
 import cn.yokumi.ourtrips.core.model.CostInfo
@@ -160,10 +162,15 @@ internal fun CalendarTabScreen(
         listState.scrollToItem(0)
     }
 
-    PullToRefreshBox(
+    val shellBottom = LocalFloatingChromeInsets.current.calculateBottomPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    EditorialPullToRefreshBox(
         isRefreshing = space.isRefreshing,
         onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
     ) {
         LazyColumn(
             state = listState,
@@ -171,7 +178,7 @@ internal fun CalendarTabScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
-                bottom = 28.dp,
+                bottom = 28.dp + shellBottom + navBottom,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
@@ -280,31 +287,11 @@ private fun CalendarDisplayModeToggle(mode: CalendarDisplayMode, onModeChange: (
         CalendarDisplayMode.GRID to stringResource(R.string.calendar_mode_grid),
         CalendarDisplayMode.AGENDA to stringResource(R.string.calendar_mode_agenda),
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (itemMode, label) ->
-            SegmentedButton(
-                selected = mode == itemMode,
-                onClick = { onModeChange(itemMode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-                icon = {},
-                label = {
-                    Text(
-                        text = label,
-                        maxLines = 1,
-                        fontWeight = if (mode == itemMode) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                },
-            )
-        }
-    }
+    EditorialSegmentedControl(
+        options = options,
+        selected = mode,
+        onSelect = onModeChange,
+    )
 }
 
 @Composable
@@ -559,14 +546,14 @@ private fun SelectedDayHeader(
                 Icon(
                     imageVector = Icons.Outlined.Route,
                     contentDescription = null,
-                    tint = YearPaletteDefaultColor,
+                    tint = OurTripsThemeDefaults.colors.accent,
                     modifier = Modifier.size(15.dp),
                 )
                 Text(
                     text = stringResource(R.string.calendar_day_trip, trip.title),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = YearPaletteDefaultColor,
+                    color = OurTripsThemeDefaults.colors.accent,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -46,9 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.Danger
-import cn.yokumi.ourtrips.core.designsystem.Good
-import cn.yokumi.ourtrips.core.designsystem.Warn
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
@@ -157,11 +155,20 @@ internal fun ReviewFoodMenuSection(
             }
 
             // 菜品分组
+            val semanticColors = OurTripsThemeDefaults.colors
             for (course in menu.courses) {
                 val (courseTitle, courseColor) = when (course.kind) {
-                    ReviewFoodCourseKind.SIGNATURE -> stringResource(R.string.review_menu_course_signature) to Good
-                    ReviewFoodCourseKind.DAILY -> stringResource(R.string.review_menu_course_daily) to Warn
-                    ReviewFoodCourseKind.AVOID -> stringResource(R.string.review_menu_course_avoid) to Danger
+                    ReviewFoodCourseKind.SIGNATURE -> {
+                        stringResource(R.string.review_menu_course_signature) to semanticColors.good
+                    }
+
+                    ReviewFoodCourseKind.DAILY -> {
+                        stringResource(R.string.review_menu_course_daily) to semanticColors.warn
+                    }
+
+                    ReviewFoodCourseKind.AVOID -> {
+                        stringResource(R.string.review_menu_course_avoid) to semanticColors.danger
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {

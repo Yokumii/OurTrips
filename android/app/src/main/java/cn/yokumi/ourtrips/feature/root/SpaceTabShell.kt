@@ -1,14 +1,18 @@
 package cn.yokumi.ourtrips.feature.root
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -20,16 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 
 /**
- * 四个 Tab 外壳共用的布局：空间未就绪时展示加载/错误状态，
- * 就绪后居中渲染各 Tab 的标题、空间名与真实数据摘要。
- * 各 Tab 的完整界面随对应功能迁移替换 [summary] 附近的内容。
+ * 四个 Tab 外壳共用的加载/错误占位视图，对齐 iOS `SpaceLoadingPlaceholderView`：
+ * 暖纸画布、纤细墨色进度指示器与胶囊反色重试按钮。
  */
 @Composable
 internal fun SpaceTabShell(
@@ -42,9 +47,12 @@ internal fun SpaceTabShell(
 ) {
     val snapshot = space.snapshot
     val context = LocalContext.current
+    val colors = OurTripsThemeDefaults.colors
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center,
@@ -55,14 +63,29 @@ internal fun SpaceTabShell(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = colors.warn,
+                        modifier = Modifier.size(32.dp),
+                    )
                     Text(
                         text = space.loadError.resolve(context),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
-                    Button(onClick = onRetry) {
-                        Text(stringResource(R.string.main_retry))
+                    EditorialPrimaryButton(
+                        onClick = onRetry,
+                        shape = CircleShape,
+                        height = 40.dp,
+                        contentPadding = PaddingValues(horizontal = 24.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.main_retry),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -72,10 +95,15 @@ internal fun SpaceTabShell(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
                     Text(
                         text = stringResource(R.string.main_loading_space),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -89,12 +117,12 @@ internal fun SpaceTabShell(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -110,7 +138,11 @@ internal fun SpaceTabShell(
                         )
                     }
                     if (space.isRefreshing) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.5f))
+                        LinearProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.fillMaxWidth(0.5f),
+                        )
                     }
                 }
             }

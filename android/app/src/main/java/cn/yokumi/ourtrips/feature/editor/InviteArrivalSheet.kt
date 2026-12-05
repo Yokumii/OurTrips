@@ -8,9 +8,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,11 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PersonAddAlt
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
+import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceRole
@@ -101,15 +102,17 @@ internal fun InviteArrivalContent(
                     modifier = Modifier.size(32.dp),
                 )
             }
+            val colors = OurTripsThemeDefaults.colors
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.11f),
+                color = colors.accent.copy(alpha = 0.12f),
+                tonalElevation = 0.dp,
             ) {
                 Text(
                     text = stringResource(R.string.invite_badge),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = colors.accent,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -137,7 +140,11 @@ internal fun InviteArrivalContent(
                             .fillMaxWidth()
                             .padding(vertical = 32.dp),
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
                         Text(
                             text = stringResource(R.string.invite_checking),
                             style = MaterialTheme.typography.bodySmall,
@@ -226,23 +233,25 @@ private fun ValidInviteCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (existingSpace != null) {
-                    Button(
+                    EditorialPrimaryButton(
                         onClick = { onEnterExisting(existingSpace) },
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
+                        height = 46.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.invite_enter_space))
+                        Text(
+                            text = stringResource(R.string.invite_enter_space),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 } else {
-                    Button(
+                    EditorialPrimaryButton(
                         onClick = onAccept,
                         enabled = !isAccepting,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
+                        height = 46.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (isAccepting) {
                             CircularProgressIndicator(
@@ -263,12 +272,17 @@ private fun ValidInviteCard(
                             } else {
                                 stringResource(R.string.invite_accept)
                             },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(stringResource(R.string.invite_decline))
+                    Text(
+                        text = stringResource(R.string.invite_decline),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -308,12 +322,18 @@ private fun InvalidInviteCard(error: AppMessage?, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            OutlinedButton(
+            EditorialSecondaryButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(50),
+                shape = CircleShape,
+                height = 40.dp,
+                contentPadding = PaddingValues(horizontal = 22.dp),
                 modifier = Modifier.padding(top = 4.dp),
             ) {
-                Text(stringResource(R.string.invite_dismiss_invalid))
+                Text(
+                    text = stringResource(R.string.invite_dismiss_invalid),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }
@@ -326,18 +346,19 @@ private fun RoleChip(role: SpaceRole) {
 
 @Composable
 private fun MemberChip() {
+    val goodColor = OurTripsThemeDefaults.colors.good
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = Icons.Filled.CheckCircle,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = goodColor,
             modifier = Modifier.size(14.dp),
         )
         Text(
             text = stringResource(R.string.invite_already_member),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.tertiary,
+            color = goodColor,
             modifier = Modifier.padding(start = 4.dp),
         )
     }

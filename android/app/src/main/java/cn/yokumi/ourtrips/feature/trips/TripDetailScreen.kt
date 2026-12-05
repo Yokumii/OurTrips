@@ -1,32 +1,46 @@
 package cn.yokumi.ourtrips.feature.trips
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.model.SpaceType
@@ -37,10 +51,9 @@ import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.core.ui.MediaGrid
 
 /**
- * 旅程详情：头部（日期/标题/简介）、照片拼图、四项指标、按日聊天气泡时间线
- * （时刻气泡靠右、账单气泡靠左）。编辑/删除/回放/路线规划等写操作随对应功能迁移。
+ * 旅程详情：紧凑暖纸细描边顶栏 + 圆形返回按钮、头部（日期/标题/简介）、照片拼图、四项指标、
+ * 按日聊天气泡时间线（时刻气泡靠右、账单气泡靠左）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TripDetailScreen(
     space: ActiveSpaceState,
@@ -50,58 +63,101 @@ internal fun TripDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = trip?.title ?: stringResource(R.string.trips_detail_deleted_title),
-                        maxLines = 1,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.trips_detail_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        TripDetailTopBar(
+            title = trip?.title ?: stringResource(R.string.trips_detail_deleted_title),
+            onBack = onBack,
+        )
+
         if (indexes == null || trip == null) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
                     .padding(24.dp),
             ) {
                 Icon(
                     imageVector = Icons.Filled.CloudOff,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(36.dp),
                 )
                 Text(
                     text = stringResource(R.string.trips_detail_deleted_title),
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            return@Scaffold
+            return
         }
 
         TripDetailContent(
             trip = trip,
             space = space,
             indexes = indexes,
+            bottomInset = navBottom,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+                .fillMaxWidth()
+                .weight(1f),
         )
+    }
+}
+
+@Composable
+private fun TripDetailTopBar(title: String, onBack: () -> Unit) {
+    val backDesc = stringResource(R.string.trips_detail_back)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 16.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .semantics { contentDescription = backDesc }
+                    .clickable(role = Role.Button, onClick = onBack),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -110,6 +166,7 @@ private fun TripDetailContent(
     trip: TripDTO,
     space: ActiveSpaceState,
     indexes: SnapshotIndexes,
+    bottomInset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
@@ -123,8 +180,8 @@ private fun TripDetailContent(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 10.dp,
-            bottom = 32.dp,
+            top = 14.dp,
+            bottom = 32.dp + bottomInset,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -132,14 +189,17 @@ private fun TripDetailContent(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = DateText.formatDateRange(trip.startDate, trip.endDate),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
                 Text(
                     text = trip.title,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (trip.description.isNotEmpty()) {
                     Text(
@@ -178,7 +238,7 @@ private fun TripDetailContent(
                     Icon(
                         imageVector = Icons.Outlined.Forum,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.tertiary,
                     )
                     Text(
                         text = stringResource(R.string.trips_detail_empty_timeline),

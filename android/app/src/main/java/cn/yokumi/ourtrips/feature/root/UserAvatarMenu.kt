@@ -1,17 +1,18 @@
 package cn.yokumi.ourtrips.feature.root
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,36 +21,46 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialDropdownMenu
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.UserAvatar
 import cn.yokumi.ourtrips.core.model.UserDTO
 
 /**
- * 顶栏的用户菜单，对齐 iOS 的 UserAvatarMenu：
- * 头像优先用 QQ 邮箱对应的真实头像，
- * 非 QQ 邮箱或加载失败时退回"首字母 + 账号主题色"。
- * iOS 菜单里的"创建新旅程/记一笔花销/空间与账号设置"随对应功能迁移后再加入。
+ * 顶栏的用户菜单，对齐 iOS 的 `UserAvatarMenu`：
+ * 头像优先用 QQ 邮箱对应的真实头像，否则退回「首字母 + 账号主题色」；
+ * 退出登录采用语义警示红，菜单容器使用暖纸圆角与 1dp 细描边。
  */
 @Composable
-internal fun UserAvatarMenu(user: UserDTO, onLogout: () -> Unit, modifier: Modifier = Modifier) {
+internal fun UserAvatarMenu(
+    user: UserDTO,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+    floating: Boolean = false,
+) {
     var expanded by remember { mutableStateOf(false) }
+    val colors = OurTripsThemeDefaults.colors
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         AvatarBadge(
             name = user.name,
             email = user.email,
             avatarColorHex = user.avatarColor,
+            floating = floating,
             onClick = { expanded = true },
         )
 
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        EditorialDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = {
                     Text(
@@ -61,13 +72,22 @@ internal fun UserAvatarMenu(user: UserDTO, onLogout: () -> Unit, modifier: Modif
                 onClick = {},
                 enabled = false,
             )
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.main_sign_out)) },
+                text = {
+                    Text(
+                        text = stringResource(R.string.main_sign_out),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.danger,
+                    )
+                },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Logout,
                         contentDescription = null,
+                        tint = colors.danger,
+                        modifier = Modifier.size(18.dp),
                     )
                 },
                 onClick = {
@@ -79,26 +99,35 @@ internal fun UserAvatarMenu(user: UserDTO, onLogout: () -> Unit, modifier: Modif
     }
 }
 
-/** 圆形头像徽章：QQ 头像优先，否则账号主题色圆底压首字母；名字为空时显示问号。 */
+/** 圆形头像徽章：外层环绕细描边与轻阴影（地图悬浮态对齐 iOS 38pt 圆形玻璃徽章）。 */
 @Composable
-private fun AvatarBadge(name: String, email: String, avatarColorHex: String, onClick: () -> Unit) {
+private fun AvatarBadge(name: String, email: String, avatarColorHex: String, floating: Boolean, onClick: () -> Unit) {
     val openDescription = stringResource(R.string.user_menu_open)
-    Box(
-        contentAlignment = Alignment.Center,
+    val badgeSize = if (floating) 38.dp else 36.dp
+    val colors = OurTripsThemeDefaults.colors
+
+    Surface(
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.5.dp, if (floating) colors.glassBorder else MaterialTheme.colorScheme.outline),
+        shadowElevation = if (floating) 8.dp else 0.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier
-            .padding(6.dp)
-            .clickable(onClick = onClick)
-            .size(34.dp)
-            .semantics { contentDescription = openDescription },
+            .size(badgeSize)
+            .clip(CircleShape)
+            .semantics { contentDescription = openDescription }
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        UserAvatar(
-            name = name,
-            email = email,
-            avatarColorHex = avatarColorHex,
-            size = 34.dp,
-            textStyle = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+        Box(contentAlignment = Alignment.Center) {
+            UserAvatar(
+                name = name,
+                email = email,
+                avatarColorHex = avatarColorHex,
+                size = badgeSize - 3.dp,
+                textStyle = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 
@@ -106,7 +135,7 @@ private fun AvatarBadge(name: String, email: String, avatarColorHex: String, onC
 @Composable
 private fun UserAvatarMenuLightPreview() {
     OurTripsTheme {
-        UserAvatarMenu(user = PreviewSamples.user(), onLogout = {})
+        UserAvatarMenu(user = PreviewSamples.user(), onLogout = {}, floating = true)
     }
 }
 

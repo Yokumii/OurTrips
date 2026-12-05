@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
@@ -131,6 +132,8 @@ internal fun MapboxTravelMap(
     onSelectPlace: (String) -> Unit,
     onSelectTrip: (String) -> Unit,
     modifier: Modifier = Modifier,
+    topChromeInset: Dp = 0.dp,
+    bottomChromeInset: Dp = 0.dp,
 ) {
     // 必须在 MapView 初始化前写入运行期公开令牌与本地化设置（对齐 iOS `MapboxOptions.accessToken`）。
     MapboxLocalization.configureIfNeeded()
@@ -375,18 +378,21 @@ internal fun MapboxTravelMap(
             modifier = Modifier.fillMaxSize(),
             compass = {
                 Compass(
-                    alignment = Alignment.TopStart,
-                    contentPadding = PaddingValues(start = 14.dp, top = 56.dp),
+                    alignment = Alignment.TopEnd,
+                    contentPadding = PaddingValues(end = 14.dp, top = topChromeInset + 10.dp),
                 )
             },
             scaleBar = {
                 ScaleBar(
                     alignment = Alignment.TopStart,
-                    contentPadding = PaddingValues(start = 14.dp, top = 14.dp),
+                    contentPadding = PaddingValues(start = 14.dp, top = topChromeInset + 10.dp),
                 )
             },
             logo = {
-                Logo()
+                Logo(
+                    alignment = Alignment.BottomStart,
+                    contentPadding = PaddingValues(start = 14.dp, bottom = bottomChromeInset + 8.dp),
+                )
             },
             attribution = {
                 // 画布上隐藏默认归属图标（对齐 iOS），归属信息与遥测开关统一放入地图设置面板。

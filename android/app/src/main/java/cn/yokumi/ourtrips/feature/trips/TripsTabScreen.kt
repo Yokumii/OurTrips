@@ -2,19 +2,20 @@ package cn.yokumi.ourtrips.feature.trips
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,16 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +46,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialPullToRefreshBox
+import cn.yokumi.ourtrips.core.designsystem.EditorialSearchField
+import cn.yokumi.ourtrips.core.designsystem.EditorialYearFilterBar
+import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
@@ -58,8 +60,8 @@ import cn.yokumi.ourtrips.core.ui.tripColor
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 /**
- * 旅程 Tab：年份分组卡片列表（封面缩略图 + 里程摘要）、搜索与年份过滤、下拉刷新，
- * 点击卡片进入 [TripDetailScreen]。编辑器与回放入口随对应功能迁移。
+ * 旅程 Tab（对齐 iOS `TripsTabView` 与 DESIGN.md 暖纸编辑风）：
+ * 年份分组卡片列表（封面缩略图 + 白边色点 + 里程摘要 + 右箭头）、紧凑搜索框、统一胶囊年份条与下拉刷新。
  */
 @Composable
 internal fun TripsTabScreen(
@@ -90,11 +92,15 @@ internal fun TripsTabScreen(
     }
     val groups = remember(filtered) { TripsFilter.groupByYear(filtered) }
     val allYears = indexes.availableYears
+    val shellBottom = LocalFloatingChromeInsets.current.calculateBottomPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    PullToRefreshBox(
+    EditorialPullToRefreshBox(
         isRefreshing = space.isRefreshing,
         onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
     ) {
         if (snapshot.trips.isEmpty()) {
             EmptyTripsState()
@@ -105,7 +111,7 @@ internal fun TripsTabScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 12.dp,
-                    bottom = 24.dp,
+                    bottom = 24.dp + shellBottom + navBottom,
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -138,10 +144,12 @@ internal fun TripsTabScreen(
                         item(key = "year-$year") {
                             Text(
                                 text = year,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                             )
                         }
@@ -184,70 +192,52 @@ private fun TripsSummaryHeader(
             } else {
                 stringResource(R.string.trips_summary, count, totalDays)
             },
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum",
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
-        OutlinedTextField(
+        EditorialSearchField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(R.string.trips_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            placeholder = stringResource(R.string.trips_search_hint),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth(),
         )
 
         if (years.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                YearChip(
-                    label = stringResource(R.string.map_year_all),
-                    selected = selectedYear == null,
-                    onClick = { onYearChange(null) },
-                )
-                for (year in years) {
-                    YearChip(
-                        label = year.toString(),
-                        selected = selectedYear == year,
-                        onClick = { onYearChange(if (selectedYear == year) null else year) },
-                    )
-                }
-            }
+            EditorialYearFilterBar(
+                years = years,
+                selectedYear = selectedYear,
+                allLabel = stringResource(R.string.map_year_all),
+                showYearDots = false,
+                allowToggleOff = true,
+                floating = false,
+                onSelectYear = onYearChange,
+            )
         }
     }
 }
 
 @Composable
-private fun YearChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-    )
-}
-
-@Composable
 private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, onClick: () -> Unit) {
     val accent = tripColor(trip, allYears)
+    val cardShape = RoundedCornerShape(18.dp)
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = cardShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        tonalElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .clip(cardShape)
             .clickable(onClick = onClick),
     ) {
         Row(
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(12.dp),
         ) {
@@ -283,7 +273,8 @@ private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, on
                         .align(Alignment.BottomStart)
                         .padding(5.dp)
                         .size(10.dp)
-                        .background(accent, CircleShape),
+                        .background(accent, CircleShape)
+                        .border(1.5.dp, Color.White, CircleShape),
                 )
             }
 
@@ -291,6 +282,7 @@ private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, on
                 Text(
                     text = trip.title,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -305,15 +297,22 @@ private fun TripRowCard(trip: TripDTO, cover: MediaDTO?, allYears: List<Int>, on
                 }
                 Text(
                     text = metaLine(trip),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.tertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -350,12 +349,13 @@ private fun EmptyTripsState(modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Outlined.Route,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(42.dp),
             )
             Text(
                 text = stringResource(R.string.trips_empty_title),
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = stringResource(R.string.trips_empty_body),

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
 import cn.yokumi.ourtrips.core.model.MomentDTO
@@ -74,7 +75,8 @@ internal fun MomentBubble(moment: MomentDTO, place: PlaceDTO?, isOrganization: B
                 bottomEnd = 5.dp,
                 bottomStart = 18.dp,
             ),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = OurTripsThemeDefaults.colors.bubbleFill,
+            tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,7 +220,7 @@ internal fun BillBubble(bill: BillDTO) {
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (bill.kind == BillKind.REFUND) {
-                            MaterialTheme.colorScheme.tertiary
+                            OurTripsThemeDefaults.colors.good
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,17 +24,16 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +43,9 @@ import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
 import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
+import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
+import cn.yokumi.ourtrips.core.designsystem.EditorialSwitch
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 
 private const val MAPBOX_FEEDBACK_URL = "https://www.mapbox.com/map-feedback/"
@@ -95,8 +98,22 @@ internal fun MapSettingsSheetContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.map_settings_done))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onDismiss),
+            ) {
+                Text(
+                    text = stringResource(R.string.map_settings_done),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
             }
         }
 
@@ -275,7 +292,7 @@ internal fun MapSettingsSheetContent(
                             Icon(
                                 imageVector = Icons.Filled.Cloud,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = OurTripsThemeDefaults.colors.accent,
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
@@ -303,16 +320,18 @@ internal fun MapSettingsSheetContent(
         }
 
         // 8. 恢复默认
-        OutlinedButton(
+        EditorialSecondaryButton(
             onClick = onResetSettings,
             enabled = settings != MapSettings.Default,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp),
+            height = 44.dp,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(text = stringResource(R.string.map_settings_reset))
+            Text(
+                text = stringResource(R.string.map_settings_reset),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+            )
         }
 
         // 9. Mapbox 地图归属与隐私（替代地图画布上隐藏的默认归属按钮）
@@ -564,7 +583,7 @@ private fun SettingToggleRow(
                 color = MaterialTheme.colorScheme.tertiary,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        EditorialSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

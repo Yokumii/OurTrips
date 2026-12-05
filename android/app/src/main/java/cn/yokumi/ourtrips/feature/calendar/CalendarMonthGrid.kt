@@ -35,8 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.yokumi.ourtrips.core.designsystem.Warn
-import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.text.DateText
 
@@ -127,11 +126,12 @@ private fun CalendarDayTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = OurTripsThemeDefaults.colors
     val hasPhoto = day.thumbMedia != null
     val hasActivity = day.hasActivity
     val tileFill = when {
-        hasActivity -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        hasActivity -> colors.bubbleFill
+        else -> colors.inlineFill.copy(alpha = 0.75f)
     }
     val borderWidth = when {
         isSelected -> 2.dp
@@ -140,7 +140,7 @@ private fun CalendarDayTile(
     }
     val borderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
-        isToday -> YearPaletteDefaultColor
+        isToday -> colors.accent
         else -> Color.Transparent
     }
 
@@ -216,7 +216,7 @@ private fun CalendarDayTile(
                         color = Color.White,
                         maxLines = 1,
                         modifier = Modifier
-                            .background(chinaHolidayColor(chinaDay), BADGE_SHAPE)
+                            .background(chinaHolidayBadgeFill(chinaDay), BADGE_SHAPE)
                             .padding(horizontal = 2.5.dp, vertical = 1.dp),
                     )
                 }
@@ -244,7 +244,7 @@ private fun CalendarDayTile(
                         Box(
                             modifier = Modifier
                                 .size(4.5.dp)
-                                .background(Warn, CircleShape),
+                                .background(colors.warn, CircleShape),
                         )
                     }
                     Spacer(Modifier.weight(1f))

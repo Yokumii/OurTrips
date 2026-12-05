@@ -32,9 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.Good
 import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
-import cn.yokumi.ourtrips.core.designsystem.Warn
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
 import cn.yokumi.ourtrips.core.model.MomentDTO
@@ -71,9 +70,16 @@ internal fun chinaHolidayDescription(day: ChinaCalendarDay): String {
     }
 }
 
+@Composable
 internal fun chinaHolidayColor(day: ChinaCalendarDay): Color = when (day.kind) {
-    ChinaCalendarDayKind.DAY_OFF -> Good
-    ChinaCalendarDayKind.WORKDAY -> Warn
+    ChinaCalendarDayKind.DAY_OFF -> OurTripsThemeDefaults.colors.good
+    ChinaCalendarDayKind.WORKDAY -> OurTripsThemeDefaults.colors.warn
+}
+
+@Composable
+internal fun chinaHolidayBadgeFill(day: ChinaCalendarDay): Color = when (day.kind) {
+    ChinaCalendarDayKind.DAY_OFF -> OurTripsThemeDefaults.colors.goodFill
+    ChinaCalendarDayKind.WORKDAY -> OurTripsThemeDefaults.colors.warnFill
 }
 
 @StringRes
@@ -288,7 +294,11 @@ internal fun EditorialBillCard(bill: BillDTO, isOrganization: Boolean, modifier:
                     style = MaterialTheme.typography.titleSmall,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (bill.kind == BillKind.REFUND) Good else MaterialTheme.colorScheme.onSurface,
+                    color = if (bill.kind == BillKind.REFUND) {
+                        OurTripsThemeDefaults.colors.good
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                 )
             }

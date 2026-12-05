@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,7 +31,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
+import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.text.DateText
 import java.util.Locale
 
@@ -49,7 +49,7 @@ internal fun CalendarMonthPickerSheet(
     onSelectMonth: (YearMonthCursor) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    EditorialModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -126,7 +126,7 @@ private fun MonthPickerCell(
         hasData -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val dotColor = if (isCurrent) MaterialTheme.colorScheme.onPrimary else YearPaletteDefaultColor
+    val dotColor = if (isCurrent) MaterialTheme.colorScheme.onPrimary else OurTripsThemeDefaults.colors.accent
 
     Row(
         verticalAlignment = Alignment.CenterVertically,

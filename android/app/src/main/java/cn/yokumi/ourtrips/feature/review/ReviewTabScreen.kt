@@ -2,21 +2,19 @@ package cn.yokumi.ourtrips.feature.review
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -25,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,18 +30,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialPullToRefreshBox
+import cn.yokumi.ourtrips.core.designsystem.EditorialYearFilterBar
+import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.model.CostInfo
 import cn.yokumi.ourtrips.core.model.CostKind
@@ -92,27 +87,36 @@ internal fun ReviewTabScreen(
             contentAlignment = Alignment.Center,
             modifier = modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .testTag("review.computing"),
         ) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
         }
         return
     }
 
     var highlightedCityId by rememberSaveable(state.selectedYear) { mutableStateOf<String?>(null) }
     var fitFootprintToVisited by rememberSaveable { mutableStateOf(true) }
+    val shellBottom = LocalFloatingChromeInsets.current.calculateBottomPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    PullToRefreshBox(
+    EditorialPullToRefreshBox(
         isRefreshing = space.isRefreshing,
         onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
     ) {
         LazyColumn(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
-                bottom = 28.dp,
+                bottom = 28.dp + shellBottom + navBottom,
             ),
             verticalArrangement = Arrangement.spacedBy(26.dp),
             modifier = Modifier
@@ -208,69 +212,17 @@ internal fun ReviewTabScreen(
 
 @Composable
 private fun ReviewYearFilterBar(years: List<Int>, selectedYear: Int?, onSelectYear: (Int?) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-    ) {
-        ReviewYearPill(
-            label = stringResource(R.string.review_year_life),
-            selected = selectedYear == null,
-            isNumeric = false,
-            onClick = { onSelectYear(null) },
-            modifier = Modifier.testTag("review.year.life"),
-        )
-        for (year in years) {
-            ReviewYearPill(
-                label = year.toString(),
-                selected = selectedYear == year,
-                isNumeric = true,
-                onClick = { onSelectYear(year) },
-                modifier = Modifier.testTag("review.year.$year"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ReviewYearPill(
-    label: String,
-    selected: Boolean,
-    isNumeric: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-    val border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        border = border,
-        modifier = modifier
-            .height(34.dp)
-            .clip(CircleShape)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.Tab, onClick = onClick),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    fontFamily = if (isNumeric) FontFamily.Monospace else FontFamily.Default,
-                    fontFeatureSettings = if (isNumeric) "tnum" else null,
-                ),
-                color = contentColor,
-                maxLines = 1,
-            )
-        }
-    }
+    EditorialYearFilterBar(
+        years = years,
+        selectedYear = selectedYear,
+        allLabel = stringResource(R.string.review_year_life),
+        showYearDots = false,
+        allowToggleOff = false,
+        floating = false,
+        allTestTag = "review.year.life",
+        yearTestTagPrefix = "review.year.",
+        onSelectYear = onSelectYear,
+    )
 }
 
 @Composable

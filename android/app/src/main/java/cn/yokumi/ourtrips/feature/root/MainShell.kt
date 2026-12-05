@@ -1,11 +1,28 @@
 package cn.yokumi.ourtrips.feature.root
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -15,22 +32,27 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -44,6 +66,9 @@ import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
+import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
@@ -56,6 +81,11 @@ import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripDetailScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
+
+private val FLOATING_TOP_BAR_CLEARANCE = 56.dp
+private val FLOATING_BOTTOM_DOCK_HEIGHT = 58.dp
+private val FLOATING_BOTTOM_DOCK_MARGIN = 10.dp
+private val FLOATING_BOTTOM_DOCK_CLEARANCE = FLOATING_BOTTOM_DOCK_HEIGHT + FLOATING_BOTTOM_DOCK_MARGIN + 10.dp
 
 /** 四个 Tab 的清单；选中/未选中图标对齐 iOS MainTabView 的 SF Symbols（map / journey / calendar / sparkles）。 */
 private data class MainTabSpec(
@@ -93,13 +123,11 @@ private val topLevelDestinations = listOf(
 )
 
 /**
- * 登录后的主界面外壳：顶部空间切换菜单与用户菜单，底部四个 Tab，全局模态弹窗由 [ModalHost] 承载。
- * 全部状态与动作都由参数传入，便于预览和测试。
- * 内层的 [NavHost] 按 Tab 嵌套四个子导航图，各 Tab 维护独立返回栈；进入子页面时隐藏外层顶栏与底栏，
- * 由子页面自身的 Scaffold 接管完整窗口边距。空间切换时外层导航到新代序的 [MainRoute]，
- * 本组合整体重建，各 Tab 与子页面的状态随之清空。
+ * 登录后的主界面外壳（对齐 DESIGN.md 暖纸编辑风与 iOS 26 悬浮玻璃壳层）：
+ * - 地图 Tab 为全出血画布，顶部的空间切换胶囊、用户头像与底部的悬浮胶囊导航栏均浮于地图之上；
+ * - 旅程 / 日历 / 回顾 Tab 顶部采用紧凑暖纸细描边顶栏，底部同样悬浮胶囊导航栏；
+ * - 进入子页面时隐藏外层顶栏与底栏，由子页面自身接管窗口边距。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainShell(
     session: SessionState,
@@ -134,9 +162,19 @@ internal fun MainShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val isTopLevel = currentDestination.isTopLevelDestination()
+    val isMapHome = currentDestination == null || currentDestination.hasRoute<MapHomeRoute>()
     // 快照不变时复用同一份查找表，供各 Tab 读取。
     val indexes = space.snapshot?.let { snapshot -> remember(snapshot) { SnapshotIndexes(snapshot) } }
     var calendarFocusRequest by remember { mutableStateOf<CalendarFocusRequest?>(null) }
+
+    val systemDark = isSystemInDarkTheme()
+    val hasMapboxToken = space.snapshot?.effectiveMapboxToken?.trim()?.isNotEmpty() == true
+    val isMapCanvasDark = if (hasMapboxToken) {
+        mapTab.settings.isMapDark(systemDark = systemDark)
+    } else {
+        systemDark
+    }
+    val floatingChromeDark = if (isMapHome) isMapCanvasDark else systemDark
 
     fun openCalendarDate(dateKey: String) {
         val nextRevision = (calendarFocusRequest?.revision ?: 0) + 1
@@ -145,138 +183,167 @@ internal fun MainShell(
         navController.popBackStack(CalendarHomeRoute, inclusive = false)
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            contentWindowInsets = if (isTopLevel) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
-            topBar = {
-                if (isTopLevel) {
-                    TopAppBar(
-                        title = {
-                            SpaceSwitcherMenu(
-                                currentSlug = space.slug,
-                                spaces = session.spaces,
-                                onSwitchSpace = onSwitchSpace,
+    val floatingChromeInsets = when {
+        !isTopLevel -> PaddingValues(0.dp)
+        isMapHome -> PaddingValues(top = FLOATING_TOP_BAR_CLEARANCE, bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
+        else -> PaddingValues(bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 非地图顶层 Tab 使用紧凑的暖纸细描边顶栏（避免占满地图空间，也避免 M3 TopAppBar 的沉重感）。
+            if (isTopLevel && !isMapHome) {
+                EditorialTopChromeBar(
+                    session = session,
+                    space = space,
+                    onSwitchSpace = onSwitchSpace,
+                    onLogout = onLogout,
+                )
+            }
+
+            CompositionLocalProvider(LocalFloatingChromeInsets provides floatingChromeInsets) {
+                NavHost(
+                    navController = navController,
+                    startDestination = MapTabRoute,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    navigation<MapTabRoute>(startDestination = MapHomeRoute) {
+                        composable<MapHomeRoute> {
+                            MapTabScreen(
+                                space = space,
+                                indexes = indexes,
+                                bindings = mapTab,
+                                onRetry = onRetrySpace,
                             )
-                        },
-                        actions = {
-                            session.user?.let { user ->
-                                UserAvatarMenu(user = user, onLogout = onLogout)
-                            }
-                        },
-                    )
-                }
-            },
-            bottomBar = {
-                if (isTopLevel) {
-                    NavigationBar {
-                        mainTabs.forEach { tab ->
-                            val selected = currentDestination.inTab(tab.route)
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (selected) {
-                                        navController.popBackStack(tab.homeRoute, inclusive = false)
-                                    } else {
-                                        navController.navigateToTab(tab.route)
+                        }
+                    }
+                    navigation<TripsTabRoute>(startDestination = TripsHomeRoute) {
+                        composable<TripsHomeRoute> {
+                            TripsTabScreen(
+                                space = space,
+                                indexes = indexes,
+                                onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
+                                onRefresh = onRetrySpace,
+                            )
+                        }
+                        composable<TripDetailRoute> { entry ->
+                            val detail = entry.toRoute<TripDetailRoute>()
+                            TripDetailScreen(
+                                space = space,
+                                indexes = indexes,
+                                tripId = detail.tripId,
+                                onBack = {
+                                    if (navController.currentDestination?.hasRoute<TripDetailRoute>() == true) {
+                                        navController.popBackStack()
                                     }
                                 },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.icon,
-                                        contentDescription = null,
-                                    )
+                            )
+                        }
+                    }
+                    navigation<CalendarTabRoute>(startDestination = CalendarHomeRoute) {
+                        composable<CalendarHomeRoute> {
+                            CalendarTabScreen(
+                                space = space,
+                                indexes = indexes,
+                                onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
+                                onRefresh = onRetrySpace,
+                                focusRequest = calendarFocusRequest,
+                            )
+                        }
+                        composable<CalendarTripDetailRoute> { entry ->
+                            val detail = entry.toRoute<CalendarTripDetailRoute>()
+                            TripDetailScreen(
+                                space = space,
+                                indexes = indexes,
+                                tripId = detail.tripId,
+                                onBack = {
+                                    if (navController.currentDestination?.hasRoute<CalendarTripDetailRoute>() == true) {
+                                        navController.popBackStack()
+                                    }
                                 },
-                                label = { Text(stringResource(tab.labelRes)) },
+                            )
+                        }
+                    }
+                    navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {
+                        composable<ReviewHomeRoute> {
+                            reviewTabContent(
+                                space,
+                                { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
+                                ::openCalendarDate,
+                                onRetrySpace,
+                            )
+                        }
+                        composable<ReviewTripDetailRoute> { entry ->
+                            val detail = entry.toRoute<ReviewTripDetailRoute>()
+                            TripDetailScreen(
+                                space = space,
+                                indexes = indexes,
+                                tripId = detail.tripId,
+                                onBack = {
+                                    if (navController.currentDestination?.hasRoute<ReviewTripDetailRoute>() == true) {
+                                        navController.popBackStack()
+                                    }
+                                },
                             )
                         }
                     }
                 }
-            },
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = MapTabRoute,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
-            ) {
-                navigation<MapTabRoute>(startDestination = MapHomeRoute) {
-                    composable<MapHomeRoute> {
-                        MapTabScreen(space = space, indexes = indexes, bindings = mapTab, onRetry = onRetrySpace)
-                    }
-                }
-                navigation<TripsTabRoute>(startDestination = TripsHomeRoute) {
-                    composable<TripsHomeRoute> {
-                        TripsTabScreen(
-                            space = space,
-                            indexes = indexes,
-                            onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
-                            onRefresh = onRetrySpace,
-                        )
-                    }
-                    composable<TripDetailRoute> { entry ->
-                        val detail = entry.toRoute<TripDetailRoute>()
-                        TripDetailScreen(
-                            space = space,
-                            indexes = indexes,
-                            tripId = detail.tripId,
-                            onBack = {
-                                if (navController.currentDestination?.hasRoute<TripDetailRoute>() == true) {
-                                    navController.popBackStack()
-                                }
-                            },
+            }
+        }
+
+        // 地图首页：悬浮玻璃顶栏（空间切换胶囊 + 用户头像）直接浮在全出血地图上方。
+        if (isTopLevel && isMapHome) {
+            OurTripsTheme(darkTheme = floatingChromeDark) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    SpaceSwitcherMenu(
+                        currentSlug = space.slug,
+                        spaces = session.spaces,
+                        onSwitchSpace = onSwitchSpace,
+                        floating = true,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    session.user?.let { user ->
+                        UserAvatarMenu(
+                            user = user,
+                            onLogout = onLogout,
+                            floating = true,
                         )
                     }
                 }
-                navigation<CalendarTabRoute>(startDestination = CalendarHomeRoute) {
-                    composable<CalendarHomeRoute> {
-                        CalendarTabScreen(
-                            space = space,
-                            indexes = indexes,
-                            onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
-                            onRefresh = onRetrySpace,
-                            focusRequest = calendarFocusRequest,
-                        )
-                    }
-                    composable<CalendarTripDetailRoute> { entry ->
-                        val detail = entry.toRoute<CalendarTripDetailRoute>()
-                        TripDetailScreen(
-                            space = space,
-                            indexes = indexes,
-                            tripId = detail.tripId,
-                            onBack = {
-                                if (navController.currentDestination?.hasRoute<CalendarTripDetailRoute>() == true) {
-                                    navController.popBackStack()
-                                }
-                            },
-                        )
-                    }
-                }
-                navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {
-                    composable<ReviewHomeRoute> {
-                        reviewTabContent(
-                            space,
-                            { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
-                            ::openCalendarDate,
-                            onRetrySpace,
-                        )
-                    }
-                    composable<ReviewTripDetailRoute> { entry ->
-                        val detail = entry.toRoute<ReviewTripDetailRoute>()
-                        TripDetailScreen(
-                            space = space,
-                            indexes = indexes,
-                            tripId = detail.tripId,
-                            onBack = {
-                                if (navController.currentDestination?.hasRoute<ReviewTripDetailRoute>() == true) {
-                                    navController.popBackStack()
-                                }
-                            },
-                        )
-                    }
-                }
+            }
+        }
+
+        // 悬浮玻璃胶囊底栏（对齐 iOS 26 悬浮 TabView 与 DESIGN.md 悬浮玻璃规范）。
+        if (isTopLevel) {
+            OurTripsTheme(darkTheme = floatingChromeDark) {
+                EditorialBottomTabBar(
+                    currentDestination = currentDestination,
+                    onSelectTab = { tab, alreadySelected ->
+                        if (alreadySelected) {
+                            navController.popBackStack(tab.homeRoute, inclusive = false)
+                        } else {
+                            navController.navigateToTab(tab.route)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp)
+                        .padding(bottom = FLOATING_BOTTOM_DOCK_MARGIN),
+                )
             }
         }
 
@@ -288,6 +355,127 @@ internal fun MainShell(
             onAcceptInvite = onAcceptInvite,
             onEnterExistingSpace = onEnterExistingSpace,
         )
+    }
+}
+
+/** 非地图顶层页面共用的暖纸编辑风紧凑顶栏。 */
+@Composable
+private fun EditorialTopChromeBar(
+    session: SessionState,
+    space: ActiveSpaceState,
+    onSwitchSpace: (String) -> Unit,
+    onLogout: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 16.dp),
+        ) {
+            SpaceSwitcherMenu(
+                currentSlug = space.slug,
+                spaces = session.spaces,
+                onSwitchSpace = onSwitchSpace,
+                floating = false,
+            )
+            Spacer(Modifier.weight(1f))
+            session.user?.let { user ->
+                UserAvatarMenu(
+                    user = user,
+                    onLogout = onLogout,
+                    floating = false,
+                )
+            }
+        }
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
+/** 悬浮玻璃胶囊底部导航栏：替代厚重且带默认紫调的 Material 3 `NavigationBar`。 */
+@Composable
+private fun EditorialBottomTabBar(
+    currentDestination: NavDestination?,
+    onSelectTab: (MainTabSpec, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OurTripsThemeDefaults.colors
+    Surface(
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(FLOATING_BOTTOM_DOCK_HEIGHT),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .selectableGroup()
+                .padding(4.dp),
+        ) {
+            for (tab in mainTabs) {
+                val selected = currentDestination.inTab(tab.route)
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) colors.bubbleFill else Color.Transparent,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "tabPillBg",
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    },
+                    animationSpec = tween(durationMillis = 160),
+                    label = "tabContentColor",
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(pillBg, CircleShape)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            onClick = { onSelectTab(tab, selected) },
+                        ),
+                ) {
+                    Icon(
+                        imageVector = if (selected) tab.selectedIcon else tab.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 

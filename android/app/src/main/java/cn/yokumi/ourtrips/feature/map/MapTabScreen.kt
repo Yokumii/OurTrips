@@ -2,18 +2,19 @@ package cn.yokumi.ourtrips.feature.map
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,12 +26,9 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -44,17 +42,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
+import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
+import cn.yokumi.ourtrips.core.designsystem.EditorialYearFilterBar
+import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
-import cn.yokumi.ourtrips.core.designsystem.colorForYear
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
@@ -64,15 +65,14 @@ import cn.yokumi.ourtrips.feature.root.PreviewSamples
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 private val MAP_OVERLAY_PADDING = 14.dp
-private val MAP_FLOATING_BUTTON_SIZE = 44.dp
-private val MAP_TOP_CONTROLS_INSET = MAP_OVERLAY_PADDING + MAP_FLOATING_BUTTON_SIZE + 24.dp
-private val MAP_BOTTOM_CONTROLS_INSET = MAP_OVERLAY_PADDING + 32.dp + 8.dp + 48.dp + 24.dp
+private val MAP_FLOATING_BUTTON_SIZE = 40.dp
+private val MAP_LOGO_CLEARANCE = 24.dp
 
 /**
- * 地图 Tab（对齐 iOS `MapTabView`）：
- * - 当空间快照携带有效 `effectiveMapboxToken` 时启用 Mapbox 3D/2D 引擎；
- * - 否则自动平滑降级到零外部依赖的 [VectorFootprintMap] 并显示预览模式提示胶囊；
- * - 底部提供雾效统计徽章、年份过滤条与右侧工具按钮列（回初始视图 / 定位 / 地图设置 / 刷新）。
+ * 地图 Tab（对齐 iOS `MapTabView` 与 DESIGN.md 全出血地图规范）：
+ * - 全屏画布铺满状态栏与悬浮底栏背后；
+ * - 底部提供悬浮玻璃雾效统计徽章、统一胶囊年份筛选条与右侧玻璃工具按钮列；
+ * - 地图设置使用暖纸编辑风底部抽屉。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +105,13 @@ internal fun MapTabScreen(
     } else {
         systemDark
     }
+
+    val shellInsets = LocalFloatingChromeInsets.current
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val topChromeInset = statusBarTop + shellInsets.calculateTopPadding()
+    val bottomDockInset = navBarBottom + shellInsets.calculateBottomPadding()
+    val controlsBottomInset = bottomDockInset + if (useMapboxEngine) MAP_LOGO_CLEARANCE else 0.dp
 
     var selectedPlaceId by remember { mutableStateOf<String?>(null) }
     var selectedTripId by remember { mutableStateOf<String?>(null) }
@@ -161,6 +168,8 @@ internal fun MapTabScreen(
                     selectedTripId = tripId
                     selectedPlaceId = null
                 },
+                topChromeInset = topChromeInset,
+                bottomChromeInset = bottomDockInset,
             )
         } else {
             VectorFootprintMap(
@@ -184,29 +193,32 @@ internal fun MapTabScreen(
                     selectedTripId = tripId
                     selectedPlaceId = null
                 },
-                topControlsInset = MAP_TOP_CONTROLS_INSET,
-                bottomControlsInset = MAP_BOTTOM_CONTROLS_INSET,
+                topControlsInset = topChromeInset + 48.dp,
+                bottomControlsInset = controlsBottomInset + 96.dp,
             )
         }
 
         // 地图悬浮控件随底图深浅自适应对比度（对齐 iOS `.environment(\.colorScheme, isMapCanvasDark)`）。
         OurTripsTheme(darkTheme = isMapCanvasDark) {
+            val colors = OurTripsThemeDefaults.colors
             Box(modifier = Modifier.fillMaxSize()) {
                 // 未配置 Mapbox 公开令牌时的矢量降级状态提示。
                 if (!useMapboxEngine) {
                     FallbackStatusChip(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = MAP_OVERLAY_PADDING),
+                            .padding(top = topChromeInset + 8.dp),
                     )
                 }
 
                 // 空空间欢迎卡。
                 if (snapshot.places.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        shadowElevation = 12.dp,
+                        tonalElevation = 0.dp,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(horizontal = 28.dp),
@@ -230,14 +242,18 @@ internal fun MapTabScreen(
                     }
                 }
 
-                // 底部控制行：左侧雾效统计徽章 + 年份筛选条，右侧垂直地图工具列（对齐 iOS `bottomControlsBar`）。
+                // 底部控制行：左侧雾效统计徽章 + 统一玻璃胶囊年份条，右侧垂直玻璃地图工具列（对齐 iOS `bottomControlsBar`）。
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(MAP_OVERLAY_PADDING),
+                        .padding(
+                            start = MAP_OVERLAY_PADDING,
+                            end = MAP_OVERLAY_PADDING,
+                            bottom = controlsBottomInset + MAP_OVERLAY_PADDING,
+                        ),
                 ) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -248,27 +264,15 @@ internal fun MapTabScreen(
                         }
                         val years = indexes?.availableYears.orEmpty()
                         if (years.isNotEmpty()) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            ) {
-                                YearChip(
-                                    label = stringResource(R.string.map_year_all),
-                                    colorDot = null,
-                                    selected = bindings.selectedYear == null,
-                                    onClick = { bindings.onSetYear(null) },
-                                )
-                                for (year in years) {
-                                    YearChip(
-                                        label = year.toString(),
-                                        colorDot = colorForYear(year, years),
-                                        selected = bindings.selectedYear == year,
-                                        onClick = {
-                                            bindings.onSetYear(if (bindings.selectedYear == year) null else year)
-                                        },
-                                    )
-                                }
-                            }
+                            EditorialYearFilterBar(
+                                years = years,
+                                selectedYear = bindings.selectedYear,
+                                allLabel = stringResource(R.string.map_year_all),
+                                showYearDots = true,
+                                allowToggleOff = true,
+                                floating = true,
+                                onSelectYear = bindings.onSetYear,
+                            )
                         }
                     }
 
@@ -322,10 +326,9 @@ internal fun MapTabScreen(
         // 地图设置底部抽屉（完整对齐 iOS `MapSettingsSheet`）。
         if (showSettingsSheet) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-            ModalBottomSheet(
+            EditorialModalBottomSheet(
                 onDismissRequest = { showSettingsSheet = false },
                 sheetState = sheetState,
-                containerColor = MaterialTheme.colorScheme.background,
             ) {
                 MapSettingsSheetContent(
                     settings = bindings.settings,
@@ -344,10 +347,13 @@ internal fun MapTabScreen(
 
 @Composable
 private fun FallbackStatusChip(modifier: Modifier = Modifier) {
+    val colors = OurTripsThemeDefaults.colors
     Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 6.dp,
+        tonalElevation = 0.dp,
         modifier = modifier,
     ) {
         Row(
@@ -380,29 +386,28 @@ private fun FloatingMapButton(
     isLoading: Boolean = false,
     highlighted: Boolean = false,
 ) {
+    val colors = OurTripsThemeDefaults.colors
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 8.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier.size(MAP_FLOATING_BUTTON_SIZE),
     ) {
         IconButton(onClick = onClick, enabled = !isLoading) {
             if (isLoading) {
                 CircularProgressIndicator(
                     strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
-                    tint = if (highlighted) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier.size(20.dp),
+                    tint = if (highlighted) colors.accent else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -410,35 +415,14 @@ private fun FloatingMapButton(
 }
 
 @Composable
-private fun YearChip(label: String, colorDot: Color?, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                colorDot?.let {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(8.dp)
-                            .background(it, CircleShape),
-                    )
-                }
-                Text(label)
-            }
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        ),
-    )
-}
-
-@Composable
 private fun FogStatsBadge(fogResult: FogOfWarResult) {
+    val colors = OurTripsThemeDefaults.colors
     Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 6.dp,
+        tonalElevation = 0.dp,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -447,7 +431,7 @@ private fun FogStatsBadge(fogResult: FogOfWarResult) {
             Icon(
                 imageVector = Icons.Filled.Cloud,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = colors.accent,
                 modifier = Modifier.size(14.dp),
             )
             Text(
@@ -456,8 +440,11 @@ private fun FogStatsBadge(fogResult: FogOfWarResult) {
                     fogResult.provincesCount,
                     fogResult.citiesCount,
                 ),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

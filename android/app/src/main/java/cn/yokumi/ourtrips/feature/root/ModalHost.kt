@@ -1,11 +1,11 @@
 package cn.yokumi.ourtrips.feature.root
 
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
 
@@ -25,7 +25,7 @@ internal fun ModalHost(
     modifier: Modifier = Modifier,
 ) {
     if (invite != null) {
-        ModalBottomSheet(
+        EditorialModalBottomSheet(
             onDismissRequest = onDismissInvite,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             modifier = modifier,

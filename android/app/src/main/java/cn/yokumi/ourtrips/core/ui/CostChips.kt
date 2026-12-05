@@ -25,9 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.Danger
-import cn.yokumi.ourtrips.core.designsystem.Good
-import cn.yokumi.ourtrips.core.designsystem.Warn
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.CostInfo
 import cn.yokumi.ourtrips.core.model.CostKind
 import cn.yokumi.ourtrips.core.model.CostVerdict
@@ -41,11 +39,12 @@ internal fun CostChips(cost: CostInfo, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier,
     ) {
+        val semanticColors = OurTripsThemeDefaults.colors
         cost.verdict?.let { verdict ->
             val color = when (verdict) {
-                CostVerdict.GOOD -> Good
-                CostVerdict.OK -> Warn
-                CostVerdict.BAD -> Danger
+                CostVerdict.GOOD -> semanticColors.good
+                CostVerdict.OK -> semanticColors.warn
+                CostVerdict.BAD -> semanticColors.danger
             }
             Text(
                 text = stringResource(verdictLabelRes(cost.kind, verdict)),
