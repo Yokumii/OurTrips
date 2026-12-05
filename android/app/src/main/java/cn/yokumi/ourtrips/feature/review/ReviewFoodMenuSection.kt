@@ -108,7 +108,7 @@ internal fun ReviewFoodMenuSection(
                             .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)),
                     )
                     Text(
-                        text = menu.yearSpanLabel,
+                        text = menu.yearSpanLabel ?: stringResource(R.string.app_name),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,
@@ -219,11 +219,18 @@ internal fun ReviewFoodMenuSection(
     }
 }
 
+/** 按当前语言拼接菜品名称（中文使用顿号「、」，英文及其他语言使用「, 」），无菜品时回退地点名。 */
+internal fun ReviewFoodDish.formattedTitle(locale: Locale): String? = when {
+    dishItems.isNotEmpty() -> dishItems.joinToString(if (locale.language == "zh") "、" else ", ")
+    !fallbackPlaceName.isNullOrEmpty() -> fallbackPlaceName
+    else -> null
+}
+
 @Composable
 private fun FoodMenuDishRow(dish: ReviewFoodDish, isAvoid: Boolean, isLife: Boolean, onClick: () -> Unit) {
-    val title = dish.customTitle ?: stringResource(R.string.review_food_default_title)
-    val leaderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
     val locale = LocalLocale.current.platformLocale
+    val title = dish.formattedTitle(locale) ?: stringResource(R.string.review_food_default_title)
+    val leaderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
     val hasCity = dish.displayCity.isNotEmpty()
 
     val rowModifier = Modifier

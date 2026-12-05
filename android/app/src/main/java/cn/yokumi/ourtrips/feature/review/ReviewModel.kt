@@ -391,23 +391,21 @@ object ReviewModel {
 
         fun toDish(moment: MomentDTO, cost: CostInfo): ReviewFoodDish {
             val place = moment.placeId?.let { placesById[it] }
-            val itemsTitle = cost.items.filter { it.isNotBlank() }.joinToString("、")
-            val customTitle = when {
-                itemsTitle.isNotEmpty() -> itemsTitle
-                !place?.name.isNullOrEmpty() -> place.name
-                else -> null
-            }
+            val dishItems = cost.items.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
+            val fallbackPlaceName = place?.name?.trim()?.takeIf(String::isNotEmpty)
             val rawCity = place?.city?.let(RegionText::stripCitySuffix).orEmpty()
-            val displayCity = if (rawCity.isNotEmpty() && (customTitle == null || !customTitle.contains(rawCity))) {
-                rawCity
-            } else {
-                ""
+            val titleMentionsCity = when {
+                rawCity.isEmpty() -> false
+                dishItems.isNotEmpty() -> dishItems.any { it.contains(rawCity) }
+                else -> fallbackPlaceName?.contains(rawCity) == true
             }
+            val displayCity = if (rawCity.isNotEmpty() && !titleMentionsCity) rawCity else ""
             val peopleCount = max(1, cost.people ?: 1)
             val perPersonAmount = cost.amount?.takeIf { it > 0.0 }?.let { it / peopleCount.toDouble() }
             return ReviewFoodDish(
                 moment = moment,
-                customTitle = customTitle,
+                dishItems = dishItems,
+                fallbackPlaceName = fallbackPlaceName,
                 displayCity = displayCity,
                 perPersonAmount = perPersonAmount,
                 peopleCount = peopleCount,
@@ -438,12 +436,13 @@ object ReviewModel {
             val sorted = availableYears.sorted()
             val first = sorted.firstOrNull()
             val last = sorted.lastOrNull()
-            when {
-                first != null && last != null -> if (first == last) "$first" else "$first–$last"
-                else -> "OurTrips"
+            if (first != null && last != null) {
+                if (first == last) "$first" else "$first–$last"
+            } else {
+                null
             }
         } else {
-            selectedYear?.toString().orEmpty()
+            selectedYear?.toString()
         }
 
         return ReviewFoodMenuData(

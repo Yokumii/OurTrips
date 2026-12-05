@@ -19,6 +19,7 @@ import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -359,7 +360,9 @@ class ReviewModelTest {
         )
 
         val signatureDish = menu.courses[0].items.single()
-        assertEquals("东坡肉、片儿川", signatureDish.customTitle)
+        assertEquals(listOf("东坡肉", "片儿川"), signatureDish.dishItems)
+        assertEquals("东坡肉、片儿川", signatureDish.formattedTitle(Locale.CHINA))
+        assertEquals("东坡肉, 片儿川", signatureDish.formattedTitle(Locale.US))
         assertEquals("杭州", signatureDish.displayCity)
         assertEquals(50.0, signatureDish.perPersonAmount ?: 0.0, 1e-6)
         assertEquals(4, signatureDish.peopleCount)
@@ -371,7 +374,8 @@ class ReviewModelTest {
         // 菜品列表为空时回退地点名，且避雷组标记 isAvoid = true。
         assertTrue(menu.courses[2].isAvoid)
         val avoidDish = menu.courses[2].items.single()
-        assertEquals("姑苏面馆", avoidDish.customTitle)
+        assertEquals("姑苏面馆", avoidDish.formattedTitle(Locale.CHINA))
+        assertEquals("姑苏面馆", avoidDish.formattedTitle(Locale.US))
         assertEquals("苏州", avoidDish.displayCity)
         assertEquals(44.0, avoidDish.perPersonAmount ?: 0.0, 1e-6)
     }

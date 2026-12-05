@@ -3,7 +3,6 @@ package cn.yokumi.ourtrips.feature.review
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,15 +54,15 @@ internal fun ReviewHighlightsSection(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier.fillMaxWidth()) {
         EditorialSectionHeader(title = stringResource(R.string.review_section_highlights))
 
-        val gridItems = if (items.size % 2 == 1) {
+        val hasLeadingWide = items.size % 2 == 1
+        if (hasLeadingWide) {
+            val lead = items.first()
             WideHighlightCard(
-                item = items.first(),
-                onClick = { onOpenCalendarDate(items.first().dateKey) },
+                item = lead,
+                onClick = { onOpenCalendarDate(lead.dateKey) },
             )
-            items.drop(1)
-        } else {
-            items
         }
+        val gridItems = if (hasLeadingWide) items.drop(1) else items
 
         if (gridItems.isNotEmpty()) {
             val pairs = gridItems.chunked(2)
@@ -94,13 +93,13 @@ internal fun ReviewHighlightsSection(
 private fun WideHighlightCard(item: ReviewHighlightItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (kicker, title, dateLabel) = highlightTexts(item)
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
-            .testTag("review.highlight.${item.id}")
-            .clickable(role = Role.Button, onClick = onClick),
+            .testTag("review.highlight.${item.id}"),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -156,12 +155,11 @@ private fun WideHighlightCard(item: ReviewHighlightItem, onClick: () -> Unit, mo
 private fun SquareHighlightCard(item: ReviewHighlightItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (kicker, title, dateLabel) = highlightTexts(item)
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .testTag("review.highlight.${item.id}")
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.testTag("review.highlight.${item.id}"),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,7 +207,7 @@ private fun SquareHighlightCard(item: ReviewHighlightItem, onClick: () -> Unit, 
 
 @Composable
 private fun highlightTexts(item: ReviewHighlightItem): Triple<String, String, String> {
-    val formattedDate = DateText.formatDate(item.dateKey)
+    val formattedDate = DateText.formatDate(item.dateKey, locale = LocalLocale.current.platformLocale)
     return when (item.kind) {
         ReviewHighlightKind.FIRST -> Triple(
             stringResource(R.string.review_highlight_first),

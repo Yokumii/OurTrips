@@ -100,7 +100,8 @@ enum class ReviewFoodCourseKind {
 /** 菜单中的单道菜品记录。 */
 data class ReviewFoodDish(
     val moment: MomentDTO,
-    val customTitle: String?,
+    val dishItems: List<String>,
+    val fallbackPlaceName: String?,
     val displayCity: String,
     val perPersonAmount: Double?,
     val peopleCount: Int,
@@ -113,7 +114,7 @@ data class ReviewFoodCourse(val kind: ReviewFoodCourseKind, val isAvoid: Boolean
 
 /** 餐厅菜单完整数据。 */
 data class ReviewFoodMenuData(
-    val yearSpanLabel: String,
+    val yearSpanLabel: String?,
     val total: Int,
     val citiesCount: Int,
     val courses: List<ReviewFoodCourse>,
