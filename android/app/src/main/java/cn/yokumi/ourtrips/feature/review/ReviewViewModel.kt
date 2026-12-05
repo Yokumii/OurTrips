@@ -7,11 +7,13 @@ import androidx.lifecycle.viewModelScope
 import cn.yokumi.ourtrips.core.common.DefaultDispatcher
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
+import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,41 +29,83 @@ import kotlinx.coroutines.withContext
 /**
  * 回顾 Tab 的界面状态：观察 [ActiveSpaceStore.state] 与内置城市边界 [CityRegionsStore]，
  * 在快照、城市边界或选中年份变化时在后台线程重算年度/人生回顾数据；
- * 空间切换时外层 `MainRoute` 重建条目，本 ViewModel 随之重置。
+ * 本 ViewModel 绑定于 `ReviewHomeRoute`，进入回顾 Tab 时按需创建，空间切换时随外层 `MainRoute` 重置。
  */
 @HiltViewModel
-class ReviewViewModel @Inject constructor(
+class ReviewViewModel private constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val cityRegionsStore: CityRegionsStore,
-    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val computeReview: (
+        SpaceSnapshotDTO,
+        SnapshotIndexes,
+        List<CityBoundary>,
+        Int?,
+    ) -> ReviewUiState,
 ) : ViewModel() {
 
-    private val _selectedYear = MutableStateFlow<Int?>(null)
-    val selectedYear: StateFlow<Int?> = _selectedYear.asStateFlow()
+    @Inject
+    constructor(
+        activeSpaceStore: ActiveSpaceStore,
+        cityRegionsStore: CityRegionsStore,
+        @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
+    ) : this(
+        activeSpaceStore = activeSpaceStore,
+        cityRegionsStore = cityRegionsStore,
+        defaultDispatcher = defaultDispatcher,
+        computeReview = ReviewModel::compute,
+    )
+
+    private data class ComputeInput(
+        val snapshot: SpaceSnapshotDTO,
+        val indexes: SnapshotIndexes,
+        val year: Int?,
+        val cities: List<CityBoundary>,
+    )
+
+    private val requestedYear = MutableStateFlow<Int?>(null)
 
     private val _cities = MutableStateFlow<List<CityBoundary>>(emptyList())
     val cities: StateFlow<List<CityBoundary>> = _cities.asStateFlow()
 
+    /** 仅在快照实例变化时在后台重建查找表，年份与城市更新直接复用。 */
+    private val snapshotWithIndexes: Flow<Pair<SpaceSnapshotDTO, SnapshotIndexes>?> =
+        activeSpaceStore.state
+            .map { it.snapshot }
+            .distinctUntilChanged()
+            .mapLatest { snapshot ->
+                snapshot?.let { current ->
+                    withContext(defaultDispatcher) { current to SnapshotIndexes(current) }
+                }
+            }
+
     val reviewState: StateFlow<ReviewUiState?> = combine(
-        activeSpaceStore.state.map { it.snapshot }.distinctUntilChanged(),
-        _selectedYear,
+        snapshotWithIndexes,
+        requestedYear,
         _cities,
-    ) { snapshot, year, cities ->
-        Triple(snapshot, year, cities)
-    }.mapLatest { (snapshot, year, cities) ->
-        if (snapshot == null) {
+    ) { snapshotPair, year, cities ->
+        if (snapshotPair == null) {
+            null
+        } else {
+            val (snapshot, indexes) = snapshotPair
+            val effectiveYear = year?.takeIf { it in indexes.availableYears }
+            ComputeInput(
+                snapshot = snapshot,
+                indexes = indexes,
+                year = effectiveYear,
+                cities = cities,
+            )
+        }
+    }.distinctUntilChanged().mapLatest { input ->
+        if (input == null) {
             null
         } else {
             withContext(defaultDispatcher) {
-                val indexes = SnapshotIndexes(snapshot)
-                if (year != null && year !in indexes.availableYears) {
-                    _selectedYear.value = null
-                }
-                ReviewModel.compute(
-                    snapshot = snapshot,
-                    indexes = indexes,
-                    cities = cities,
-                    requestedYear = year,
+                computeReview(
+                    input.snapshot,
+                    input.indexes,
+                    input.cities,
+                    input.year,
                 )
             }
         }
@@ -78,6 +122,30 @@ class ReviewViewModel @Inject constructor(
     }
 
     fun setYear(year: Int?) {
-        _selectedYear.value = year
+        val availableYears = reviewState.value?.availableYears
+        requestedYear.value = if (year != null && availableYears != null && year !in availableYears) {
+            null
+        } else {
+            year
+        }
+    }
+
+    internal companion object {
+        internal fun forTesting(
+            activeSpaceStore: ActiveSpaceStore,
+            cityRegionsStore: CityRegionsStore,
+            defaultDispatcher: CoroutineDispatcher,
+            computeReview: (
+                SpaceSnapshotDTO,
+                SnapshotIndexes,
+                List<CityBoundary>,
+                Int?,
+            ) -> ReviewUiState = ReviewModel::compute,
+        ): ReviewViewModel = ReviewViewModel(
+            activeSpaceStore = activeSpaceStore,
+            cityRegionsStore = cityRegionsStore,
+            defaultDispatcher = defaultDispatcher,
+            computeReview = computeReview,
+        )
     }
 }

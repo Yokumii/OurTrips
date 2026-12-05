@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +48,7 @@ import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
+import cn.yokumi.ourtrips.feature.calendar.CalendarFocusRequest
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
@@ -115,7 +115,20 @@ internal fun MainShell(
     onEnterExistingSpace: (SpaceDTO) -> Unit,
     mapTab: MapTabBindings,
     modifier: Modifier = Modifier,
-    reviewTab: ReviewTabBindings = ReviewTabBindings(),
+    reviewTabContent: @Composable (
+        space: ActiveSpaceState,
+        onOpenTrip: (String) -> Unit,
+        onOpenCalendarDate: (String) -> Unit,
+        onRefresh: () -> Unit,
+    ) -> Unit = { currentSpace, openTrip, openCalendarDate, refresh ->
+        ReviewTabScreen(
+            space = currentSpace,
+            bindings = ReviewTabBindings(),
+            onOpenTrip = openTrip,
+            onOpenCalendarDate = openCalendarDate,
+            onRefresh = refresh,
+        )
+    },
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -123,12 +136,11 @@ internal fun MainShell(
     val isTopLevel = currentDestination.isTopLevelDestination()
     // 快照不变时复用同一份查找表，供各 Tab 读取。
     val indexes = space.snapshot?.let { snapshot -> remember(snapshot) { SnapshotIndexes(snapshot) } }
-    var calendarFocusRevision by remember { mutableIntStateOf(0) }
-    var calendarFocusRequest by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var calendarFocusRequest by remember { mutableStateOf<CalendarFocusRequest?>(null) }
 
     fun openCalendarDate(dateKey: String) {
-        calendarFocusRevision += 1
-        calendarFocusRequest = calendarFocusRevision to dateKey
+        val nextRevision = (calendarFocusRequest?.revision ?: 0) + 1
+        calendarFocusRequest = CalendarFocusRequest(revision = nextRevision, dateKey = dateKey)
         navController.navigateToTab(CalendarTabRoute)
         navController.popBackStack(CalendarHomeRoute, inclusive = false)
     }
@@ -244,13 +256,11 @@ internal fun MainShell(
                 }
                 navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {
                     composable<ReviewHomeRoute> {
-                        ReviewTabScreen(
-                            space = space,
-                            indexes = indexes,
-                            bindings = reviewTab,
-                            onOpenTrip = { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
-                            onOpenCalendarDate = ::openCalendarDate,
-                            onRefresh = onRetrySpace,
+                        reviewTabContent(
+                            space,
+                            { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
+                            ::openCalendarDate,
+                            onRetrySpace,
                         )
                     }
                     composable<ReviewTripDetailRoute> { entry ->

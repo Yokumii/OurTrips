@@ -50,7 +50,6 @@ import cn.yokumi.ourtrips.core.designsystem.Danger
 import cn.yokumi.ourtrips.core.designsystem.Good
 import cn.yokumi.ourtrips.core.designsystem.Warn
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
-import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
 
@@ -65,7 +64,6 @@ internal fun ReviewFoodMenuSection(
     isLife: Boolean,
     onOpenCalendarDate: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenPhoto: ((List<MediaDTO>, Int) -> Unit)? = null,
 ) {
     if (menu.courses.isEmpty()) return
 
@@ -208,13 +206,7 @@ internal fun ReviewFoodMenuSection(
                                 isAvoid = course.isAvoid,
                                 isLife = isLife,
                                 grayscaleFilter = grayscaleFilter,
-                                onClick = {
-                                    if (onOpenPhoto != null && dish.moment.media.isNotEmpty()) {
-                                        onOpenPhoto(dish.moment.media, 0)
-                                    } else {
-                                        onOpenCalendarDate(dish.moment.dateKey)
-                                    }
-                                },
+                                onClick = { onOpenCalendarDate(dish.moment.dateKey) },
                             )
                         }
                     }

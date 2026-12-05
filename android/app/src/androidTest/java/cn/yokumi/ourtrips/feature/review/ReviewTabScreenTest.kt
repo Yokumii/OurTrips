@@ -178,14 +178,43 @@ class ReviewTabScreenTest {
         )
     }
 
+    private fun bindingsFor(
+        snapshot: SpaceSnapshotDTO,
+        selectedYear: Int? = null,
+        onSetYear: (Int?) -> Unit = {},
+    ): ReviewTabBindings = ReviewTabBindings(
+        reviewState = ReviewModel.compute(
+            snapshot = snapshot,
+            indexes = SnapshotIndexes(snapshot),
+            cities = emptyList(),
+            requestedYear = selectedYear,
+        ),
+        onSetYear = onSetYear,
+    )
+
     @Test
     fun showsLoadingWhileSnapshotIsMissing() {
         composeRule.setContent {
             OurTripsTheme {
-                ReviewTabScreen(space = ActiveSpaceState(), indexes = null)
+                ReviewTabScreen(space = ActiveSpaceState())
             }
         }
         composeRule.onNodeWithText(context.getString(R.string.main_loading_space)).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsComputingIndicatorWhenReviewStateIsPending() {
+        val snapshot = richSnapshot(isOrganization = false)
+        composeRule.setContent {
+            OurTripsTheme {
+                ReviewTabScreen(
+                    space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
+                    bindings = ReviewTabBindings(reviewState = null),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("review.computing").assertIsDisplayed()
+        composeRule.onNodeWithTag("review.list").assertDoesNotExist()
     }
 
     @Test
@@ -197,7 +226,6 @@ class ReviewTabScreenTest {
                     space = ActiveSpaceState(
                         loadError = AppMessage.Resource(R.string.error_network, "timeout"),
                     ),
-                    indexes = null,
                     onRefresh = { retried = true },
                 )
             }
@@ -213,7 +241,7 @@ class ReviewTabScreenTest {
             OurTripsTheme {
                 ReviewTabScreen(
                     space = ActiveSpaceState(slug = emptySnapshot.space.slug, snapshot = emptySnapshot),
-                    indexes = SnapshotIndexes(emptySnapshot),
+                    bindings = bindingsFor(emptySnapshot),
                 )
             }
         }
@@ -232,8 +260,8 @@ class ReviewTabScreenTest {
             OurTripsTheme {
                 ReviewTabScreen(
                     space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
-                    indexes = SnapshotIndexes(snapshot),
-                    bindings = ReviewTabBindings(
+                    bindings = bindingsFor(
+                        snapshot = snapshot,
                         selectedYear = selectedYear,
                         onSetYear = { selectedYear = it },
                     ),
@@ -277,7 +305,7 @@ class ReviewTabScreenTest {
             OurTripsTheme {
                 ReviewTabScreen(
                     space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
-                    indexes = SnapshotIndexes(snapshot),
+                    bindings = bindingsFor(snapshot),
                 )
             }
         }

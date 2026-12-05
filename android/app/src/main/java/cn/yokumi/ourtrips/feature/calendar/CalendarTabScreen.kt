@@ -82,6 +82,9 @@ import kotlinx.coroutines.launch
 
 private const val AGENDA_DAYS_FIRST_ITEM_INDEX = 4
 
+/** 从其他 Tab 跳转至日历指定日期的一次性请求；通过递增 [revision] 区分重复点击同一天。 */
+internal data class CalendarFocusRequest(val revision: Int, val dateKey: String)
+
 /**
  * 日历 Tab：支持「月历 / 时间流」双视图、圆角照片月历（含法定节假日休/班徽标）、
  * 快速年月选择抽屉、单日记录与账单详情、前后有记录日期跳转、旅程详情直达与下拉刷新。
@@ -94,7 +97,7 @@ internal fun CalendarTabScreen(
     onOpenTrip: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    focusRequest: Pair<Int, String>? = null,
+    focusRequest: CalendarFocusRequest? = null,
     todayKey: String = DateText.todayKey(),
 ) {
     val snapshot = space.snapshot

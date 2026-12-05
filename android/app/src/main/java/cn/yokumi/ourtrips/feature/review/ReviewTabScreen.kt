@@ -20,16 +20,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +49,6 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.model.CostInfo
 import cn.yokumi.ourtrips.core.model.CostKind
 import cn.yokumi.ourtrips.core.model.CostVerdict
-import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
@@ -69,16 +67,14 @@ import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 @Composable
 internal fun ReviewTabScreen(
     space: ActiveSpaceState,
-    indexes: SnapshotIndexes?,
     bindings: ReviewTabBindings = ReviewTabBindings(),
     onOpenTrip: (String) -> Unit = {},
     onOpenCalendarDate: (String) -> Unit = {},
-    onOpenPhoto: ((List<MediaDTO>, Int) -> Unit)? = null,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snapshot = space.snapshot
-    if (snapshot == null || indexes == null) {
+    if (snapshot == null) {
         SpaceTabShell(
             space = space,
             icon = Icons.Outlined.AutoAwesome,
@@ -90,21 +86,21 @@ internal fun ReviewTabScreen(
         return
     }
 
-    val state = bindings.reviewState ?: remember(snapshot, indexes, bindings.cities, bindings.selectedYear) {
-        ReviewModel.compute(
-            snapshot = snapshot,
-            indexes = indexes,
-            cities = bindings.cities,
-            requestedYear = bindings.selectedYear,
-        )
+    val state = bindings.reviewState
+    if (state == null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("review.computing"),
+        ) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
-    var highlightedCityId by rememberSaveable { mutableStateOf<String?>(null) }
+    var highlightedCityId by rememberSaveable(state.selectedYear) { mutableStateOf<String?>(null) }
     var fitFootprintToVisited by rememberSaveable { mutableStateOf(true) }
-
-    LaunchedEffect(state.selectedYear) {
-        highlightedCityId = null
-    }
 
     PullToRefreshBox(
         isRefreshing = space.isRefreshing,
@@ -127,10 +123,7 @@ internal fun ReviewTabScreen(
                 ReviewYearFilterBar(
                     years = state.availableYears,
                     selectedYear = state.selectedYear,
-                    onSelectYear = { year ->
-                        highlightedCityId = null
-                        bindings.onSetYear(year)
-                    },
+                    onSelectYear = bindings.onSetYear,
                 )
             }
 
@@ -148,10 +141,7 @@ internal fun ReviewTabScreen(
                         item(key = "life-years") {
                             ReviewLifeYearsSection(
                                 rows = state.lifeYearRows,
-                                onSelectYear = { year ->
-                                    highlightedCityId = null
-                                    bindings.onSetYear(year)
-                                },
+                                onSelectYear = bindings.onSetYear,
                             )
                         }
                     }
@@ -202,7 +192,6 @@ internal fun ReviewTabScreen(
                             menu = state.foodMenu,
                             isLife = state.isLife,
                             onOpenCalendarDate = onOpenCalendarDate,
-                            onOpenPhoto = onOpenPhoto,
                         )
                     }
                 }
@@ -412,8 +401,14 @@ private fun ReviewTabScreenLightPreview() {
         val snapshot = reviewPreviewSnapshot()
         ReviewTabScreen(
             space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
-            indexes = SnapshotIndexes(snapshot),
-            bindings = ReviewTabBindings(selectedYear = 2026),
+            bindings = ReviewTabBindings(
+                reviewState = ReviewModel.compute(
+                    snapshot = snapshot,
+                    indexes = SnapshotIndexes(snapshot),
+                    cities = emptyList(),
+                    requestedYear = 2026,
+                ),
+            ),
         )
     }
 }
@@ -425,8 +420,14 @@ private fun ReviewTabScreenDarkPreview() {
         val snapshot = reviewPreviewSnapshot()
         ReviewTabScreen(
             space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
-            indexes = SnapshotIndexes(snapshot),
-            bindings = ReviewTabBindings(selectedYear = null),
+            bindings = ReviewTabBindings(
+                reviewState = ReviewModel.compute(
+                    snapshot = snapshot,
+                    indexes = SnapshotIndexes(snapshot),
+                    cities = emptyList(),
+                    requestedYear = null,
+                ),
+            ),
         )
     }
 }

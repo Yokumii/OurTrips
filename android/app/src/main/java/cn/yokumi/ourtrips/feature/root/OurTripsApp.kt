@@ -29,6 +29,7 @@ import cn.yokumi.ourtrips.feature.auth.AuthViewModel
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
+import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
 import kotlinx.coroutines.flow.Flow
 
@@ -78,17 +79,16 @@ internal fun OurTripsRoot(
             onLogin = viewModel::login,
         )
     },
-    // 主界面的内容槽：Hilt 接线 AppShellViewModel（全局模态）、MapViewModel（地图 Tab）与 ReviewViewModel（回顾 Tab）。
+    // 主界面的内容槽：Hilt 接线 AppShellViewModel（全局模态）、MapViewModel（地图 Tab），
+    // ReviewViewModel 下沉至回顾 Tab 路由内容槽内按需创建与收集。
     mainShellContent: @Composable () -> Unit = {
         val shellViewModel: AppShellViewModel = hiltViewModel()
         val mapViewModel: MapViewModel = hiltViewModel()
-        val reviewViewModel: ReviewViewModel = hiltViewModel()
         val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
         val existingSpace = shellState.invitePreview.preview?.let { preview ->
             shellViewModel.existingSpaceFor(preview)
         }
         val mapTab = assembleMapBindings(mapViewModel)
-        val reviewTab = assembleReviewBindings(reviewViewModel)
         MainShell(
             session = sessionState,
             space = spaceState,
@@ -102,7 +102,17 @@ internal fun OurTripsRoot(
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
             mapTab = mapTab,
-            reviewTab = reviewTab,
+            reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
+                val reviewViewModel: ReviewViewModel = hiltViewModel()
+                val reviewTab = assembleReviewBindings(reviewViewModel)
+                ReviewTabScreen(
+                    space = currentSpace,
+                    bindings = reviewTab,
+                    onOpenTrip = onOpenTrip,
+                    onOpenCalendarDate = onOpenCalendarDate,
+                    onRefresh = onRefresh,
+                )
+            },
         )
     },
 ) {
@@ -179,11 +189,9 @@ private fun assembleMapBindings(viewModel: MapViewModel): MapTabBindings {
 /** 把回顾 Tab 的 ViewModel 状态组装成纯参数绑定。 */
 @Composable
 private fun assembleReviewBindings(viewModel: ReviewViewModel): ReviewTabBindings {
-    val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
     val reviewState by viewModel.reviewState.collectAsStateWithLifecycle()
     val cities by viewModel.cities.collectAsStateWithLifecycle()
     return ReviewTabBindings(
-        selectedYear = selectedYear,
         reviewState = reviewState,
         cities = cities,
         onSetYear = viewModel::setYear,
