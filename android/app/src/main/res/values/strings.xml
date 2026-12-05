@@ -275,4 +275,28 @@
     <string name="map_year_all">全部</string>
     <string name="map_empty_title">还没有任何足迹</string>
     <string name="map_empty_body">添加地点与旅程后，地图会点亮你走过的城市。</string>
+    <string name="map_detail_close">关闭详情</string>
+    <string name="map_place_moments_count">· %1$d 条记录</string>
+    <string name="map_place_empty_moments">这个地点还没有旅行记录</string>
+    <string name="map_place_checkin_label">打卡</string>
+    <string name="map_trip_open_full">查看完整旅程</string>
+    <string name="map_trip_stops_title">沿途站点（%1$d）</string>
+
+    <!-- 地点分类 -->
+    <string name="place_kind_spot">景点</string>
+    <string name="place_kind_restaurant">美食</string>
+    <string name="place_kind_cafe">咖啡</string>
+    <string name="place_kind_hotel">住宿</string>
+    <string name="place_kind_station">车站</string>
+    <string name="place_kind_airport">机场</string>
+    <string name="place_kind_park">公园</string>
+    <string name="place_kind_museum">博物馆</string>
+    <string name="place_kind_shop">商店</string>
+    <string name="place_kind_city">城市</string>
+
+    <!-- 全屏照片灯箱 -->
+    <string name="lightbox_close">关闭相册</string>
+    <string name="lightbox_share_photo">分享或保存照片</string>
+    <string name="lightbox_share_chooser_title">分享照片</string>
+    <string name="lightbox_load_failed">图片加载失败</string>
 </resources>

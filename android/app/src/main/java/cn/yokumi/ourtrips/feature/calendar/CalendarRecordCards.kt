@@ -36,6 +36,7 @@ import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.PlaceDTO
@@ -105,6 +106,7 @@ internal fun EditorialMomentCard(
     isOrganization: Boolean,
     onOpenTrip: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -152,7 +154,10 @@ internal fun EditorialMomentCard(
             }
 
             if (moment.media.isNotEmpty()) {
-                MediaGrid(media = moment.media)
+                MediaGrid(
+                    media = moment.media,
+                    onPhotoClick = { index -> onOpenLightbox(moment.media, index) },
+                )
             }
 
             if (moment.kind == MomentKind.CHECKIN && moment.text.isEmpty() && place != null) {

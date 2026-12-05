@@ -8,6 +8,7 @@ import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
+import cn.yokumi.ourtrips.feature.editor.PhotoLightboxDialog
 
 /**
  * 全局模态的渲染层，对应 iOS 的 appGlobalModals modifier：
@@ -23,6 +24,8 @@ internal fun ModalHost(
     onAcceptInvite: () -> Unit,
     onEnterExistingSpace: (SpaceDTO) -> Unit,
     modifier: Modifier = Modifier,
+    lightbox: LightboxUiState? = null,
+    onDismissLightbox: () -> Unit = {},
 ) {
     if (invite != null) {
         EditorialModalBottomSheet(
@@ -39,5 +42,13 @@ internal fun ModalHost(
                 onEnterExisting = onEnterExistingSpace,
             )
         }
+    }
+
+    if (lightbox != null && lightbox.media.isNotEmpty()) {
+        PhotoLightboxDialog(
+            media = lightbox.media,
+            initialIndex = lightbox.initialIndex,
+            onDismiss = onDismissLightbox,
+        )
     }
 }

@@ -2,7 +2,9 @@ package cn.yokumi.ourtrips.core.geo
 
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.RouteSegment
+import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -65,5 +67,12 @@ object GeoMath {
         }
         val t = (((px - ax) * dx + (py - ay) * dy) / lenSq).coerceIn(0f, 1f)
         return hypot(px - (ax + t * dx), py - (ay + t * dy))
+    }
+
+    /** 将经纬度格式化为带方向后缀的度分字符串（如 `30.2741°N, 120.1551°E`。 */
+    fun formatCoordinate(latitude: Double, longitude: Double): String {
+        val latDir = if (latitude >= 0.0) "N" else "S"
+        val lngDir = if (longitude >= 0.0) "E" else "W"
+        return String.format(Locale.ROOT, "%.4f°%s, %.4f°%s", abs(latitude), latDir, abs(longitude), lngDir)
     }
 }

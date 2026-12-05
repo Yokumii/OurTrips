@@ -16,18 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.Hotel
-import androidx.compose.material.icons.filled.LocalCafe
-import androidx.compose.material.icons.filled.LocationCity
-import androidx.compose.material.icons.filled.Museum
-import androidx.compose.material.icons.filled.Park
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Train
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.ui.PlaceKindUi
 
 /**
  * 地点地图标记，对齐 iOS `PlacePinView` 与 DESIGN.md `.map-pin`：
@@ -135,7 +123,7 @@ internal fun PlacePin(
                         .border(2.dp, Color.White, CircleShape),
                 ) {
                     Icon(
-                        imageVector = placeKindIcon(place.kind),
+                        imageVector = PlaceKindUi.iconFor(place.kind),
                         contentDescription = place.name,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp),
@@ -189,19 +177,4 @@ internal fun PlacePin(
             )
         }
     }
-}
-
-/** 将后端内置 `place.kind` 映射为 Material 图标（对齐 iOS `BuiltInPlaceKind.sfSymbol`）。 */
-internal fun placeKindIcon(rawKind: String): ImageVector = when (rawKind) {
-    "spot" -> Icons.Filled.CameraAlt
-    "restaurant" -> Icons.Filled.Restaurant
-    "cafe" -> Icons.Filled.LocalCafe
-    "hotel" -> Icons.Filled.Hotel
-    "station" -> Icons.Filled.Train
-    "airport" -> Icons.Filled.Flight
-    "park" -> Icons.Filled.Park
-    "museum" -> Icons.Filled.Museum
-    "shop" -> Icons.Filled.ShoppingBag
-    "city" -> Icons.Filled.LocationCity
-    else -> Icons.Filled.Place
 }

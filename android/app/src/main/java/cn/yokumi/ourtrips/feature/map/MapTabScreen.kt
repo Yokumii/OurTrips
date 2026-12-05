@@ -1,6 +1,9 @@
 package cn.yokumi.ourtrips.feature.map
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +62,8 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
+import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
@@ -83,6 +88,8 @@ internal fun MapTabScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     allowMapbox: Boolean = true,
+    onOpenTripDetail: (String) -> Unit = {},
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
@@ -242,10 +249,12 @@ internal fun MapTabScreen(
                     }
                 }
 
-                // 底部控制行：左侧雾效统计徽章 + 统一玻璃胶囊年份条，右侧垂直玻璃地图工具列（对齐 iOS `bottomControlsBar`）。
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // 底部控制行：选中地点/旅程弹出详情抽屉时淡出让位（对齐 iOS `bottomControlsBar`）。
+                val hasDetailSelection = selectedPlaceId != null || selectedTripId != null
+                AnimatedVisibility(
+                    visible = !hasDetailSelection,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
@@ -255,70 +264,136 @@ internal fun MapTabScreen(
                             bottom = controlsBottomInset + MAP_OVERLAY_PADDING,
                         ),
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f),
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        if (bindings.settings.showFog) {
-                            bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (bindings.settings.showFog) {
+                                bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
+                            }
+                            val years = indexes?.availableYears.orEmpty()
+                            if (years.isNotEmpty()) {
+                                EditorialYearFilterBar(
+                                    years = years,
+                                    selectedYear = bindings.selectedYear,
+                                    allLabel = stringResource(R.string.map_year_all),
+                                    showYearDots = true,
+                                    allowToggleOff = true,
+                                    floating = true,
+                                    onSelectYear = bindings.onSetYear,
+                                )
+                            }
                         }
-                        val years = indexes?.availableYears.orEmpty()
-                        if (years.isNotEmpty()) {
-                            EditorialYearFilterBar(
-                                years = years,
-                                selectedYear = bindings.selectedYear,
-                                allLabel = stringResource(R.string.map_year_all),
-                                showYearDots = true,
-                                allowToggleOff = true,
-                                floating = true,
-                                onSelectYear = bindings.onSetYear,
+
+                        // 右侧垂直地图工具列：回初始视图 / 定位 / 地图设置 / 刷新
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            FloatingMapButton(
+                                icon = Icons.Filled.Home,
+                                contentDescription = stringResource(R.string.map_reset_view),
+                                onClick = {
+                                    selectedPlaceId = null
+                                    selectedTripId = null
+                                    cameraTarget = MapCameraTarget.FitAll
+                                    cameraRevision += 1
+                                },
+                            )
+                            FloatingMapButton(
+                                icon = Icons.Filled.MyLocation,
+                                contentDescription = stringResource(R.string.map_locate_me),
+                                isLoading = locationController.isLocating,
+                                highlighted = locationController.hasLocatedOnce,
+                                onClick = {
+                                    locationController.requestCurrentLocation(
+                                        launchPermissionRequest = launchLocationPermission,
+                                        onLocated = { coord ->
+                                            cameraTarget = MapCameraTarget.UserLocation(coord)
+                                            cameraRevision += 1
+                                        },
+                                        onError = bindings.onShowMessage,
+                                    )
+                                },
+                            )
+                            FloatingMapButton(
+                                icon = Icons.Filled.Layers,
+                                contentDescription = stringResource(R.string.map_settings_open),
+                                onClick = { showSettingsSheet = true },
+                            )
+                            FloatingMapButton(
+                                icon = Icons.Filled.Refresh,
+                                contentDescription = stringResource(R.string.map_refresh),
+                                isLoading = space.isRefreshing,
+                                onClick = onRetry,
                             )
                         }
                     }
+                }
+            }
+        }
 
-                    // 右侧垂直地图工具列：回初始视图 / 定位 / 地图设置 / 刷新
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        FloatingMapButton(
-                            icon = Icons.Filled.Home,
-                            contentDescription = stringResource(R.string.map_reset_view),
-                            onClick = {
-                                selectedPlaceId = null
-                                selectedTripId = null
-                                cameraTarget = MapCameraTarget.FitAll
-                                cameraRevision += 1
-                            },
-                        )
-                        FloatingMapButton(
-                            icon = Icons.Filled.MyLocation,
-                            contentDescription = stringResource(R.string.map_locate_me),
-                            isLoading = locationController.isLocating,
-                            highlighted = locationController.hasLocatedOnce,
-                            onClick = {
-                                locationController.requestCurrentLocation(
-                                    launchPermissionRequest = launchLocationPermission,
-                                    onLocated = { coord ->
-                                        cameraTarget = MapCameraTarget.UserLocation(coord)
-                                        cameraRevision += 1
-                                    },
-                                    onError = bindings.onShowMessage,
-                                )
-                            },
-                        )
-                        FloatingMapButton(
-                            icon = Icons.Filled.Layers,
-                            contentDescription = stringResource(R.string.map_settings_open),
-                            onClick = { showSettingsSheet = true },
-                        )
-                        FloatingMapButton(
-                            icon = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.map_refresh),
-                            isLoading = space.isRefreshing,
-                            onClick = onRetry,
+        // 地点 / 旅程详情底部抽屉（对齐 iOS `mapDetailSheet`）。
+        val activePlace = selectedPlaceId?.let { id -> indexes?.placesById?.get(id) }
+        val activeTrip = if (activePlace == null) {
+            selectedTripId?.let { id -> indexes?.tripsById?.get(id) }
+        } else {
+            null
+        }
+        val isOrganization = snapshot.space.type == SpaceType.ORGANIZATION
+        if (indexes != null && (activePlace != null || activeTrip != null)) {
+            val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            EditorialModalBottomSheet(
+                onDismissRequest = {
+                    selectedPlaceId = null
+                    selectedTripId = null
+                },
+                sheetState = detailSheetState,
+            ) {
+                if (activePlace != null) {
+                    val placeDetail = remember(activePlace, snapshot) {
+                        MapDetailModel.buildPlaceDetail(place = activePlace, allMoments = snapshot.moments)
+                    }
+                    PlaceDetailSheetContent(
+                        detail = placeDetail,
+                        indexes = indexes,
+                        isOrganization = isOrganization,
+                        onSelectTrip = { tripId ->
+                            selectedPlaceId = null
+                            selectedTripId = tripId
+                        },
+                        onOpenLightbox = onOpenLightbox,
+                        onDismiss = { selectedPlaceId = null },
+                    )
+                } else if (activeTrip != null) {
+                    val tripDetail = remember(activeTrip, indexes, snapshot) {
+                        MapDetailModel.buildTripDetail(
+                            trip = activeTrip,
+                            placesById = indexes.placesById,
+                            momentsById = indexes.momentsById,
+                            allBills = snapshot.bills,
                         )
                     }
+                    MapTripDetailSheetContent(
+                        detail = tripDetail,
+                        indexes = indexes,
+                        isOrganization = isOrganization,
+                        onOpenFullTrip = { tripId ->
+                            selectedTripId = null
+                            onOpenTripDetail(tripId)
+                        },
+                        onSelectPlace = { placeId ->
+                            selectedTripId = null
+                            selectedPlaceId = placeId
+                        },
+                        onOpenLightbox = onOpenLightbox,
+                        onDismiss = { selectedTripId = null },
+                    )
                 }
             }
         }

@@ -108,6 +108,9 @@ internal fun OurTripsRoot(
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
             mapTab = mapTab,
+            lightbox = shellState.lightbox,
+            onOpenLightbox = shellViewModel::openLightbox,
+            onDismissLightbox = shellViewModel::dismissLightbox,
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
                 val reviewViewModel: ReviewViewModel = hiltViewModel()
                 val reviewTab = assembleReviewBindings(reviewViewModel)

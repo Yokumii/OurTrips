@@ -71,6 +71,7 @@ import cn.yokumi.ourtrips.core.model.BillKind
 import cn.yokumi.ourtrips.core.model.CostInfo
 import cn.yokumi.ourtrips.core.model.CostKind
 import cn.yokumi.ourtrips.core.model.CostVerdict
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.SpaceType
@@ -101,6 +102,7 @@ internal fun CalendarTabScreen(
     modifier: Modifier = Modifier,
     focusRequest: CalendarFocusRequest? = null,
     todayKey: String = DateText.todayKey(),
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
 ) {
     val snapshot = space.snapshot
     if (snapshot == null || indexes == null) {
@@ -221,6 +223,7 @@ internal fun CalendarTabScreen(
                             isOrganization = isOrganization,
                             onJumpToDate = ::jumpToDate,
                             onOpenTrip = onOpenTrip,
+                            onOpenLightbox = onOpenLightbox,
                         )
                     } else {
                         monthAgendaItems(
@@ -231,6 +234,7 @@ internal fun CalendarTabScreen(
                             showQuickIndex = false,
                             onJumpToAgendaDay = {},
                             onOpenTrip = onOpenTrip,
+                            onOpenLightbox = onOpenLightbox,
                         )
                     }
                 }
@@ -251,6 +255,7 @@ internal fun CalendarTabScreen(
                             }
                         },
                         onOpenTrip = onOpenTrip,
+                        onOpenLightbox = onOpenLightbox,
                     )
                 }
             }
@@ -418,6 +423,7 @@ private fun LazyListScope.selectedDayItems(
     isOrganization: Boolean,
     onJumpToDate: (String) -> Unit,
     onOpenTrip: (String) -> Unit,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
 ) {
     item(key = "selected-day-header-${detail.dateKey}") {
         SelectedDayHeader(
@@ -455,6 +461,7 @@ private fun LazyListScope.selectedDayItems(
                     trip = moment.tripId?.let { indexes.tripsById[it] },
                     isOrganization = isOrganization,
                     onOpenTrip = onOpenTrip,
+                    onOpenLightbox = onOpenLightbox,
                 )
             }
         }
@@ -591,6 +598,7 @@ private fun LazyListScope.monthAgendaItems(
     showQuickIndex: Boolean,
     onJumpToAgendaDay: (String) -> Unit,
     onOpenTrip: (String) -> Unit,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
 ) {
     item(key = "agenda-header-${cursor.monthKey}") {
         Row(
@@ -726,6 +734,7 @@ private fun LazyListScope.monthAgendaItems(
                             trip = moment.tripId?.let { indexes.tripsById[it] },
                             isOrganization = isOrganization,
                             onOpenTrip = onOpenTrip,
+                            onOpenLightbox = onOpenLightbox,
                         )
                     }
 

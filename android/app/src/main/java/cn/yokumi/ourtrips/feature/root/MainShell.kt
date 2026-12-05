@@ -69,6 +69,7 @@ import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
@@ -143,6 +144,9 @@ internal fun MainShell(
     onEnterExistingSpace: (SpaceDTO) -> Unit,
     mapTab: MapTabBindings,
     modifier: Modifier = Modifier,
+    lightbox: LightboxUiState? = null,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    onDismissLightbox: () -> Unit = {},
     reviewTabContent: @Composable (
         space: ActiveSpaceState,
         onOpenTrip: (String) -> Unit,
@@ -220,6 +224,22 @@ internal fun MainShell(
                                 indexes = indexes,
                                 bindings = mapTab,
                                 onRetry = onRetrySpace,
+                                onOpenTripDetail = { tripId -> navController.navigate(MapTripDetailRoute(tripId)) },
+                                onOpenLightbox = onOpenLightbox,
+                            )
+                        }
+                        composable<MapTripDetailRoute> { entry ->
+                            val detail = entry.toRoute<MapTripDetailRoute>()
+                            TripDetailScreen(
+                                space = space,
+                                indexes = indexes,
+                                tripId = detail.tripId,
+                                onBack = {
+                                    if (navController.currentDestination?.hasRoute<MapTripDetailRoute>() == true) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                                onOpenLightbox = onOpenLightbox,
                             )
                         }
                     }
@@ -243,6 +263,7 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
+                                onOpenLightbox = onOpenLightbox,
                             )
                         }
                     }
@@ -254,6 +275,7 @@ internal fun MainShell(
                                 onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
                                 onRefresh = onRetrySpace,
                                 focusRequest = calendarFocusRequest,
+                                onOpenLightbox = onOpenLightbox,
                             )
                         }
                         composable<CalendarTripDetailRoute> { entry ->
@@ -267,6 +289,7 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
+                                onOpenLightbox = onOpenLightbox,
                             )
                         }
                     }
@@ -290,6 +313,7 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
+                                onOpenLightbox = onOpenLightbox,
                             )
                         }
                     }
@@ -354,6 +378,8 @@ internal fun MainShell(
             onDismissInvite = onDismissInvite,
             onAcceptInvite = onAcceptInvite,
             onEnterExistingSpace = onEnterExistingSpace,
+            lightbox = lightbox,
+            onDismissLightbox = onDismissLightbox,
         )
     }
 }

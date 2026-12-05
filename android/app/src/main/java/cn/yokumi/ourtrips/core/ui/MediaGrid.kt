@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 
-/** 照片网格：1 张 4:3，2 张双列，3 张及以上 58/42 拼图并叠加 +N。 */
+/** 照片网格：1 张 4:3，2 张双列，3 张及以上 58/42 拼图并叠加 +N；支持点击任意格打开大图灯箱。 */
 @Composable
-internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
+internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier, onPhotoClick: ((Int) -> Unit)? = null) {
     if (media.isEmpty()) return
     val shape = RoundedCornerShape(12.dp)
     when (media.size) {
@@ -36,7 +38,8 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                 modifier = modifier
                     .fillMaxWidth()
                     .aspectRatio(4f / 3f)
-                    .clip(shape),
+                    .clip(shape)
+                    .clickable(enabled = onPhotoClick != null, role = Role.Image) { onPhotoClick?.invoke(0) },
             )
         }
 
@@ -47,7 +50,7 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .clip(shape),
             ) {
-                for (item in media.take(2)) {
+                media.take(2).forEachIndexed { index, item ->
                     AuthenticatedMediaImage(
                         path = item.thumbUrl,
                         mimeTypeHint = item.mimeType,
@@ -55,7 +58,10 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(3f / 4f),
+                            .aspectRatio(3f / 4f)
+                            .clickable(enabled = onPhotoClick != null, role = Role.Image) {
+                                onPhotoClick?.invoke(index)
+                            },
                     )
                 }
             }
@@ -76,7 +82,8 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .weight(0.58f)
-                        .fillMaxSize(),
+                        .fillMaxSize()
+                        .clickable(enabled = onPhotoClick != null, role = Role.Image) { onPhotoClick?.invoke(0) },
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -91,12 +98,14 @@ internal fun MediaGrid(media: List<MediaDTO>, modifier: Modifier = Modifier) {
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .clickable(enabled = onPhotoClick != null, role = Role.Image) { onPhotoClick?.invoke(1) },
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .clickable(enabled = onPhotoClick != null, role = Role.Image) { onPhotoClick?.invoke(2) },
                     ) {
                         AuthenticatedMediaImage(
                             path = media[2].thumbUrl,

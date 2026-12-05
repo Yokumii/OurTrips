@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
@@ -61,6 +62,7 @@ internal fun TripDetailScreen(
     tripId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
 ) {
     val trip = indexes?.tripsById?.get(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -103,6 +105,7 @@ internal fun TripDetailScreen(
             space = space,
             indexes = indexes,
             bottomInset = navBottom,
+            onOpenLightbox = onOpenLightbox,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -167,6 +170,7 @@ private fun TripDetailContent(
     space: ActiveSpaceState,
     indexes: SnapshotIndexes,
     bottomInset: androidx.compose.ui.unit.Dp,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
@@ -214,7 +218,10 @@ private fun TripDetailContent(
 
         if (timeline.collage.isNotEmpty()) {
             item(key = "collage") {
-                MediaGrid(media = timeline.collage)
+                MediaGrid(
+                    media = timeline.collage,
+                    onPhotoClick = { index -> onOpenLightbox(timeline.collage, index) },
+                )
             }
         }
 
@@ -259,6 +266,7 @@ private fun TripDetailContent(
                                     moment = item.moment,
                                     place = item.moment.placeId?.let { indexes.placesById[it] },
                                     isOrganization = isOrganization,
+                                    onOpenLightbox = onOpenLightbox,
                                 )
 
                                 is TimelineItem.Bill -> BillBubble(bill = item.bill)

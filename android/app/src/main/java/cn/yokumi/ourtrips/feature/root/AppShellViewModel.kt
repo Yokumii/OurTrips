@@ -7,6 +7,7 @@ import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
@@ -32,11 +33,16 @@ data class InvitePreviewUiState(
     val isAccepting: Boolean = false,
 )
 
+/** 全局照片灯箱展示状态。 */
+data class LightboxUiState(val media: List<MediaDTO>, val initialIndex: Int = 0)
+
 /** 主界面外壳的模态状态；编辑器等模态迁移后在此逐个加入。 */
 data class ShellUiState(
     /** 非空时由 [ModalHost] 弹出"受邀加入"确认层。 */
     val invite: PendingInviteLink? = null,
     val invitePreview: InvitePreviewUiState = InvitePreviewUiState(),
+    /** 非空时由 [ModalHost] 弹出全屏照片灯箱。 */
+    val lightbox: LightboxUiState? = null,
 )
 
 /**
@@ -65,6 +71,18 @@ class AppShellViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** 打开全屏照片灯箱。 */
+    fun openLightbox(media: List<MediaDTO>, initialIndex: Int = 0) {
+        if (media.isEmpty()) return
+        val safeIndex = initialIndex.coerceIn(0, media.lastIndex)
+        _uiState.update { it.copy(lightbox = LightboxUiState(media = media, initialIndex = safeIndex)) }
+    }
+
+    /** 关闭全屏照片灯箱。 */
+    fun dismissLightbox() {
+        _uiState.update { it.copy(lightbox = null) }
     }
 
     /** 关闭邀请确认层。 */

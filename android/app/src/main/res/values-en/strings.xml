@@ -275,4 +275,28 @@
     <string name="map_year_all">All</string>
     <string name="map_empty_title">No footprints yet</string>
     <string name="map_empty_body">Once you add places and trips, the map will light up the cities you\'ve visited.</string>
+    <string name="map_detail_close">Close details</string>
+    <string name="map_place_moments_count">· %1$d moments</string>
+    <string name="map_place_empty_moments">No travel moments at this place yet</string>
+    <string name="map_place_checkin_label">Check-in</string>
+    <string name="map_trip_open_full">View Full Trip</string>
+    <string name="map_trip_stops_title">Stops (%1$d)</string>
+
+    <!-- Place kinds -->
+    <string name="place_kind_spot">Spot</string>
+    <string name="place_kind_restaurant">Food</string>
+    <string name="place_kind_cafe">Cafe</string>
+    <string name="place_kind_hotel">Stay</string>
+    <string name="place_kind_station">Station</string>
+    <string name="place_kind_airport">Airport</string>
+    <string name="place_kind_park">Park</string>
+    <string name="place_kind_museum">Museum</string>
+    <string name="place_kind_shop">Shop</string>
+    <string name="place_kind_city">City</string>
+
+    <!-- Full-screen photo lightbox -->
+    <string name="lightbox_close">Close lightbox</string>
+    <string name="lightbox_share_photo">Share or save photo</string>
+    <string name="lightbox_share_chooser_title">Share photo</string>
+    <string name="lightbox_load_failed">Failed to load image</string>
 </resources>

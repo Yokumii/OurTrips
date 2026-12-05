@@ -29,6 +29,7 @@ import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.BillDTO
 import cn.yokumi.ourtrips.core.model.BillKind
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.PlaceDTO
@@ -65,7 +66,12 @@ internal fun DayCapsule(dateKey: String) {
 
 /** 靠右展示的时刻聊天气泡。 */
 @Composable
-internal fun MomentBubble(moment: MomentDTO, place: PlaceDTO?, isOrganization: Boolean) {
+internal fun MomentBubble(
+    moment: MomentDTO,
+    place: PlaceDTO?,
+    isOrganization: Boolean,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.width(30.dp))
         Surface(
@@ -113,6 +119,7 @@ internal fun MomentBubble(moment: MomentDTO, place: PlaceDTO?, isOrganization: B
                 if (moment.media.isNotEmpty()) {
                     MediaGrid(
                         media = moment.media,
+                        onPhotoClick = { index -> onOpenLightbox(moment.media, index) },
                         modifier = Modifier.padding(horizontal = if (isOrganization) 8.dp else 0.dp),
                     )
                 }
