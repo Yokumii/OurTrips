@@ -74,8 +74,63 @@
     <string name="toast_switched_space">Switched to \"%1$s\"</string>
     <string name="toast_space_link_denied">This account cannot access that travel space</string>
 
-    <!-- Live data summaries shown by the tab shells -->
+    <!-- Review tab -->
     <string name="review_tab_summary">%1$d moments in total</string>
+    <string name="review_year_life">All-Time</string>
+    <string name="review_subtitle_personal">Personal Travel Archive</string>
+    <string name="review_subtitle_org">%1$d co-authors</string>
+    <string name="review_subtitle_format">%1$s · %2$s</string>
+    <string name="review_stat_moments">moments</string>
+    <string name="review_stat_photos">photos</string>
+    <string name="review_stat_days">active days</string>
+    <string name="review_stat_cities">cities</string>
+    <string name="review_stat_driving_km">km driven</string>
+    <string name="review_stat_trip_km">km traveled</string>
+    <string name="review_stat_cny_spending">CNY spent</string>
+    <string name="review_stat_foreign_spending">%1$s spent</string>
+    <string name="review_empty_title">No travel memories to review yet</string>
+    <string name="review_empty_body">Record your first photo or trip to automatically build your annual calendar wall, footprint atlas, and dining menu.</string>
+    <string name="review_section_every_year">Every Year</string>
+    <string name="review_unit_years">years</string>
+    <string name="review_life_year_summary">%1$d moments · %2$d days · %3$d cities</string>
+    <string name="review_life_year_trips_suffix"> · %1$d trips</string>
+    <string name="review_section_every_day">Every Day</string>
+    <string name="review_mosaic_detail">%1$d active days</string>
+    <string name="review_mosaic_legend_photo">Photos</string>
+    <string name="review_mosaic_legend_words">Notes</string>
+    <string name="review_mosaic_legend_trip">On a trip</string>
+    <string name="review_section_highlights">Highlights</string>
+    <string name="review_highlight_first">First</string>
+    <string name="review_highlight_busiest">Busiest Day</string>
+    <string name="review_highlight_streak">Longest Streak</string>
+    <string name="review_highlight_last">Latest</string>
+    <string name="review_highlight_fallback_photo">A photo</string>
+    <string name="review_highlight_busiest_title">%1$d moments</string>
+    <string name="review_highlight_streak_title">%1$d days in a row</string>
+    <string name="review_highlight_streak_date">From %1$s</string>
+    <string name="review_section_footprint">Footprint Atlas</string>
+    <string name="review_unit_provinces">provinces</string>
+    <string name="review_unit_cities">cities</string>
+    <string name="review_footprint_nationwide">China</string>
+    <string name="review_footprint_focus">Focus</string>
+    <string name="review_footprint_city_count">%1$d posts</string>
+    <string name="review_section_trips">Trip Routes</string>
+    <string name="review_unit_trip_times">trips</string>
+    <string name="review_unit_days_on_road">days on the road</string>
+    <string name="review_trip_meta_days">%1$d days</string>
+    <string name="review_trip_meta_days_km">%1$d days · %2$s km</string>
+    <string name="review_menu_title_life">All-Time Menu</string>
+    <string name="review_menu_title_year">Annual Menu</string>
+    <string name="review_menu_dishes">%1$d dishes</string>
+    <string name="review_menu_dishes_cities">%1$d dishes · %2$d cities</string>
+    <string name="review_menu_course_signature">Signature</string>
+    <string name="review_menu_course_daily">Everyday</string>
+    <string name="review_menu_course_avoid">Avoid</string>
+    <string name="review_food_default_title">Travel Bite</string>
+    <string name="review_food_per_person">%1$s/pp</string>
+    <string name="review_section_contributions">Contributions</string>
+    <string name="review_contributions_members">%1$d members</string>
+    <string name="review_contributions_row_meta">%1$d moments · %2$d photos</string>
 
     <!-- Calendar tab -->
     <string name="calendar_mode_grid">Calendar</string>

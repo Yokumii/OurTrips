@@ -53,6 +53,10 @@ data class TripDetailRoute(val tripId: String)
 @Serializable
 data class CalendarTripDetailRoute(val tripId: String)
 
+/** 从回顾 Tab 推入的旅程详情页，归属 [ReviewTabRoute] 嵌套图，返回时回到原回顾状态。 */
+@Serializable
+data class ReviewTripDetailRoute(val tripId: String)
+
 /** 根导航的三个阶段，由会话状态推导。 */
 sealed interface RootPhase {
     data object Launch : RootPhase

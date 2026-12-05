@@ -74,8 +74,63 @@
     <string name="toast_switched_space">已切换至「%1$s」</string>
     <string name="toast_space_link_denied">当前账号无法访问该旅行空间</string>
 
-    <!-- Tab 外壳展示的真实数据摘要 -->
+    <!-- 回顾 Tab -->
     <string name="review_tab_summary">共 %1$d 条时刻</string>
+    <string name="review_year_life">人生</string>
+    <string name="review_subtitle_personal">个人旅行档案</string>
+    <string name="review_subtitle_org">%1$d 人共建</string>
+    <string name="review_subtitle_format">%1$s · %2$s</string>
+    <string name="review_stat_moments">个时刻</string>
+    <string name="review_stat_photos">张照片</string>
+    <string name="review_stat_days">天有记录</string>
+    <string name="review_stat_cities">个城市</string>
+    <string name="review_stat_driving_km">公里自驾</string>
+    <string name="review_stat_trip_km">公里旅程</string>
+    <string name="review_stat_cny_spending">元累计花销</string>
+    <string name="review_stat_foreign_spending">%1$s 花销</string>
+    <string name="review_empty_title">还没有可回顾的旅行记录</string>
+    <string name="review_empty_body">记录下第一张照片或旅程后，这里会自动生成年度日历墙、足迹版图与专属菜单。</string>
+    <string name="review_section_every_year">每一年</string>
+    <string name="review_unit_years">年</string>
+    <string name="review_life_year_summary">%1$d 时刻 · %2$d 天 · %3$d 城</string>
+    <string name="review_life_year_trips_suffix"> · %1$d 旅程</string>
+    <string name="review_section_every_day">每一天</string>
+    <string name="review_mosaic_detail">%1$d 天有迹可循</string>
+    <string name="review_mosaic_legend_photo">有照片</string>
+    <string name="review_mosaic_legend_words">有记录</string>
+    <string name="review_mosaic_legend_trip">旅程中</string>
+    <string name="review_section_highlights">高光时刻</string>
+    <string name="review_highlight_first">第一条</string>
+    <string name="review_highlight_busiest">最满的一天</string>
+    <string name="review_highlight_streak">最长连续记录</string>
+    <string name="review_highlight_last">最近一条</string>
+    <string name="review_highlight_fallback_photo">一张照片</string>
+    <string name="review_highlight_busiest_title">记了 %1$d 条</string>
+    <string name="review_highlight_streak_title">连续 %1$d 天</string>
+    <string name="review_highlight_streak_date">%1$s起</string>
+    <string name="review_section_footprint">足迹版图</string>
+    <string name="review_unit_provinces">个省</string>
+    <string name="review_unit_cities">座城市</string>
+    <string name="review_footprint_nationwide">全国</string>
+    <string name="review_footprint_focus">聚焦</string>
+    <string name="review_footprint_city_count">%1$d 条</string>
+    <string name="review_section_trips">旅程轨迹</string>
+    <string name="review_unit_trip_times">次</string>
+    <string name="review_unit_days_on_road">天在路上</string>
+    <string name="review_trip_meta_days">%1$d 天</string>
+    <string name="review_trip_meta_days_km">%1$d 天 · %2$s km</string>
+    <string name="review_menu_title_life">人生菜单</string>
+    <string name="review_menu_title_year">年度菜单</string>
+    <string name="review_menu_dishes">%1$d 道</string>
+    <string name="review_menu_dishes_cities">%1$d 道 · %2$d 城</string>
+    <string name="review_menu_course_signature">招牌</string>
+    <string name="review_menu_course_daily">家常</string>
+    <string name="review_menu_course_avoid">避雷</string>
+    <string name="review_food_default_title">旅途美食</string>
+    <string name="review_food_per_person">%1$s/人</string>
+    <string name="review_section_contributions">同行贡献</string>
+    <string name="review_contributions_members">%1$d 位成员</string>
+    <string name="review_contributions_row_meta">%1$d 条记录 · %2$d 张照片</string>
 
     <!-- 日历 Tab -->
     <string name="calendar_mode_grid">月历</string>

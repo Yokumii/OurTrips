@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +94,7 @@ internal fun CalendarTabScreen(
     onOpenTrip: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    focusRequest: Pair<Int, String>? = null,
     todayKey: String = DateText.todayKey(),
 ) {
     val snapshot = space.snapshot
@@ -117,6 +119,7 @@ internal fun CalendarTabScreen(
     var selectedDateKey by rememberSaveable { mutableStateOf<String?>(null) }
     var displayMode by rememberSaveable { mutableStateOf(CalendarDisplayMode.GRID) }
     var showMonthPicker by remember { mutableStateOf(false) }
+    var lastConsumedFocusRevision by rememberSaveable { mutableIntStateOf(0) }
 
     val cursor = YearMonthCursor(cursorYear, cursorMonth)
     val slots = remember(cursor, calendarData) { CalendarModel.buildMonthSlots(cursor, calendarData) }
@@ -142,6 +145,16 @@ internal fun CalendarTabScreen(
         cursorYear = target.year
         cursorMonth = target.month
         selectedDateKey = dateKey
+    }
+
+    LaunchedEffect(focusRequest) {
+        val request = focusRequest ?: return@LaunchedEffect
+        val (revision, dateKey) = request
+        if (revision <= lastConsumedFocusRevision) return@LaunchedEffect
+        lastConsumedFocusRevision = revision
+        displayMode = CalendarDisplayMode.GRID
+        jumpToDate(dateKey)
+        listState.scrollToItem(0)
     }
 
     PullToRefreshBox(

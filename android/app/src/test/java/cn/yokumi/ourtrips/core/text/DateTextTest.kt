@@ -59,6 +59,19 @@ class DateTextTest {
         assertEquals("May 2026", DateText.formatMonthYear(2026, 5, Locale.US))
         assertEquals("5 月", DateText.formatMonthLabel(5, Locale.CHINA))
         assertEquals("May", DateText.formatMonthLabel(5, Locale.US))
+        assertEquals("1月", DateText.formatMonthCompact(1, Locale.CHINA))
+        assertEquals("Jan", DateText.formatMonthCompact(1, Locale.US))
+    }
+
+    @Test
+    fun `gmt day helpers handle leap years and invalid dates`() {
+        assertEquals(29, DateText.daysInMonth(2024, 2))
+        assertEquals(28, DateText.daysInMonth(2025, 2))
+        assertEquals(1, DateText.daysBetween("2024-02-28", "2024-02-29"))
+        assertEquals(1, DateText.daysBetween("2024-02-29", "2024-03-01"))
+        assertEquals(1, DateText.daysBetween("2025-02-28", "2025-03-01"))
+        assertEquals("2024-03-01", DateText.addDays("2024-02-28", 2))
+        assertEquals(null, DateText.daysBetween("2025-02-29", "2025-03-01"))
     }
 
     @Test

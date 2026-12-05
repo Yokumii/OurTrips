@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.core.geo
 
+import cn.yokumi.ourtrips.core.text.RegionText.stripCitySuffix
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -63,7 +64,7 @@ internal object CityRegionParser {
             result += CityBoundary(
                 id = feature.properties.id,
                 name = name,
-                shortName = shortName(name),
+                shortName = stripCitySuffix(name),
                 polygons = polygons,
                 west = west,
                 south = south,
@@ -72,15 +73,6 @@ internal object CityRegionParser {
             )
         }
         return result
-    }
-
-    // 去除城市后缀："石家庄市" → "石家庄"（与 iOS GeoMath.stripCitySuffix 的后缀与顺序一致）。
-    private fun shortName(name: String): String {
-        val suffixes = listOf("特别行政区", "自治州", "地区", "市", "盟")
-        for (suffix in suffixes) {
-            if (name.endsWith(suffix)) return name.removeSuffix(suffix)
-        }
-        return name
     }
 
     /**

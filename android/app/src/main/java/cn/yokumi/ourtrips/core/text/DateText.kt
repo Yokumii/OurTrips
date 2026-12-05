@@ -44,6 +44,13 @@ object DateText {
         englishShortMonths.getOrNull(month) ?: month.toString()
     }
 
+    /** 紧凑月份文案：`1` → 「1月」 / 「Jan」（用于 365 天日历墙等窄槽位）。 */
+    fun formatMonthCompact(month: Int, locale: Locale = Locale.getDefault()): String = if (isChinese(locale)) {
+        "${month}月"
+    } else {
+        englishShortMonths.getOrNull(month) ?: month.toString()
+    }
+
     /** 按指定时区与时间戳格式化本地日期键 `yyyy-MM-dd`。 */
     fun todayKey(timeZone: TimeZone = TimeZone.getDefault(), nowMillis: Long = System.currentTimeMillis()): String {
         val calendar = Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
@@ -103,12 +110,59 @@ object DateText {
         return afterT.take(5)
     }
 
+    /** GMT 下某年某月的自然天数（28–31），用于 365 天日历墙等年份网格。 */
+    fun daysInMonth(year: Int, month: Int): Int {
+        if (month !in 1..12) return 30
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("GMT")).apply {
+            clear()
+            set(year, month - 1, 1)
+        }
+        return calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    /** 按 GMT 严格解析 `yyyy-MM-dd` 为自 1970-01-01 起的整天数，避免夏令时与时区漂移。 */
+    fun parseDateKeyEpochDay(dateKey: String): Long? {
+        val calendar = parseDateKeyGmt(dateKey) ?: return null
+        return Math.floorDiv(calendar.timeInMillis, MILLIS_PER_DAY)
+    }
+
+    /** 计算两个 `yyyy-MM-dd` 在 GMT 下的自然日差（`end - start`）；任一无法解析时返回 null。 */
+    fun daysBetween(startDateKey: String, endDateKey: String): Int? {
+        val startDay = parseDateKeyEpochDay(startDateKey) ?: return null
+        val endDay = parseDateKeyEpochDay(endDateKey) ?: return null
+        return (endDay - startDay).toInt()
+    }
+
+    /** 在 GMT 下对 `yyyy-MM-dd` 偏移 [offsetDays] 天并输出新的 `yyyy-MM-dd`。 */
+    fun addDays(dateKey: String, offsetDays: Int): String? {
+        val calendar = parseDateKeyGmt(dateKey) ?: return null
+        calendar.add(Calendar.DAY_OF_MONTH, offsetDays)
+        return String.format(
+            Locale.ROOT,
+            "%04d-%02d-%02d",
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH),
+        )
+    }
+
+    private const val MILLIS_PER_DAY = 86_400_000L
+
     private fun parseDateKeyGmt(dateKey: String): Calendar? {
         val parts = dateKey.split("-").mapNotNull { it.toIntOrNull() }
         if (parts.size != 3) return null
-        return Calendar.getInstance(TimeZone.getTimeZone("GMT")).apply {
+        val year = parts[0]
+        val month = parts[1]
+        val day = parts[2]
+        if (month !in 1..12 || day !in 1..31) return null
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("GMT")).apply {
+            isLenient = false
             clear()
-            set(parts[0], parts[1] - 1, parts[2])
+            set(year, month - 1, day)
         }
+        return runCatching {
+            calendar.timeInMillis
+            calendar
+        }.getOrNull()
     }
 }
