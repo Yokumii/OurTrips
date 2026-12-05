@@ -17,6 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -173,27 +174,32 @@ class SessionManager @Inject constructor(
     /** 已登录用户接受邀请，返回加入的空间 slug。 */
     suspend fun acceptInvite(code: String): String {
         val response = authRepository.acceptInvite(code)
-        _state.update { it.copy(spaces = response.spaces) }
-        activeSpaceStore.selectSpace(response.spaceSlug)
+        // 接受邀请后会切换空间并重建 MainRoute，放在应用级作用域中执行，避免页面销毁取消快照拉取。
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            _state.update { it.copy(spaces = response.spaces) }
+            activeSpaceStore.selectSpace(response.spaceSlug)
+        }.join()
         return response.spaceSlug
     }
 
     /** 退出登录：通知后端、清除令牌和本地缓存、回到未登录状态。 */
     suspend fun logout(skipServerRequest: Boolean = false) {
-        val userId = _state.value.user?.id
-        if (!skipServerRequest) {
-            authRepository.logout()
-        }
-        authRepository.clearSessionToken()
-        authRepository.setApiToken(null)
-        if (userId != null) {
-            spaceRepository.clearUserCache(userId)
-            mediaLoader.clearNamespace(origin = ServerConfig.currentOrigin, userId = userId)
-        }
-        mediaLoader.setToken(null)
-        _state.update { it.copy(user = null, spaces = emptyList()) }
-        activeSpaceStore.clear()
-        _pendingInvite.value = null
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val userId = _state.value.user?.id
+            if (!skipServerRequest) {
+                authRepository.logout()
+            }
+            authRepository.clearSessionToken()
+            authRepository.setApiToken(null)
+            if (userId != null) {
+                spaceRepository.clearUserCache(userId)
+                mediaLoader.clearNamespace(origin = ServerConfig.currentOrigin, userId = userId)
+            }
+            mediaLoader.setToken(null)
+            _state.update { it.copy(user = null, spaces = emptyList()) }
+            activeSpaceStore.clear()
+            _pendingInvite.value = null
+        }.join()
     }
 
     /** 带着仍然有效的令牌却被后端拒绝：提示并回到未登录状态。 */
@@ -253,28 +259,32 @@ class SessionManager @Inject constructor(
         token: String?,
         preferredSlug: String? = null,
     ) {
-        if (!token.isNullOrEmpty()) {
-            authRepository.saveSessionToken(token)
-            authRepository.setApiToken(token)
-        }
-        _state.update { it.copy(user = user, spaces = spaces, bootError = null) }
-        mediaLoader.setToken(token)
+        // 认证态更新会触发根导航弹出 AuthRoute 并销毁 AuthViewModel，
+        // 后续的令牌落盘、首空间激活与待处理邀请转交必须运行在应用级作用域中。
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (!token.isNullOrEmpty()) {
+                authRepository.saveSessionToken(token)
+                authRepository.setApiToken(token)
+            }
+            _state.update { it.copy(user = user, spaces = spaces, bootError = null) }
+            mediaLoader.setToken(token)
 
-        val savedSlug = authRepository.lastSpaceSlug(user.id)
-        val targetSlug = spaces.firstOrNull { it.slug == preferredSlug }?.slug
-            ?: spaces.firstOrNull { it.slug == savedSlug }?.slug
-            ?: spaces.firstOrNull()?.slug
-        if (targetSlug != null) {
-            mediaLoader.setNamespace(origin = ServerConfig.currentOrigin, userId = user.id, spaceSlug = targetSlug)
-            activeSpaceStore.activateSpace(slug = targetSlug, userId = user.id)
-        } else {
-            activeSpaceStore.clear()
-        }
+            val savedSlug = authRepository.lastSpaceSlug(user.id)
+            val targetSlug = spaces.firstOrNull { it.slug == preferredSlug }?.slug
+                ?: spaces.firstOrNull { it.slug == savedSlug }?.slug
+                ?: spaces.firstOrNull()?.slug
+            if (targetSlug != null) {
+                mediaLoader.setNamespace(origin = ServerConfig.currentOrigin, userId = user.id, spaceSlug = targetSlug)
+                activeSpaceStore.activateSpace(slug = targetSlug, userId = user.id)
+            } else {
+                activeSpaceStore.clear()
+            }
 
-        // 未登录阶段暂存的邀请在登录完成后转交界面层确认。
-        _pendingInvite.value?.let { invite ->
-            _pendingInvite.value = null
-            _events.tryEmit(SessionEvent.InviteArrived(invite))
-        }
+            // 未登录阶段暂存的邀请在登录完成后转交界面层确认。
+            _pendingInvite.value?.let { invite ->
+                _pendingInvite.value = null
+                _events.tryEmit(SessionEvent.InviteArrived(invite))
+            }
+        }.join()
     }
 }

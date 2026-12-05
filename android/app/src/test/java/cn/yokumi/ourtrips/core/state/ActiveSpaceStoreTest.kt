@@ -191,4 +191,29 @@ class ActiveSpaceStoreTest {
             assertEquals(revision, store.sessionRevision.value)
             assertEquals("reloaded", store.state.value.snapshot?.space?.name)
         }
+
+    @Test
+    fun `cancelling the caller coroutine does not abort an in-flight space activation`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val harness = stateHarness(tempDir.newFolder())
+            val store = harness.activeSpaceStore
+            val releaseSnapshot = CompletableDeferred<Unit>()
+            harness.api.onSnapshot = { slug ->
+                releaseSnapshot.await()
+                Fixtures.snapshot(slug, "loaded")
+            }
+
+            val callerJob = launch { store.activateSpace(slug = "a", userId = userId) }
+            assertTrue(store.state.value.isRefreshing)
+
+            // 模拟调用方 ViewModel 因导航切页被销毁。
+            callerJob.cancel()
+            releaseSnapshot.complete(Unit)
+
+            assertEquals("a", store.state.value.slug)
+            assertEquals("loaded", store.state.value.snapshot?.space?.name)
+            assertTrue(store.state.value.isActiveSpaceReady)
+            assertFalse(store.state.value.isRefreshing)
+            assertNull(store.state.value.loadError)
+        }
 }

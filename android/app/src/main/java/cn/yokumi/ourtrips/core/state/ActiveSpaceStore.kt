@@ -3,6 +3,7 @@ package cn.yokumi.ourtrips.core.state
 import androidx.annotation.MainThread
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
@@ -13,6 +14,8 @@ import cn.yokumi.ourtrips.core.network.ApiError
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** [ActiveSpaceStore] 需要会话层处理的事项。 */
 sealed interface ActiveSpaceEvent {
@@ -57,6 +61,7 @@ class ActiveSpaceStore @Inject constructor(
     private val lastSpaceStore: LastSpaceStore,
     private val appMessages: AppMessages,
     private val mediaLoader: AuthenticatedMediaLoader,
+    @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(ActiveSpaceState())
     val state: StateFlow<ActiveSpaceState> = _state.asStateFlow()
@@ -75,19 +80,33 @@ class ActiveSpaceStore @Inject constructor(
     val isActiveSpaceReady: Boolean
         get() = _state.value.isActiveSpaceReady
 
-    /** 切换到指定空间并加载其快照。 */
-    suspend fun selectSpace(slug: String) {
+    /** 切换到指定空间并加载其快照；任务运行在应用级作用域，不因调用方页面退出而取消。 */
+    suspend fun selectSpace(slug: String) = runInStoreScope {
         val current = _state.value
         if (current.slug == slug && current.snapshot?.space?.slug == slug) {
-            refresh()
-            return
+            refreshInternal(slug = slug, expectedGeneration = switchGeneration)
+            return@runInStoreScope
         }
-        val userId = userId ?: return
-        activateSpace(slug = slug, userId = userId)
+        val userId = userId ?: return@runInStoreScope
+        activateSpaceInternal(slug = slug, userId = userId)
     }
 
     /** 让 [slug] 成为当前空间：旧状态立即失效，随后加载缓存并刷新。 */
-    suspend fun activateSpace(slug: String, userId: String) {
+    suspend fun activateSpace(slug: String, userId: String) = runInStoreScope {
+        activateSpaceInternal(slug = slug, userId = userId)
+    }
+
+    /** 重新拉取当前空间的快照；写操作成功后调用。 */
+    suspend fun refresh() = runInStoreScope {
+        val slug = _state.value.slug ?: return@runInStoreScope
+        refreshInternal(slug = slug, expectedGeneration = switchGeneration)
+    }
+
+    private suspend fun runInStoreScope(block: suspend () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { block() }.join()
+    }
+
+    private suspend fun activateSpaceInternal(slug: String, userId: String) {
         _sessionRevision.update { it + 1 }
         switchGeneration += 1
         val generation = switchGeneration
@@ -101,13 +120,7 @@ class ActiveSpaceStore @Inject constructor(
             applySnapshot(snapshot = cached, slug = slug)
         }
 
-        refresh(slug = slug, expectedGeneration = generation)
-    }
-
-    /** 重新拉取当前空间的快照；写操作成功后调用。 */
-    suspend fun refresh() {
-        val slug = _state.value.slug ?: return
-        refresh(slug = slug, expectedGeneration = switchGeneration)
+        refreshInternal(slug = slug, expectedGeneration = generation)
     }
 
     /** 登出或会话失效时清空当前空间，并让所有在途的加载结果作废。 */
@@ -120,7 +133,7 @@ class ActiveSpaceStore @Inject constructor(
         _state.value = ActiveSpaceState()
     }
 
-    private suspend fun refresh(slug: String, expectedGeneration: Int) {
+    private suspend fun refreshInternal(slug: String, expectedGeneration: Int) {
         val userId = userId ?: return
         refreshGeneration += 1
         val requestGeneration = refreshGeneration
@@ -180,7 +193,7 @@ class ActiveSpaceStore @Inject constructor(
                     val fallback = refreshed.firstOrNull { it.slug != failedSpaceSlug } ?: refreshed.firstOrNull()
                     if (fallback != null) {
                         appMessages.emit(AppMessage.Resource(R.string.toast_lost_space_access, fallback.name))
-                        selectSpace(fallback.slug)
+                        activateSpaceInternal(slug = fallback.slug, userId = userId)
                         return
                     }
                 }

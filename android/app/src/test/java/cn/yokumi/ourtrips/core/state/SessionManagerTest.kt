@@ -10,6 +10,8 @@ import cn.yokumi.ourtrips.core.model.AuthSessionResponse
 import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.stateHarness
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -243,4 +245,32 @@ class SessionManagerTest {
         assertEquals(listOf("personal", "team"), harness.sessionManager.state.value.spaces.map { it.slug })
         assertEquals("team", harness.activeSpaceStore.state.value.slug)
     }
+
+    @Test
+    fun `cancelling the login caller after auth state flips still loads the initial space`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val harness = stateHarness(tempDir.newFolder())
+            val releaseSnapshot = CompletableDeferred<Unit>()
+            harness.api.onLogin = {
+                AuthSessionResponse(user = Fixtures.user(), spaces = listOf(Fixtures.space("a")), token = "t2")
+            }
+            harness.api.onSnapshot = { slug ->
+                releaseSnapshot.await()
+                Fixtures.snapshot(slug, "首空间")
+            }
+
+            val loginCallerJob = launch {
+                harness.sessionManager.login(email = "user@example.com", password = "pw")
+            }
+            assertTrue(harness.sessionManager.state.value.isAuthenticated)
+            assertNull(harness.activeSpaceStore.state.value.snapshot)
+
+            // 模拟 AuthRoute 弹出后 AuthViewModel.viewModelScope 被取消。
+            loginCallerJob.cancel()
+            releaseSnapshot.complete(Unit)
+
+            assertEquals("a", harness.activeSpaceStore.state.value.slug)
+            assertEquals("首空间", harness.activeSpaceStore.state.value.snapshot?.space?.name)
+            assertFalse(harness.activeSpaceStore.state.value.isRefreshing)
+        }
 }

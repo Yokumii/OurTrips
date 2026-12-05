@@ -60,6 +60,7 @@ class StateTestHarness(scope: TestScope, cacheDirectory: File, dispatcher: Corou
         lastSpaceStore = lastSpaceStore,
         appMessages = appMessages,
         mediaLoader = mediaLoader,
+        scope = scope.backgroundScope,
     )
     val sessionManager = SessionManager(
         authRepository = authRepository,
