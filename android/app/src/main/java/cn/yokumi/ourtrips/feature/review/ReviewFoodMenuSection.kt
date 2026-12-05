@@ -1,6 +1,5 @@
 package cn.yokumi.ourtrips.feature.review
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,10 +22,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -35,6 +33,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.R
@@ -52,6 +52,13 @@ import cn.yokumi.ourtrips.core.designsystem.Warn
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
+import java.util.Locale
+import kotlin.math.max
+
+private val MenuGrayscaleFilter: ColorFilter =
+    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+private val DishRowGap = 10.dp
+private val DishLeaderMinWidth = 14.dp
 
 /**
  * 双边框衬线体餐厅菜单（对齐 iOS `foodMenuSection`）：
@@ -70,9 +77,6 @@ internal fun ReviewFoodMenuSection(
     val isChinese = LocalLocale.current.language == "zh"
     val outerShape = RoundedCornerShape(18.dp)
     val innerShape = RoundedCornerShape(13.dp)
-    val grayscaleFilter = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-    }
 
     Box(
         modifier = modifier
@@ -205,7 +209,6 @@ internal fun ReviewFoodMenuSection(
                                 dish = dish,
                                 isAvoid = course.isAvoid,
                                 isLife = isLife,
-                                grayscaleFilter = grayscaleFilter,
                                 onClick = { onOpenCalendarDate(dish.moment.dateKey) },
                             )
                         }
@@ -217,115 +220,55 @@ internal fun ReviewFoodMenuSection(
 }
 
 @Composable
-private fun FoodMenuDishRow(
-    dish: ReviewFoodDish,
-    isAvoid: Boolean,
-    isLife: Boolean,
-    grayscaleFilter: ColorFilter,
-    onClick: () -> Unit,
-) {
+private fun FoodMenuDishRow(dish: ReviewFoodDish, isAvoid: Boolean, isLife: Boolean, onClick: () -> Unit) {
     val title = dish.customTitle ?: stringResource(R.string.review_food_default_title)
     val leaderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+    val locale = LocalLocale.current.platformLocale
+    val hasCity = dish.displayCity.isNotEmpty()
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .testTag("review.foodItem.${dish.moment.id}")
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 2.dp),
-    ) {
-        // 圆形餐盘缩略图
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.surface, CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                .padding(2.5.dp),
-        ) {
-            if (dish.thumb != null) {
-                AuthenticatedMediaImage(
-                    path = dish.thumb.thumbUrl,
-                    mimeTypeHint = dish.thumb.mimeType,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = if (isAvoid) grayscaleFilter else null,
-                    showsPlaceholderChrome = false,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Restaurant,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(10.dp))
+        .testTag("review.foodItem.${dish.moment.id}")
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = 2.dp)
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.weight(1f, fill = dish.displayCity.isEmpty()),
+    if (!hasCity) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DishRowGap),
+            modifier = rowModifier,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    textDecoration = if (isAvoid) TextDecoration.LineThrough else TextDecoration.None,
-                ),
-                color = if (isAvoid) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            DishThumb(dish = dish, isAvoid = isAvoid)
+            DishTitleColumn(
+                title = title,
+                dish = dish,
+                isAvoid = isAvoid,
+                isLife = isLife,
+                locale = locale,
+                modifier = Modifier.weight(1f),
             )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = DateText.formatDate(dish.moment.dateKey, includeYear = isLife),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.tertiary,
-                    maxLines = 1,
-                )
-                dish.perPersonAmount?.let { perPerson ->
-                    val formatted = CurrencyText.formatCurrency(perPerson, dish.currency)
-                    val priceLabel = if (dish.peopleCount > 1) {
-                        stringResource(R.string.review_food_per_person, formatted)
-                    } else {
-                        formatted
-                    }
-                    Text(
-                        text = priceLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
+            Spacer(Modifier.width(4.dp))
         }
+        return
+    }
 
-        if (dish.displayCity.isNotEmpty()) {
+    // 自定义四槽位布局（头像 / 菜名与副标题 / 点状引导线 / 右对齐城市）：
+    // 先测量固定宽度的头像与城市标签，再将剩余空间（扣留引导线最小宽度）尽量让给菜名，
+    // 最后把实际剩余宽度全部交给引导线，避免双向 weight(1f) 导致的 50/50 截断与右侧留白。
+    Layout(
+        content = {
+            DishThumb(dish = dish, isAvoid = isAvoid)
+            DishTitleColumn(
+                title = title,
+                dish = dish,
+                isAvoid = isAvoid,
+                isLife = isLife,
+                locale = locale,
+            )
             DottedLeaderLine(
                 color = leaderColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(min = 14.dp)
-                    .height(1.dp),
+                modifier = Modifier.height(1.dp),
             )
             Text(
                 text = dish.displayCity,
@@ -334,23 +277,163 @@ private fun FoodMenuDishRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+        },
+        modifier = rowModifier,
+    ) { measurables, constraints ->
+        val gapPx = DishRowGap.roundToPx()
+        val minLeaderPx = DishLeaderMinWidth.roundToPx()
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val thumbPlaceable = measurables[0].measure(looseConstraints)
+        val cityPlaceable = measurables[3].measure(looseConstraints)
+
+        val totalWidth = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
         } else {
-            Spacer(Modifier.width(4.dp))
+            constraints.minWidth
+        }
+        val fixedWidth = thumbPlaceable.width + cityPlaceable.width + gapPx * 3
+        val titleMaxWidth = (totalWidth - fixedWidth - minLeaderPx).coerceAtLeast(0)
+        val titlePlaceable = measurables[1].measure(
+            looseConstraints.copy(maxWidth = titleMaxWidth),
+        )
+
+        val leaderWidth = (totalWidth - fixedWidth - titlePlaceable.width).coerceAtLeast(0)
+        val leaderPlaceable = measurables[2].measure(
+            Constraints.fixedWidth(leaderWidth).copy(minHeight = 0, maxHeight = looseConstraints.maxHeight),
+        )
+
+        val rowHeight = max(
+            thumbPlaceable.height,
+            max(titlePlaceable.height, max(leaderPlaceable.height, cityPlaceable.height)),
+        ).coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(width = totalWidth, height = rowHeight) {
+            var x = 0
+            thumbPlaceable.placeRelative(x, (rowHeight - thumbPlaceable.height) / 2)
+            x += thumbPlaceable.width + gapPx
+            titlePlaceable.placeRelative(x, (rowHeight - titlePlaceable.height) / 2)
+            x += titlePlaceable.width + gapPx
+            if (leaderWidth > 0) {
+                leaderPlaceable.placeRelative(x, (rowHeight - leaderPlaceable.height) / 2)
+            }
+            val cityX = (totalWidth - cityPlaceable.width).coerceAtLeast(x)
+            cityPlaceable.placeRelative(cityX, (rowHeight - cityPlaceable.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun DishThumb(dish: ReviewFoodDish, isAvoid: Boolean) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .padding(2.5.dp),
+    ) {
+        if (dish.thumb != null) {
+            AuthenticatedMediaImage(
+                path = dish.thumb.thumbUrl,
+                mimeTypeHint = dish.thumb.mimeType,
+                contentScale = ContentScale.Crop,
+                colorFilter = if (isAvoid) MenuGrayscaleFilter else null,
+                showsPlaceholderChrome = false,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape),
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.Restaurant,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DishTitleColumn(
+    title: String,
+    dish: ReviewFoodDish,
+    isAvoid: Boolean,
+    isLife: Boolean,
+    locale: Locale,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.Medium,
+                textDecoration = if (isAvoid) TextDecoration.LineThrough else TextDecoration.None,
+            ),
+            color = if (isAvoid) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = DateText.formatDate(dish.moment.dateKey, includeYear = isLife, locale = locale),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.tertiary,
+                maxLines = 1,
+            )
+            dish.perPersonAmount?.let { perPerson ->
+                val formatted = CurrencyText.formatCurrency(perPerson, dish.currency)
+                val priceLabel = if (dish.peopleCount > 1) {
+                    stringResource(R.string.review_food_per_person, formatted)
+                } else {
+                    formatted
+                }
+                Text(
+                    text = priceLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun DottedLeaderLine(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 4.dp.toPx()))
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = 1.dp.toPx(),
-            cap = StrokeCap.Round,
-            pathEffect = dash,
-        )
-    }
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val strokePx = 1.dp.toPx()
+            val dash = PathEffect.dashPathEffect(floatArrayOf(strokePx, 4.dp.toPx()))
+            onDrawBehind {
+                val centerY = size.height / 2f
+                drawLine(
+                    color = color,
+                    start = Offset(0f, centerY),
+                    end = Offset(size.width, centerY),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round,
+                    pathEffect = dash,
+                )
+            }
+        },
+    )
 }

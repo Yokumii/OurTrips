@@ -26,3 +26,7 @@ val CharcoalInkTertiary = Color(0xFF85837C)
 val Good = Color(0xFF15803D)
 val Warn = Color(0xFFD97706)
 val Danger = Color(0xFFDC2626)
+
+// 旅程封面深色兜底（用于叠白字与白色路线剪影，浅/深模式一致）
+val TripCoverFallbackDark = Color(0xFF1E1D1A)
+val TripCoverPlaceholder = Color(0xFF2A2925)

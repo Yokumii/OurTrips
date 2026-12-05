@@ -1,6 +1,5 @@
 package cn.yokumi.ourtrips.feature.review
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.TripCoverFallbackDark
+import cn.yokumi.ourtrips.core.designsystem.TripCoverPlaceholder
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.feature.map.tripColor
@@ -50,8 +52,19 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val TripCoverFallbackDark = Color(0xFF1E1D1A)
-private val TripCoverPlaceholder = Color(0xFF2A2925)
+private val TripCoverColorFilter: ColorFilter = run {
+    val satMatrix = ColorMatrix().apply { setToSaturation(1.08f) }
+    val dimMatrix = ColorMatrix(
+        floatArrayOf(
+            0.86f, 0f, 0f, 0f, 0f,
+            0f, 0.86f, 0f, 0f, 0f,
+            0f, 0f, 0.86f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    )
+    satMatrix.timesAssign(dimMatrix)
+    ColorFilter.colorMatrix(satMatrix)
+}
 
 /**
  * 旅程轨迹卡片网格（对齐 iOS `tripRouteCardsSection`）：
@@ -68,6 +81,8 @@ internal fun ReviewTripCardsSection(
 ) {
     if (tripCards.isEmpty()) return
     val singleTrip = tripCards.size == 1
+    val locale = LocalLocale.current.platformLocale
+    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier.fillMaxWidth()) {
         EditorialSectionHeader(
@@ -82,6 +97,7 @@ internal fun ReviewTripCardsSection(
             TripRouteCoverCard(
                 card = tripCards.first(),
                 availableYears = availableYears,
+                numberFormat = numberFormat,
                 singleTrip = true,
                 onClick = { onOpenTrip(tripCards.first().trip.id) },
             )
@@ -97,6 +113,7 @@ internal fun ReviewTripCardsSection(
                             TripRouteCoverCard(
                                 card = card,
                                 availableYears = availableYears,
+                                numberFormat = numberFormat,
                                 singleTrip = false,
                                 onClick = { onOpenTrip(card.trip.id) },
                                 modifier = Modifier.weight(1f),
@@ -116,28 +133,14 @@ internal fun ReviewTripCardsSection(
 private fun TripRouteCoverCard(
     card: ReviewTripCardData,
     availableYears: List<Int>,
+    numberFormat: NumberFormat,
     singleTrip: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val trip = card.trip
-    val tint = remember(trip, availableYears) { tripColor(trip, availableYears) }
+    val tint = remember(trip.color, trip.startDate, availableYears) { tripColor(trip, availableYears) }
     val shape = RoundedCornerShape(16.dp)
-    val locale = LocalLocale.current.platformLocale
-    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-    val coverColorFilter = remember {
-        val satMatrix = ColorMatrix().apply { setToSaturation(1.08f) }
-        val dimMatrix = ColorMatrix(
-            floatArrayOf(
-                0.86f, 0f, 0f, 0f, 0f,
-                0f, 0.86f, 0f, 0f, 0f,
-                0f, 0f, 0.86f, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f,
-            ),
-        )
-        satMatrix.timesAssign(dimMatrix)
-        ColorFilter.colorMatrix(satMatrix)
-    }
 
     Box(
         modifier = modifier
@@ -154,7 +157,7 @@ private fun TripRouteCoverCard(
                 mimeTypeHint = card.cover.mimeType,
                 contentScale = ContentScale.Crop,
                 placeholderColor = TripCoverPlaceholder,
-                colorFilter = coverColorFilter,
+                colorFilter = TripCoverColorFilter,
                 showsPlaceholderChrome = false,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -251,7 +254,7 @@ private fun TripRouteCoverCard(
     }
 }
 
-/** 旅程封面卡片中央漂浮的白色路线剪影。 */
+/** 旅程封面卡片中央漂浮的白色路线剪影（在 drawWithCache 中按尺寸与路线缓存 Path）。 */
 @Composable
 internal fun TripRouteGlyph(
     lines: List<List<LatLng>>,
@@ -259,52 +262,75 @@ internal fun TripRouteGlyph(
     lineWidth: Dp = 2.2.dp,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val flat = lines.flatten()
-        if (flat.size < 2 || size.width <= 1f || size.height <= 1f) return@Canvas
+    Spacer(
+        modifier = modifier.drawWithCache {
+            if (size.width <= 1f || size.height <= 1f) {
+                return@drawWithCache onDrawBehind {}
+            }
 
-        var minLng = Double.POSITIVE_INFINITY
-        var maxLng = Double.NEGATIVE_INFINITY
-        var minLat = Double.POSITIVE_INFINITY
-        var maxLat = Double.NEGATIVE_INFINITY
-        for (pt in flat) {
-            minLng = min(minLng, pt.longitude)
-            maxLng = max(maxLng, pt.longitude)
-            minLat = min(minLat, pt.latitude)
-            maxLat = max(maxLat, pt.latitude)
-        }
+            var pointCount = 0
+            var minLng = Double.POSITIVE_INFINITY
+            var maxLng = Double.NEGATIVE_INFINITY
+            var minLat = Double.POSITIVE_INFINITY
+            var maxLat = Double.NEGATIVE_INFINITY
+            for (line in lines) {
+                for (pt in line) {
+                    pointCount += 1
+                    minLng = min(minLng, pt.longitude)
+                    maxLng = max(maxLng, pt.longitude)
+                    minLat = min(minLat, pt.latitude)
+                    maxLat = max(maxLat, pt.latitude)
+                }
+            }
+            if (pointCount < 2) {
+                return@drawWithCache onDrawBehind {}
+            }
 
-        val cosLat = max(0.3, cos(((minLat + maxLat) / 2.0) * PI / 180.0))
-        val spanX = max((maxLng - minLng) * cosLat, 0.05)
-        val spanY = max(maxLat - minLat, 0.05)
-        val pad = 6.dp.toPx()
-        val usableW = max(1.0, size.width.toDouble() - pad * 2.0)
-        val usableH = max(1.0, size.height.toDouble() - pad * 2.0)
-        val scale = min(usableW / spanX, usableH / spanY)
-        val ox = (size.width.toDouble() - spanX * scale) / 2.0
-        val oy = (size.height.toDouble() - spanY * scale) / 2.0
+            val cosLat = max(0.3, cos(((minLat + maxLat) / 2.0) * PI / 180.0))
+            val spanX = max((maxLng - minLng) * cosLat, 0.05)
+            val spanY = max(maxLat - minLat, 0.05)
+            val pad = 6.dp.toPx()
+            val usableW = max(1.0, size.width.toDouble() - pad * 2.0)
+            val usableH = max(1.0, size.height.toDouble() - pad * 2.0)
+            val scale = min(usableW / spanX, usableH / spanY)
+            val ox = (size.width.toDouble() - spanX * scale) / 2.0
+            val oy = (size.height.toDouble() - spanY * scale) / 2.0
 
-        val mainStroke = Stroke(width = lineWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val shadowStroke = Stroke(width = (lineWidth + 1.2.dp).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val shadowOffsetY = 1.dp.toPx()
-
-        for (line in lines) {
-            if (line.size < 2) continue
-            val path = Path()
-            path.moveTo(
-                x = (ox + (line[0].longitude - minLng) * cosLat * scale).toFloat(),
-                y = (oy + (maxLat - line[0].latitude) * scale).toFloat(),
-            )
-            for (pt in line.drop(1)) {
-                path.lineTo(
-                    x = (ox + (pt.longitude - minLng) * cosLat * scale).toFloat(),
-                    y = (oy + (maxLat - pt.latitude) * scale).toFloat(),
+            val paths = ArrayList<Path>(lines.size)
+            for (line in lines) {
+                if (line.size < 2) continue
+                val path = Path()
+                path.moveTo(
+                    x = (ox + (line[0].longitude - minLng) * cosLat * scale).toFloat(),
+                    y = (oy + (maxLat - line[0].latitude) * scale).toFloat(),
                 )
+                for (i in 1 until line.size) {
+                    val pt = line[i]
+                    path.lineTo(
+                        x = (ox + (pt.longitude - minLng) * cosLat * scale).toFloat(),
+                        y = (oy + (maxLat - pt.latitude) * scale).toFloat(),
+                    )
+                }
+                paths += path
             }
-            translate(left = 0f, top = shadowOffsetY) {
-                drawPath(path = path, color = Color.Black.copy(alpha = 0.42f), style = shadowStroke)
+
+            val mainStroke = Stroke(width = lineWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val shadowStroke = Stroke(
+                width = (lineWidth + 1.2.dp).toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            )
+            val shadowColor = Color.Black.copy(alpha = 0.42f)
+            val shadowOffsetY = 1.dp.toPx()
+
+            onDrawBehind {
+                for (path in paths) {
+                    translate(left = 0f, top = shadowOffsetY) {
+                        drawPath(path = path, color = shadowColor, style = shadowStroke)
+                    }
+                    drawPath(path = path, color = strokeColor, style = mainStroke)
+                }
             }
-            drawPath(path = path, color = strokeColor, style = mainStroke)
-        }
-    }
+        },
+    )
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -59,6 +60,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+private val HeroSaturationFilter: ColorFilter =
+    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.1f) })
+
+private data class MeasuredCutoutTitle(val style: TextStyle, val maskLayout: TextLayoutResult)
+
 /**
  * 回顾顶部区域：副标题 + 巨型照片拼贴镂空标题（[HeroCutoutTitle]）+ 多币种统计网格。
  */
@@ -76,6 +82,8 @@ internal fun ReviewHeroSection(state: ReviewUiState, modifier: Modifier = Modifi
         state.selectedYear.toString()
     }
     val colCount = if (state.heroStats.size <= 4) 2 else 3
+    val locale = LocalLocale.current.platformLocale
+    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -106,6 +114,7 @@ internal fun ReviewHeroSection(state: ReviewUiState, modifier: Modifier = Modifi
                     for (stat in rowStats) {
                         HeroStatCard(
                             stat = stat,
+                            numberFormat = numberFormat,
                             compact = colCount == 3,
                             modifier = Modifier.weight(1f),
                         )
@@ -134,44 +143,72 @@ internal fun HeroCutoutTitle(
 ) {
     val baseFontSizeSp = if (isLife) 88f else 92f
     val letterSpacingSp = if (isLife) -2f else -4f
+    val fontFeatureSettings = if (isLife) null else "tnum"
+    val baseStyle = MaterialTheme.typography.displayLarge
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val maxWidthPx = with(density) { maxWidth.toPx().roundToInt().coerceAtLeast(1) }
-        val resolvedFontSizeSp = remember(text, baseFontSizeSp, letterSpacingSp, maxWidthPx) {
-            var candidate = baseFontSizeSp
+        val measuredTitle = remember(
+            text,
+            baseFontSizeSp,
+            letterSpacingSp,
+            fontFeatureSettings,
+            maxWidthPx,
+            density.fontScale,
+            baseStyle,
+            textMeasurer,
+        ) {
             val minSize = baseFontSizeSp * 0.52f
-            while (candidate > minSize) {
-                val measured = textMeasurer.measure(
+            var candidate = baseFontSizeSp
+            var bestStyle = baseStyle.copy(
+                fontSize = candidate.sp,
+                lineHeight = (candidate * 1.05f).sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = letterSpacingSp.sp,
+                fontFeatureSettings = fontFeatureSettings,
+            )
+            var bestLayout = textMeasurer.measure(
+                text = text,
+                style = bestStyle.copy(color = Color.Black),
+                maxLines = 1,
+                softWrap = false,
+            )
+            while (bestLayout.size.width > maxWidthPx && candidate > minSize) {
+                candidate = (candidate - 4f).coerceAtLeast(minSize)
+                bestStyle = baseStyle.copy(
+                    fontSize = candidate.sp,
+                    lineHeight = (candidate * 1.05f).sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = letterSpacingSp.sp,
+                    fontFeatureSettings = fontFeatureSettings,
+                )
+                bestLayout = textMeasurer.measure(
                     text = text,
-                    style = TextStyle(
-                        fontSize = candidate.sp,
-                        lineHeight = (candidate * 1.05f).sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = letterSpacingSp.sp,
-                    ),
+                    style = bestStyle.copy(color = Color.Black),
                     maxLines = 1,
                     softWrap = false,
                 )
-                if (measured.size.width <= maxWidthPx) break
-                candidate -= 4f
             }
-            candidate.coerceAtLeast(minSize)
+            val clippedMaskLayout = if (bestLayout.size.width > maxWidthPx) {
+                textMeasurer.measure(
+                    text = text,
+                    style = bestStyle.copy(color = Color.Black),
+                    maxLines = 1,
+                    softWrap = false,
+                    constraints = Constraints(maxWidth = maxWidthPx),
+                )
+            } else {
+                bestLayout
+            }
+            MeasuredCutoutTitle(style = bestStyle, maskLayout = clippedMaskLayout)
         }
-
-        val titleStyle = TextStyle(
-            fontSize = resolvedFontSizeSp.sp,
-            lineHeight = (resolvedFontSizeSp * 1.05f).sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = letterSpacingSp.sp,
-            fontFeatureSettings = if (isLife) null else "tnum",
-        )
 
         if (media.isEmpty()) {
             Text(
                 text = text,
-                style = titleStyle,
+                style = measuredTitle.style,
                 color = fallbackInk,
                 maxLines = 1,
                 softWrap = false,
@@ -180,9 +217,6 @@ internal fun HeroCutoutTitle(
             )
         } else {
             val (gridRows, gridCols) = cutoutGridDimensions(media.size, isLife = isLife)
-            val saturationFilter = remember {
-                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.1f) })
-            }
             Box(
                 modifier = Modifier
                     .wrapContentSize(Alignment.CenterStart)
@@ -191,7 +225,7 @@ internal fun HeroCutoutTitle(
                 // 不可见文本锚定精确文字边界，同时保留无障碍与 UI 测试语义。
                 Text(
                     text = text,
-                    style = titleStyle,
+                    style = measuredTitle.style,
                     color = fallbackInk,
                     maxLines = 1,
                     softWrap = false,
@@ -220,7 +254,7 @@ internal fun HeroCutoutTitle(
                                         mimeTypeHint = item.mimeType,
                                         contentScale = ContentScale.Crop,
                                         placeholderColor = fallbackInk,
-                                        colorFilter = saturationFilter,
+                                        colorFilter = HeroSaturationFilter,
                                         showsPlaceholderChrome = false,
                                         modifier = Modifier
                                             .weight(1f)
@@ -232,17 +266,10 @@ internal fun HeroCutoutTitle(
                     }
                 }
 
-                // 使用 DstIn 混合模式仅保留字形笔画范围内的照片像素。
+                // 复用已缓存的字形排版结果，使用 DstIn 混合模式仅保留笔画范围内的照片像素。
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    val measured = textMeasurer.measure(
-                        text = text,
-                        style = titleStyle.copy(color = Color.Black),
-                        maxLines = 1,
-                        softWrap = false,
-                        constraints = Constraints(maxWidth = size.width.roundToInt().coerceAtLeast(1)),
-                    )
                     drawText(
-                        textLayoutResult = measured,
+                        textLayoutResult = measuredTitle.maskLayout,
                         blendMode = BlendMode.DstIn,
                     )
                 }
@@ -260,9 +287,12 @@ internal fun cutoutGridDimensions(mediaCount: Int, isLife: Boolean): Pair<Int, I
 }
 
 @Composable
-private fun HeroStatCard(stat: ReviewHeroStat, compact: Boolean, modifier: Modifier = Modifier) {
-    val locale = LocalLocale.current.platformLocale
-    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+private fun HeroStatCard(
+    stat: ReviewHeroStat,
+    numberFormat: NumberFormat,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val (valueText, labelText) = when (stat) {
         is ReviewHeroStat.Moments -> numberFormat.format(stat.count) to stringResource(R.string.review_stat_moments)
 
@@ -300,7 +330,7 @@ private fun HeroStatCard(stat: ReviewHeroStat, compact: Boolean, modifier: Modif
         ) {
             Text(
                 text = valueText,
-                style = TextStyle(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = if (compact) 21.sp else 25.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp,
@@ -453,7 +483,7 @@ internal fun EditorialSectionHeader(
                     ) {
                         Text(
                             text = value,
-                            style = TextStyle(
+                            style = MaterialTheme.typography.headlineMedium.copy(
                                 fontSize = 30.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-1).sp,
