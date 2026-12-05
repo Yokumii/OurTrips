@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.core.data.repository
 
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
+import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
@@ -36,6 +37,10 @@ class SpaceRepository @Inject constructor(private val api: ApiClient, private va
     suspend fun removeMember(slug: String, userId: String) = api.removeMember(slug = slug, userId = userId)
 
     suspend fun seedDemo(slug: String): SeedDemoResponse = api.seedDemo(slug)
+
+    suspend fun createBill(slug: String, payload: CreateBillRequest): String = api.createBill(slug, payload)
+
+    suspend fun deleteBill(slug: String, billId: String) = api.deleteBill(slug = slug, billId = billId)
 
     suspend fun cachedSnapshot(userId: String, slug: String): SpaceSnapshotDTO? =
         snapshotCache.load(origin, userId, slug)

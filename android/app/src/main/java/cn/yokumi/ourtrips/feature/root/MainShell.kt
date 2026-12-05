@@ -76,6 +76,8 @@ import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarFocusRequest
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
+import cn.yokumi.ourtrips.feature.editor.BillEditorActions
+import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
@@ -153,6 +155,10 @@ internal fun MainShell(
     spaceSettings: SpaceSettingsUiState? = null,
     spaceSettingsActions: SpaceSettingsActions = SpaceSettingsActions(),
     onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
+    billEditor: BillEditorUiState? = null,
+    billEditorActions: BillEditorActions = BillEditorActions(),
+    onOpenBillEditor: ((defaultTripId: String?) -> Unit)? = null,
+    onDeleteBill: ((String) -> Unit)? = null,
     isSeedingDemo: Boolean = false,
     onSeedDemo: (() -> Unit)? = null,
     reviewTabContent: @Composable (
@@ -214,6 +220,7 @@ internal fun MainShell(
                     space = space,
                     onSwitchSpace = onSwitchSpace,
                     onLogout = onLogout,
+                    onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
                     onOpenSpaceSettings = onOpenSpaceSettings,
                 )
             }
@@ -251,6 +258,9 @@ internal fun MainShell(
                                     }
                                 },
                                 onOpenLightbox = onOpenLightbox,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onAddBill = onOpenBillEditor,
+                                onDeleteBill = onDeleteBill,
                             )
                         }
                     }
@@ -275,6 +285,9 @@ internal fun MainShell(
                                     }
                                 },
                                 onOpenLightbox = onOpenLightbox,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onAddBill = onOpenBillEditor,
+                                onDeleteBill = onDeleteBill,
                             )
                         }
                     }
@@ -287,6 +300,8 @@ internal fun MainShell(
                                 onRefresh = onRetrySpace,
                                 focusRequest = calendarFocusRequest,
                                 onOpenLightbox = onOpenLightbox,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onDeleteBill = onDeleteBill,
                             )
                         }
                         composable<CalendarTripDetailRoute> { entry ->
@@ -301,6 +316,9 @@ internal fun MainShell(
                                     }
                                 },
                                 onOpenLightbox = onOpenLightbox,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onAddBill = onOpenBillEditor,
+                                onDeleteBill = onDeleteBill,
                             )
                         }
                     }
@@ -325,6 +343,9 @@ internal fun MainShell(
                                     }
                                 },
                                 onOpenLightbox = onOpenLightbox,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onAddBill = onOpenBillEditor,
+                                onDeleteBill = onDeleteBill,
                             )
                         }
                     }
@@ -356,6 +377,8 @@ internal fun MainShell(
                             user = user,
                             onLogout = onLogout,
                             floating = true,
+                            isActiveSpaceReady = space.isActiveSpaceReady,
+                            onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
                             onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
                                 { open(SpaceSettingsTab.GENERAL) }
                             },
@@ -401,6 +424,9 @@ internal fun MainShell(
             currentMembers = space.snapshot?.members.orEmpty(),
             currentUser = session.user,
             spaceSettingsActions = spaceSettingsActions,
+            billEditor = billEditor,
+            currentTrips = space.snapshot?.trips.orEmpty(),
+            billEditorActions = billEditorActions,
         )
     }
 }
@@ -412,6 +438,7 @@ private fun EditorialTopChromeBar(
     space: ActiveSpaceState,
     onSwitchSpace: (String) -> Unit,
     onLogout: () -> Unit,
+    onOpenBillEditor: (() -> Unit)? = null,
     onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
 ) {
     Column(
@@ -440,6 +467,8 @@ private fun EditorialTopChromeBar(
                     user = user,
                     onLogout = onLogout,
                     floating = false,
+                    isActiveSpaceReady = space.isActiveSpaceReady,
+                    onOpenBillEditor = onOpenBillEditor,
                     onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
                         { open(SpaceSettingsTab.GENERAL) }
                     },

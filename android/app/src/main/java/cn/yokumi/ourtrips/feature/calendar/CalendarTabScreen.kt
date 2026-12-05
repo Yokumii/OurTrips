@@ -103,6 +103,8 @@ internal fun CalendarTabScreen(
     focusRequest: CalendarFocusRequest? = null,
     todayKey: String = DateText.todayKey(),
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    currentUserId: String = "",
+    onDeleteBill: ((String) -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null || indexes == null) {
@@ -216,14 +218,18 @@ internal fun CalendarTabScreen(
                         )
                     }
 
+                    val isAdmin = snapshot.space.isAdmin
                     if (selectedDayDetail != null) {
                         selectedDayItems(
                             detail = selectedDayDetail,
                             indexes = indexes,
                             isOrganization = isOrganization,
+                            isAdmin = isAdmin,
+                            currentUserId = currentUserId,
                             onJumpToDate = ::jumpToDate,
                             onOpenTrip = onOpenTrip,
                             onOpenLightbox = onOpenLightbox,
+                            onDeleteBill = onDeleteBill,
                         )
                     } else {
                         monthAgendaItems(
@@ -231,20 +237,26 @@ internal fun CalendarTabScreen(
                             activeDays = activeDays,
                             indexes = indexes,
                             isOrganization = isOrganization,
+                            isAdmin = isAdmin,
+                            currentUserId = currentUserId,
                             showQuickIndex = false,
                             onJumpToAgendaDay = {},
                             onOpenTrip = onOpenTrip,
                             onOpenLightbox = onOpenLightbox,
+                            onDeleteBill = onDeleteBill,
                         )
                     }
                 }
 
                 CalendarDisplayMode.AGENDA -> {
+                    val isAdmin = snapshot.space.isAdmin
                     monthAgendaItems(
                         cursor = cursor,
                         activeDays = activeDays,
                         indexes = indexes,
                         isOrganization = isOrganization,
+                        isAdmin = isAdmin,
+                        currentUserId = currentUserId,
                         showQuickIndex = activeDays.size > 1,
                         onJumpToAgendaDay = { dateKey ->
                             val targetIndex = activeDays.indexOfFirst { it.dateKey == dateKey }
@@ -256,6 +268,7 @@ internal fun CalendarTabScreen(
                         },
                         onOpenTrip = onOpenTrip,
                         onOpenLightbox = onOpenLightbox,
+                        onDeleteBill = onDeleteBill,
                     )
                 }
             }
@@ -421,9 +434,12 @@ private fun LazyListScope.selectedDayItems(
     detail: CalendarDayDetail,
     indexes: SnapshotIndexes,
     isOrganization: Boolean,
+    isAdmin: Boolean,
+    currentUserId: String,
     onJumpToDate: (String) -> Unit,
     onOpenTrip: (String) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
+    onDeleteBill: ((String) -> Unit)?,
 ) {
     item(key = "selected-day-header-${detail.dateKey}") {
         SelectedDayHeader(
@@ -467,7 +483,12 @@ private fun LazyListScope.selectedDayItems(
         }
         for (bill in detail.bills) {
             item(key = "selected-bill-${bill.id}") {
-                EditorialBillCard(bill = bill, isOrganization = isOrganization)
+                EditorialBillCard(
+                    bill = bill,
+                    isOrganization = isOrganization,
+                    canDelete = isAdmin || (currentUserId.isNotEmpty() && bill.authorId == currentUserId),
+                    onDelete = onDeleteBill?.let { delete -> { delete(bill.id) } },
+                )
             }
         }
     }
@@ -595,10 +616,13 @@ private fun LazyListScope.monthAgendaItems(
     activeDays: List<CalendarGridSlot.Day>,
     indexes: SnapshotIndexes,
     isOrganization: Boolean,
+    isAdmin: Boolean,
+    currentUserId: String,
     showQuickIndex: Boolean,
     onJumpToAgendaDay: (String) -> Unit,
     onOpenTrip: (String) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
+    onDeleteBill: ((String) -> Unit)?,
 ) {
     item(key = "agenda-header-${cursor.monthKey}") {
         Row(
@@ -739,7 +763,12 @@ private fun LazyListScope.monthAgendaItems(
                     }
 
                     for (bill in day.bills) {
-                        EditorialBillCard(bill = bill, isOrganization = isOrganization)
+                        EditorialBillCard(
+                            bill = bill,
+                            isOrganization = isOrganization,
+                            canDelete = isAdmin || (currentUserId.isNotEmpty() && bill.authorId == currentUserId),
+                            onDelete = onDeleteBill?.let { delete -> { delete(bill.id) } },
+                        )
                     }
                 }
             }

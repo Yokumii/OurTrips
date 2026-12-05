@@ -14,14 +14,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -255,11 +263,17 @@ internal fun EditorialMomentCard(
 }
 
 /**
- * 日历单日与月度时间流使用的编辑风全宽账单卡片。
- * 删除操作随账单编辑器功能迁移。
+ * 日历单日与月度时间流使用的编辑风全宽账单卡片；有权限时支持二次确认删除。
  */
 @Composable
-internal fun EditorialBillCard(bill: BillDTO, isOrganization: Boolean, modifier: Modifier = Modifier) {
+internal fun EditorialBillCard(
+    bill: BillDTO,
+    isOrganization: Boolean,
+    modifier: Modifier = Modifier,
+    canDelete: Boolean = false,
+    onDelete: (() -> Unit)? = null,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
     val formattedAmount = CurrencyText.formatCurrency(bill.amount, bill.currency)
     val signedAmount = if (bill.kind == BillKind.REFUND) "+$formattedAmount" else "-$formattedAmount"
     val timeText = DateText.formatTimeHm(bill.occurredAt)
@@ -318,7 +332,7 @@ internal fun EditorialBillCard(bill: BillDTO, isOrganization: Boolean, modifier:
                 )
             }
 
-            if (isOrganization || timeText.isNotEmpty()) {
+            if (isOrganization || timeText.isNotEmpty() || (canDelete && onDelete != null)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -349,8 +363,48 @@ internal fun EditorialBillCard(bill: BillDTO, isOrganization: Boolean, modifier:
                             maxLines = 1,
                         )
                     }
+                    Spacer(Modifier.weight(1f))
+                    if (canDelete && onDelete != null) {
+                        IconButton(
+                            onClick = { confirmDelete = true },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = stringResource(R.string.bill_delete_action),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = stringResource(R.string.bill_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.bill_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.bill_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }

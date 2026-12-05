@@ -75,6 +75,21 @@ data class SeedDemoResponse(
 )
 
 @Serializable
+data class CreateBillRequest(
+    val tripId: String? = null,
+    val momentId: String? = null,
+    val occurredAt: String,
+    val kind: BillKind,
+    val amount: Double,
+    val currency: String,
+    val category: String,
+    val note: String,
+)
+
+@Serializable
+data class CreateIdResponse(val id: String)
+
+@Serializable
 data class OkResponse(val ok: Boolean)
 
 @Serializable

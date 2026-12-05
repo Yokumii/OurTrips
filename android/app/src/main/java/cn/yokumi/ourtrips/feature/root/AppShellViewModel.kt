@@ -7,6 +7,7 @@ import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
@@ -17,6 +18,7 @@ import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.state.SessionEvent
 import cn.yokumi.ourtrips.core.state.SessionManager
 import cn.yokumi.ourtrips.core.state.SessionState
+import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,6 +51,8 @@ data class ShellUiState(
     val lightbox: LightboxUiState? = null,
     /** 非空时由 [ModalHost] 弹出"空间与设置"底部抽屉。 */
     val spaceSettings: SpaceSettingsUiState? = null,
+    /** 非空时由 [ModalHost] 弹出"记一笔花销"底部抽屉。 */
+    val billEditor: BillEditorUiState? = null,
     /** 空空间导入演示旅程的全局加载态（供地图欢迎卡与设置抽屉共用）。 */
     val isSeedingDemo: Boolean = false,
 )
@@ -115,6 +119,78 @@ class AppShellViewModel @Inject constructor(
     fun dismissSpaceSettings() {
         invitesJob?.cancel()
         _uiState.update { it.copy(spaceSettings = null) }
+    }
+
+    /** 打开账单编辑器抽屉。 */
+    fun openBillEditor(defaultTripId: String? = null, defaultDateKey: String? = null) {
+        if (!activeSpaceStore.isActiveSpaceReady) return
+        _uiState.update {
+            it.copy(
+                billEditor = BillEditorUiState(
+                    defaultTripId = defaultTripId,
+                    defaultDateKey = defaultDateKey,
+                ),
+            )
+        }
+    }
+
+    /** 关闭账单编辑器抽屉。 */
+    fun dismissBillEditor() {
+        _uiState.update { it.copy(billEditor = null) }
+    }
+
+    /** 提交新建账单并刷新空间快照。 */
+    fun saveBill(payload: CreateBillRequest) {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.billEditor?.isSaving == true) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(billEditor = it.billEditor?.copy(isSaving = true, error = null)) }
+            try {
+                spaceRepository.createBill(slug = slug, payload = payload)
+                activeSpaceStore.refresh()
+                appMessages.emit(AppMessage.Resource(R.string.toast_bill_saved))
+                dismissBillEditor()
+            } catch (error: ApiError) {
+                if (error.isUnauthorized) {
+                    dismissBillEditor()
+                } else {
+                    _uiState.update {
+                        it.copy(billEditor = it.billEditor?.copy(isSaving = false, error = error.userMessage))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        billEditor = it.billEditor?.copy(
+                            isSaving = false,
+                            error = AppMessage.Plain(error.message.orEmpty()),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 删除指定账单并刷新空间快照。 */
+    fun deleteBill(billId: String) {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        viewModelScope.launch {
+            try {
+                spaceRepository.deleteBill(slug = slug, billId = billId)
+                activeSpaceStore.refresh()
+                appMessages.emit(AppMessage.Resource(R.string.toast_bill_deleted))
+            } catch (error: ApiError) {
+                if (!error.isUnauthorized) {
+                    appMessages.emit(error.userMessage)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            }
+        }
     }
 
     fun selectSpaceSettingsTab(tab: SpaceSettingsTab) {

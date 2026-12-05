@@ -16,6 +16,7 @@ import cn.yokumi.ourtrips.R
 
 /** 账单内置分类的图标与多语言文案映射；自定义分类回退为原值与收据图标。 */
 internal object BillCategoryUi {
+    val builtIn: List<String> = listOf("餐饮", "交通", "住宿", "门票", "购物", "体验", "其他")
 
     fun iconFor(category: String): ImageVector = when (category) {
         "餐饮" -> Icons.Outlined.Restaurant

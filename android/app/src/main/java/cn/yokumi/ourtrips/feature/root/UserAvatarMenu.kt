@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +49,8 @@ internal fun UserAvatarMenu(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     floating: Boolean = false,
+    isActiveSpaceReady: Boolean = true,
+    onOpenBillEditor: (() -> Unit)? = null,
     onOpenSpaceSettings: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -75,6 +78,30 @@ internal fun UserAvatarMenu(
                 enabled = false,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            if (onOpenBillEditor != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.user_menu_add_bill),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    enabled = isActiveSpaceReady,
+                    onClick = {
+                        expanded = false
+                        onOpenBillEditor()
+                    },
+                )
+            }
             if (onOpenSpaceSettings != null) {
                 DropdownMenuItem(
                     text = {
@@ -97,6 +124,8 @@ internal fun UserAvatarMenu(
                         onOpenSpaceSettings()
                     },
                 )
+            }
+            if (onOpenBillEditor != null || onOpenSpaceSettings != null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
             DropdownMenuItem(

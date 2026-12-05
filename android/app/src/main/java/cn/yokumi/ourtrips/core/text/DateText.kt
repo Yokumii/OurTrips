@@ -3,6 +3,7 @@ package cn.yokumi.ourtrips.core.text
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 
 /**
  * 旅程相关的日期与时间文案：
@@ -144,6 +145,52 @@ object DateText {
             calendar.get(Calendar.MONTH) + 1,
             calendar.get(Calendar.DAY_OF_MONTH),
         )
+    }
+
+    /** 将本地日期时间格式化为带时区偏移的 ISO-8601 字符串（如 `2026-05-02T14:30:00+08:00`，对齐 iOS `isoWithLocalOffset`）。 */
+    fun formatIsoWithLocalOffset(
+        dateKey: String,
+        hour: Int,
+        minute: Int,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        val parts = dateKey.split("-").mapNotNull { it.toIntOrNull() }
+        val year = parts.getOrNull(0) ?: 2026
+        val month = (parts.getOrNull(1) ?: 1).coerceIn(1, 12)
+        val day = (parts.getOrNull(2) ?: 1).coerceIn(1, 31)
+        val safeHour = hour.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+
+        val cal = Calendar.getInstance(timeZone).apply {
+            clear()
+            set(year, month - 1, day, safeHour, safeMinute, 0)
+        }
+        val offsetMillis = timeZone.getOffset(cal.timeInMillis)
+        val offsetSign = if (offsetMillis >= 0) "+" else "-"
+        val totalMinutes = abs(offsetMillis) / 60_000
+        val offsetHours = totalMinutes / 60
+        val offsetMins = totalMinutes % 60
+        return String.format(
+            Locale.ROOT,
+            "%04d-%02d-%02dT%02d:%02d:00%s%02d:%02d",
+            year,
+            month,
+            day,
+            safeHour,
+            safeMinute,
+            offsetSign,
+            offsetHours,
+            offsetMins,
+        )
+    }
+
+    /** 返回当前本地时区的 `(hour, minute)`。 */
+    fun currentLocalHourMinute(
+        timeZone: TimeZone = TimeZone.getDefault(),
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Pair<Int, Int> {
+        val cal = Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
+        return cal.get(Calendar.HOUR_OF_DAY) to cal.get(Calendar.MINUTE)
     }
 
     private const val MILLIS_PER_DAY = 86_400_000L

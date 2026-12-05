@@ -32,6 +32,7 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
+import cn.yokumi.ourtrips.feature.editor.BillEditorActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
@@ -114,6 +115,12 @@ internal fun OurTripsRoot(
                 onDismiss = shellViewModel::dismissSpaceSettings,
             )
         }
+        val billEditorActions = remember(shellViewModel) {
+            BillEditorActions(
+                onSave = shellViewModel::saveBill,
+                onDismiss = shellViewModel::dismissBillEditor,
+            )
+        }
         MainShell(
             session = sessionState,
             space = spaceState,
@@ -133,6 +140,10 @@ internal fun OurTripsRoot(
             spaceSettings = shellState.spaceSettings,
             spaceSettingsActions = spaceSettingsActions,
             onOpenSpaceSettings = shellViewModel::openSpaceSettings,
+            billEditor = shellState.billEditor,
+            billEditorActions = billEditorActions,
+            onOpenBillEditor = { tripId -> shellViewModel.openBillEditor(defaultTripId = tripId) },
+            onDeleteBill = shellViewModel::deleteBill,
             isSeedingDemo = shellState.isSeedingDemo,
             onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = false) },
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->

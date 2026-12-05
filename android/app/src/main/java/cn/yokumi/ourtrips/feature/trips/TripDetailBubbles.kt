@@ -12,12 +12,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -197,9 +205,10 @@ internal fun MomentBubble(
     }
 }
 
-/** 靠左展示的描边账单气泡。 */
+/** 靠左展示的描边账单气泡；有权限时支持二次确认删除。 */
 @Composable
-internal fun BillBubble(bill: BillDTO) {
+internal fun BillBubble(bill: BillDTO, canDelete: Boolean = false, onDelete: (() -> Unit)? = null) {
+    var confirmDelete by remember { mutableStateOf(false) }
     val amountText = if (bill.kind == BillKind.REFUND) {
         stringResource(R.string.trips_detail_refund, CurrencyText.formatCurrency(bill.amount, bill.currency))
     } else {
@@ -247,13 +256,55 @@ internal fun BillBubble(bill: BillDTO) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                Text(
-                    text = bill.authorName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = bill.authorName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (canDelete && onDelete != null) {
+                        IconButton(
+                            onClick = { confirmDelete = true },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = stringResource(R.string.bill_delete_action),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.width(30.dp))
+    }
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = stringResource(R.string.bill_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.bill_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.bill_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }

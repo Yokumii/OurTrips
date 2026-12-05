@@ -8,7 +8,11 @@ import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.model.UserDTO
+import cn.yokumi.ourtrips.feature.editor.BillEditorActions
+import cn.yokumi.ourtrips.feature.editor.BillEditorSheetContent
+import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
 import cn.yokumi.ourtrips.feature.editor.PhotoLightboxDialog
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
@@ -36,6 +40,9 @@ internal fun ModalHost(
     currentMembers: List<SpaceMemberDTO> = emptyList(),
     currentUser: UserDTO? = null,
     spaceSettingsActions: SpaceSettingsActions = SpaceSettingsActions(),
+    billEditor: BillEditorUiState? = null,
+    currentTrips: List<TripDTO> = emptyList(),
+    billEditorActions: BillEditorActions = BillEditorActions(),
 ) {
     if (invite != null) {
         EditorialModalBottomSheet(
@@ -65,6 +72,19 @@ internal fun ModalHost(
                 members = currentMembers,
                 currentUser = currentUser,
                 actions = spaceSettingsActions,
+            )
+        }
+    }
+
+    if (billEditor != null) {
+        EditorialModalBottomSheet(
+            onDismissRequest = { if (!billEditor.isSaving) billEditorActions.onDismiss() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            BillEditorSheetContent(
+                state = billEditor,
+                trips = currentTrips,
+                actions = billEditorActions,
             )
         }
     }

@@ -5,6 +5,8 @@ import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.ApiErrorBody
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateBillRequest
+import cn.yokumi.ourtrips.core.model.CreateIdResponse
 import cn.yokumi.ourtrips.core.model.CreateInviteRequest
 import cn.yokumi.ourtrips.core.model.CreateInviteResponse
 import cn.yokumi.ourtrips.core.model.CreateSpaceRequest
@@ -155,6 +157,19 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
         method = HttpMethod.Post,
         path = "/api/spaces/${encodePathSegment(slug)}/seed-demo",
     )
+
+    override suspend fun createBill(slug: String, payload: CreateBillRequest): String = request<CreateIdResponse>(
+        method = HttpMethod.Post,
+        path = "/api/spaces/${encodePathSegment(slug)}/bills",
+        body = json.encodeToString(payload),
+    ).id
+
+    override suspend fun deleteBill(slug: String, billId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/bills/${encodePathSegment(billId)}",
+        )
+    }
 
     private suspend inline fun <reified T> request(
         method: HttpMethod,

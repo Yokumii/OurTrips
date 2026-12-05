@@ -3,6 +3,7 @@ package cn.yokumi.ourtrips.core.network
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
@@ -52,4 +53,8 @@ interface ApiClient {
     suspend fun removeMember(slug: String, userId: String)
 
     suspend fun seedDemo(slug: String): SeedDemoResponse
+
+    suspend fun createBill(slug: String, payload: CreateBillRequest): String
+
+    suspend fun deleteBill(slug: String, billId: String)
 }

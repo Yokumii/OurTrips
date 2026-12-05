@@ -368,4 +368,26 @@
     <string name="toast_created_org">已创建组织空间「%1$s」</string>
     <string name="toast_joined_org">已加入组织空间</string>
     <string name="toast_demo_seeded">已导入演示旅程</string>
+
+    <!-- 账单编辑器 -->
+    <string name="user_menu_add_bill">记一笔花销</string>
+    <string name="bill_editor_title">记一笔花销</string>
+    <string name="bill_editor_save">保存</string>
+    <string name="bill_editor_section_amount">金额与类型</string>
+    <string name="bill_editor_kind_expense">支出</string>
+    <string name="bill_editor_kind_refund">退款 / AA 返还</string>
+    <string name="bill_editor_amount_label">金额（%1$s）</string>
+    <string name="bill_editor_invalid_amount">请输入大于 0 的有效金额</string>
+    <string name="bill_editor_section_details">分类与详情</string>
+    <string name="bill_editor_time_title">选择时间</string>
+    <string name="bill_editor_trip_label">关联旅程</string>
+    <string name="bill_editor_trip_auto">按日期自动匹配</string>
+    <string name="bill_editor_note_label">备注</string>
+    <string name="bill_editor_note_placeholder">如：高铁二等座、民宿两晚</string>
+    <string name="bill_delete_action">删除账单</string>
+    <string name="bill_delete_confirm_title">删除账单</string>
+    <string name="bill_delete_confirm_body">确定删除这条账单记录吗？删除后无法恢复。</string>
+    <string name="bill_delete_confirm">删除</string>
+    <string name="toast_bill_saved">账单已保存</string>
+    <string name="toast_bill_deleted">账单已删除</string>
 </resources>

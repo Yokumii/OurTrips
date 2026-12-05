@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +64,9 @@ internal fun TripDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    currentUserId: String = "",
+    onAddBill: ((String) -> Unit)? = null,
+    onDeleteBill: ((String) -> Unit)? = null,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -75,6 +79,11 @@ internal fun TripDetailScreen(
         TripDetailTopBar(
             title = trip?.title ?: stringResource(R.string.trips_detail_deleted_title),
             onBack = onBack,
+            onAddBill = if (trip != null && onAddBill != null) {
+                { onAddBill(trip.id) }
+            } else {
+                null
+            },
         )
 
         if (indexes == null || trip == null) {
@@ -106,6 +115,8 @@ internal fun TripDetailScreen(
             indexes = indexes,
             bottomInset = navBottom,
             onOpenLightbox = onOpenLightbox,
+            currentUserId = currentUserId,
+            onDeleteBill = onDeleteBill,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -114,8 +125,9 @@ internal fun TripDetailScreen(
 }
 
 @Composable
-private fun TripDetailTopBar(title: String, onBack: () -> Unit) {
+private fun TripDetailTopBar(title: String, onBack: () -> Unit, onAddBill: (() -> Unit)? = null) {
     val backDesc = stringResource(R.string.trips_detail_back)
+    val addBillDesc = stringResource(R.string.user_menu_add_bill)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,6 +171,28 @@ private fun TripDetailTopBar(title: String, onBack: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (onAddBill != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .semantics { contentDescription = addBillDesc }
+                        .clickable(role = Role.Button, onClick = onAddBill),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+            }
         }
         HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outline)
     }
@@ -171,9 +205,12 @@ private fun TripDetailContent(
     indexes: SnapshotIndexes,
     bottomInset: androidx.compose.ui.unit.Dp,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
+    currentUserId: String,
+    onDeleteBill: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
+    val isAdmin = space.snapshot?.space?.isAdmin == true
     val snapshotBills = space.snapshot?.bills.orEmpty()
     val timeline = remember(trip, indexes, snapshotBills) {
         TripTimeline.build(trip = trip, momentsById = indexes.momentsById, allBills = snapshotBills)
@@ -269,7 +306,12 @@ private fun TripDetailContent(
                                     onOpenLightbox = onOpenLightbox,
                                 )
 
-                                is TimelineItem.Bill -> BillBubble(bill = item.bill)
+                                is TimelineItem.Bill -> BillBubble(
+                                    bill = item.bill,
+                                    canDelete =
+                                        isAdmin || (currentUserId.isNotEmpty() && item.bill.authorId == currentUserId),
+                                    onDelete = onDeleteBill?.let { delete -> { delete(item.bill.id) } },
+                                )
                             }
                         }
                     }

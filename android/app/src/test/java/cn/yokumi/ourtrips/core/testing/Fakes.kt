@@ -7,6 +7,7 @@ import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
@@ -147,6 +148,8 @@ class FakeApiClient : ApiClient {
     var onDeleteInvite: suspend (slug: String, inviteId: String) -> Unit = { _, _ -> }
     var onRemoveMember: suspend (slug: String, userId: String) -> Unit = { _, _ -> }
     var onSeedDemo: suspend (slug: String) -> SeedDemoResponse = { SeedDemoResponse(ok = true) }
+    var onCreateBill: suspend (slug: String, payload: CreateBillRequest) -> String = { _, _ -> "bill_1" }
+    var onDeleteBill: suspend (slug: String, billId: String) -> Unit = { _, _ -> }
 
     val calls = mutableListOf<String>()
     val requestedSlugs = mutableListOf<String>()
@@ -237,5 +240,15 @@ class FakeApiClient : ApiClient {
     override suspend fun seedDemo(slug: String): SeedDemoResponse {
         calls += "seedDemo:$slug"
         return onSeedDemo(slug)
+    }
+
+    override suspend fun createBill(slug: String, payload: CreateBillRequest): String {
+        calls += "createBill:$slug"
+        return onCreateBill(slug, payload)
+    }
+
+    override suspend fun deleteBill(slug: String, billId: String) {
+        calls += "deleteBill:$slug:$billId"
+        onDeleteBill(slug, billId)
     }
 }

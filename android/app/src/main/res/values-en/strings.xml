@@ -368,4 +368,26 @@
     <string name="toast_created_org">Created organization \"%1$s\"</string>
     <string name="toast_joined_org">Joined organization space</string>
     <string name="toast_demo_seeded">Demo trips imported</string>
+
+    <!-- Bill editor -->
+    <string name="user_menu_add_bill">Record Expense</string>
+    <string name="bill_editor_title">Record Expense</string>
+    <string name="bill_editor_save">Save</string>
+    <string name="bill_editor_section_amount">Amount &amp; Type</string>
+    <string name="bill_editor_kind_expense">Expense</string>
+    <string name="bill_editor_kind_refund">Refund / Split Back</string>
+    <string name="bill_editor_amount_label">Amount (%1$s)</string>
+    <string name="bill_editor_invalid_amount">Please enter a valid amount greater than 0</string>
+    <string name="bill_editor_section_details">Category &amp; Details</string>
+    <string name="bill_editor_time_title">Select Time</string>
+    <string name="bill_editor_trip_label">Linked Trip</string>
+    <string name="bill_editor_trip_auto">Auto-match by date</string>
+    <string name="bill_editor_note_label">Note</string>
+    <string name="bill_editor_note_placeholder">e.g. High-speed rail, 2 nights stay</string>
+    <string name="bill_delete_action">Delete bill</string>
+    <string name="bill_delete_confirm_title">Delete Bill</string>
+    <string name="bill_delete_confirm_body">Delete this bill entry? This action cannot be undone.</string>
+    <string name="bill_delete_confirm">Delete</string>
+    <string name="toast_bill_saved">Bill saved</string>
+    <string name="toast_bill_deleted">Bill deleted</string>
 </resources>
