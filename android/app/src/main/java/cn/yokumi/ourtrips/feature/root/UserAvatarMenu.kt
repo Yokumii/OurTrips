@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ internal fun UserAvatarMenu(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     floating: Boolean = false,
+    onOpenSpaceSettings: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val colors = OurTripsThemeDefaults.colors
@@ -73,6 +75,30 @@ internal fun UserAvatarMenu(
                 enabled = false,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            if (onOpenSpaceSettings != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.user_menu_space_settings),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onOpenSpaceSettings()
+                    },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            }
             DropdownMenuItem(
                 text = {
                     Text(

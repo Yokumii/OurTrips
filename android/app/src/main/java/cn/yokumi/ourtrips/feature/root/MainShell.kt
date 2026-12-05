@@ -76,6 +76,9 @@ import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarFocusRequest
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
@@ -147,6 +150,11 @@ internal fun MainShell(
     lightbox: LightboxUiState? = null,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
     onDismissLightbox: () -> Unit = {},
+    spaceSettings: SpaceSettingsUiState? = null,
+    spaceSettingsActions: SpaceSettingsActions = SpaceSettingsActions(),
+    onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
+    isSeedingDemo: Boolean = false,
+    onSeedDemo: (() -> Unit)? = null,
     reviewTabContent: @Composable (
         space: ActiveSpaceState,
         onOpenTrip: (String) -> Unit,
@@ -206,6 +214,7 @@ internal fun MainShell(
                     space = space,
                     onSwitchSpace = onSwitchSpace,
                     onLogout = onLogout,
+                    onOpenSpaceSettings = onOpenSpaceSettings,
                 )
             }
 
@@ -226,6 +235,8 @@ internal fun MainShell(
                                 onRetry = onRetrySpace,
                                 onOpenTripDetail = { tripId -> navController.navigate(MapTripDetailRoute(tripId)) },
                                 onOpenLightbox = onOpenLightbox,
+                                isSeedingDemo = isSeedingDemo,
+                                onSeedDemo = onSeedDemo,
                             )
                         }
                         composable<MapTripDetailRoute> { entry ->
@@ -337,6 +348,7 @@ internal fun MainShell(
                         spaces = session.spaces,
                         onSwitchSpace = onSwitchSpace,
                         floating = true,
+                        onOpenSpaceSettings = onOpenSpaceSettings,
                     )
                     Spacer(Modifier.weight(1f))
                     session.user?.let { user ->
@@ -344,6 +356,9 @@ internal fun MainShell(
                             user = user,
                             onLogout = onLogout,
                             floating = true,
+                            onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
+                                { open(SpaceSettingsTab.GENERAL) }
+                            },
                         )
                     }
                 }
@@ -371,6 +386,7 @@ internal fun MainShell(
             }
         }
 
+        val currentSpace = space.snapshot?.space ?: session.spaces.firstOrNull { it.slug == space.slug }
         ModalHost(
             invite = invite,
             invitePreview = invitePreview,
@@ -380,6 +396,11 @@ internal fun MainShell(
             onEnterExistingSpace = onEnterExistingSpace,
             lightbox = lightbox,
             onDismissLightbox = onDismissLightbox,
+            spaceSettings = spaceSettings,
+            currentSpace = currentSpace,
+            currentMembers = space.snapshot?.members.orEmpty(),
+            currentUser = session.user,
+            spaceSettingsActions = spaceSettingsActions,
         )
     }
 }
@@ -391,6 +412,7 @@ private fun EditorialTopChromeBar(
     space: ActiveSpaceState,
     onSwitchSpace: (String) -> Unit,
     onLogout: () -> Unit,
+    onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -410,6 +432,7 @@ private fun EditorialTopChromeBar(
                 spaces = session.spaces,
                 onSwitchSpace = onSwitchSpace,
                 floating = false,
+                onOpenSpaceSettings = onOpenSpaceSettings,
             )
             Spacer(Modifier.weight(1f))
             session.user?.let { user ->
@@ -417,6 +440,9 @@ private fun EditorialTopChromeBar(
                     user = user,
                     onLogout = onLogout,
                     floating = false,
+                    onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
+                        { open(SpaceSettingsTab.GENERAL) }
+                    },
                 )
             }
         }

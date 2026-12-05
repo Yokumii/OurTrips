@@ -7,11 +7,15 @@ import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceRole
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
+import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiClient
 import cn.yokumi.ourtrips.core.security.SessionStore
@@ -120,6 +124,29 @@ class FakeApiClient : ApiClient {
     var onPreviewInvite: suspend () -> InvitePreviewDTO =
         { InvitePreviewDTO("ABCD2345", SpaceRole.MEMBER, "团队", "team", "") }
     var onAcceptInvite: suspend () -> AcceptInviteResponse = { AcceptInviteResponse("team") }
+    var onCreateSpace: suspend (name: String, description: String) -> CreateSpaceResponse = { name, _ ->
+        val created = Fixtures.space(slug = "org-new", name = name)
+        CreateSpaceResponse(space = created, spaces = listOf(created))
+    }
+    var onUpdateSpace: suspend (slug: String, payload: UpdateSpaceRequest) -> List<SpaceDTO> = { slug, _ ->
+        listOf(Fixtures.space(slug))
+    }
+    var onListInvites: suspend (slug: String) -> List<SpaceInviteDTO> = { emptyList() }
+    var onCreateInvite: suspend (slug: String, role: String, maxUses: Int?, expiresInDays: Int?) -> SpaceInviteDTO =
+        { _, _, maxUses, _ ->
+            SpaceInviteDTO(
+                id = "inv_1",
+                code = "JOIN1234",
+                role = SpaceRole.MEMBER,
+                maxUses = maxUses,
+                usedCount = 0,
+                expiresAt = null,
+                createdAt = "2026-01-01T00:00:00.000Z",
+            )
+        }
+    var onDeleteInvite: suspend (slug: String, inviteId: String) -> Unit = { _, _ -> }
+    var onRemoveMember: suspend (slug: String, userId: String) -> Unit = { _, _ -> }
+    var onSeedDemo: suspend (slug: String) -> SeedDemoResponse = { SeedDemoResponse(ok = true) }
 
     val calls = mutableListOf<String>()
     val requestedSlugs = mutableListOf<String>()
@@ -175,5 +202,40 @@ class FakeApiClient : ApiClient {
         calls += "snapshot:$slug"
         requestedSlugs += slug
         return onSnapshot(slug)
+    }
+
+    override suspend fun createSpace(name: String, description: String): CreateSpaceResponse {
+        calls += "createSpace:$name"
+        return onCreateSpace(name, description)
+    }
+
+    override suspend fun updateSpace(slug: String, payload: UpdateSpaceRequest): List<SpaceDTO> {
+        calls += "updateSpace:$slug"
+        return onUpdateSpace(slug, payload)
+    }
+
+    override suspend fun listInvites(slug: String): List<SpaceInviteDTO> {
+        calls += "listInvites:$slug"
+        return onListInvites(slug)
+    }
+
+    override suspend fun createInvite(slug: String, role: String, maxUses: Int?, expiresInDays: Int?): SpaceInviteDTO {
+        calls += "createInvite:$slug"
+        return onCreateInvite(slug, role, maxUses, expiresInDays)
+    }
+
+    override suspend fun deleteInvite(slug: String, inviteId: String) {
+        calls += "deleteInvite:$slug:$inviteId"
+        onDeleteInvite(slug, inviteId)
+    }
+
+    override suspend fun removeMember(slug: String, userId: String) {
+        calls += "removeMember:$slug:$userId"
+        onRemoveMember(slug, userId)
+    }
+
+    override suspend fun seedDemo(slug: String): SeedDemoResponse {
+        calls += "seedDemo:$slug"
+        return onSeedDemo(slug)
     }
 }

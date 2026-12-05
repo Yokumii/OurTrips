@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 
 /**
  * 顶栏的空间切换菜单，对齐 iOS 的 `SpaceSwitcherMenu`：
@@ -61,6 +64,7 @@ internal fun SpaceSwitcherMenu(
     onSwitchSpace: (String) -> Unit,
     modifier: Modifier = Modifier,
     floating: Boolean = false,
+    onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val openDescription = stringResource(R.string.space_switcher_open)
@@ -151,6 +155,52 @@ internal fun SpaceSwitcherMenu(
                         },
                     )
                 }
+            }
+
+            if (onOpenSpaceSettings != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.space_switcher_create_org),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.AddCircleOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onOpenSpaceSettings(SpaceSettingsTab.ORGS)
+                    },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.space_switcher_open_settings),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onOpenSpaceSettings(SpaceSettingsTab.GENERAL)
+                    },
+                )
             }
         }
     }

@@ -5,13 +5,21 @@ import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.ApiErrorBody
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateInviteRequest
+import cn.yokumi.ourtrips.core.model.CreateInviteResponse
+import cn.yokumi.ourtrips.core.model.CreateSpaceRequest
+import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.InvitesListResponse
 import cn.yokumi.ourtrips.core.model.LoginRequest
 import cn.yokumi.ourtrips.core.model.OkResponse
 import cn.yokumi.ourtrips.core.model.RegisterRequest
+import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpacesListResponse
+import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.request
@@ -28,6 +36,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** 基于 Ktor 的 [ApiClient] 实现。 */
 class KtorApiClient @Inject constructor(private val client: HttpClient, private val json: Json) : ApiClient {
@@ -89,8 +100,61 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
     override suspend fun listSpaces(): List<SpaceDTO> =
         request<SpacesListResponse>(HttpMethod.Get, "/api/spaces").spaces
 
+    override suspend fun createSpace(name: String, description: String): CreateSpaceResponse = request(
+        method = HttpMethod.Post,
+        path = "/api/spaces",
+        body = json.encodeToString(CreateSpaceRequest(name = name, description = description)),
+    )
+
     override suspend fun getSnapshot(slug: String): SpaceSnapshotDTO =
         request(HttpMethod.Get, "/api/spaces/${encodePathSegment(slug)}/snapshot")
+
+    override suspend fun updateSpace(slug: String, payload: UpdateSpaceRequest): List<SpaceDTO> {
+        val patchBody = buildJsonObject {
+            payload.name?.let { put("name", it) }
+            payload.description?.let { put("description", it) }
+            when {
+                payload.clearMapboxToken -> put("mapboxToken", JsonNull)
+                payload.mapboxToken != null -> put("mapboxToken", payload.mapboxToken)
+            }
+        }
+        return request<SpacesListResponse>(
+            method = HttpMethod.Patch,
+            path = "/api/spaces/${encodePathSegment(slug)}",
+            body = patchBody.toString(),
+        ).spaces
+    }
+
+    override suspend fun listInvites(slug: String): List<SpaceInviteDTO> =
+        request<InvitesListResponse>(HttpMethod.Get, "/api/spaces/${encodePathSegment(slug)}/invites").invites
+
+    override suspend fun createInvite(slug: String, role: String, maxUses: Int?, expiresInDays: Int?): SpaceInviteDTO =
+        request<CreateInviteResponse>(
+            method = HttpMethod.Post,
+            path = "/api/spaces/${encodePathSegment(slug)}/invites",
+            body = json.encodeToString(
+                CreateInviteRequest(role = role, maxUses = maxUses, expiresInDays = expiresInDays),
+            ),
+        ).invite
+
+    override suspend fun deleteInvite(slug: String, inviteId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/invites/${encodePathSegment(inviteId)}",
+        )
+    }
+
+    override suspend fun removeMember(slug: String, userId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/members/${encodePathSegment(userId)}",
+        )
+    }
+
+    override suspend fun seedDemo(slug: String): SeedDemoResponse = request(
+        method = HttpMethod.Post,
+        path = "/api/spaces/${encodePathSegment(slug)}/seed-demo",
+    )
 
     private suspend inline fun <reified T> request(
         method: HttpMethod,

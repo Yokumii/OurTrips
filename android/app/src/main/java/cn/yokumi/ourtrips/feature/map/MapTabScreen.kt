@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
+import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialYearFilterBar
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
@@ -90,6 +94,8 @@ internal fun MapTabScreen(
     allowMapbox: Boolean = true,
     onOpenTripDetail: (String) -> Unit = {},
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    isSeedingDemo: Boolean = false,
+    onSeedDemo: (() -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
@@ -245,6 +251,40 @@ internal fun MapTabScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (onSeedDemo != null) {
+                                EditorialSecondaryButton(
+                                    onClick = onSeedDemo,
+                                    enabled = !isSeedingDemo,
+                                    shape = CircleShape,
+                                    height = 38.dp,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                ) {
+                                    if (isSeedingDemo) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = if (isSeedingDemo) {
+                                            stringResource(R.string.space_settings_seeding_demo)
+                                        } else {
+                                            stringResource(R.string.map_empty_seed_demo)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

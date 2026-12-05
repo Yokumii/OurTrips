@@ -3,11 +3,15 @@ package cn.yokumi.ourtrips.core.network
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
+import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
+import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 
-/** OurTrips 后端 API。本步只包含会话与空间加载需要的接口，其余接口随功能迁移逐步补充。 */
+/** OurTrips 后端 API（认证、空间快照与空间协作写接口）。 */
 interface ApiClient {
     /** 更新当前会话令牌；传 null 表示未登录。 */
     fun setToken(token: String?)
@@ -33,5 +37,19 @@ interface ApiClient {
 
     suspend fun listSpaces(): List<SpaceDTO>
 
+    suspend fun createSpace(name: String, description: String): CreateSpaceResponse
+
     suspend fun getSnapshot(slug: String): SpaceSnapshotDTO
+
+    suspend fun updateSpace(slug: String, payload: UpdateSpaceRequest): List<SpaceDTO>
+
+    suspend fun listInvites(slug: String): List<SpaceInviteDTO>
+
+    suspend fun createInvite(slug: String, role: String, maxUses: Int?, expiresInDays: Int?): SpaceInviteDTO
+
+    suspend fun deleteInvite(slug: String, inviteId: String)
+
+    suspend fun removeMember(slug: String, userId: String)
+
+    suspend fun seedDemo(slug: String): SeedDemoResponse
 }

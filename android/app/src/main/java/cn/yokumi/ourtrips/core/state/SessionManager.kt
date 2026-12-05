@@ -182,6 +182,23 @@ class SessionManager @Inject constructor(
         return response.spaceSlug
     }
 
+    /** 创建新的组织空间并切换过去；跨路由重建时通过应用级作用域保证快照拉取不被取消。 */
+    suspend fun createOrganization(name: String, description: String): SpaceDTO {
+        val response = spaceRepository.createSpace(name = name, description = description)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (response.spaces.isNotEmpty()) {
+                _state.update { it.copy(spaces = response.spaces) }
+            }
+            activeSpaceStore.selectSpace(response.space.slug)
+        }.join()
+        return response.space
+    }
+
+    /** 用写操作返回的最新空间列表同步本地会话状态。 */
+    fun replaceSpaces(spaces: List<SpaceDTO>) {
+        _state.update { it.copy(spaces = spaces) }
+    }
+
     /** 退出登录：通知后端、清除令牌和本地缓存、回到未登录状态。 */
     suspend fun logout(skipServerRequest: Boolean = false) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {

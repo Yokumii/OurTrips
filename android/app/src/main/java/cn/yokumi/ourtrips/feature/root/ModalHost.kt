@@ -7,8 +7,13 @@ import androidx.compose.ui.Modifier
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
+import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
 import cn.yokumi.ourtrips.feature.editor.PhotoLightboxDialog
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsSheetContent
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
 
 /**
  * 全局模态的渲染层，对应 iOS 的 appGlobalModals modifier：
@@ -26,6 +31,11 @@ internal fun ModalHost(
     modifier: Modifier = Modifier,
     lightbox: LightboxUiState? = null,
     onDismissLightbox: () -> Unit = {},
+    spaceSettings: SpaceSettingsUiState? = null,
+    currentSpace: SpaceDTO? = null,
+    currentMembers: List<SpaceMemberDTO> = emptyList(),
+    currentUser: UserDTO? = null,
+    spaceSettingsActions: SpaceSettingsActions = SpaceSettingsActions(),
 ) {
     if (invite != null) {
         EditorialModalBottomSheet(
@@ -40,6 +50,21 @@ internal fun ModalHost(
                 onClose = onDismissInvite,
                 onAccept = onAcceptInvite,
                 onEnterExisting = onEnterExistingSpace,
+            )
+        }
+    }
+
+    if (spaceSettings != null) {
+        EditorialModalBottomSheet(
+            onDismissRequest = spaceSettingsActions.onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            SpaceSettingsSheetContent(
+                state = spaceSettings,
+                currentSpace = currentSpace,
+                members = currentMembers,
+                currentUser = currentUser,
+                actions = spaceSettingsActions,
             )
         }
     }

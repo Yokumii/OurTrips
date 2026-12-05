@@ -2,13 +2,17 @@ package cn.yokumi.ourtrips.core.data.repository
 
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
+import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
+import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import cn.yokumi.ourtrips.core.network.ApiClient
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 空间列表与空间快照的数据访问，并负责快照的磁盘缓存。 */
+/** 空间列表、空间快照、成员邀请与演示数据访问，并负责快照的磁盘缓存。 */
 @Singleton
 class SpaceRepository @Inject constructor(private val api: ApiClient, private val snapshotCache: SnapshotCache) {
     private val origin: String
@@ -17,6 +21,21 @@ class SpaceRepository @Inject constructor(private val api: ApiClient, private va
     suspend fun fetchSnapshot(slug: String): SpaceSnapshotDTO = api.getSnapshot(slug)
 
     suspend fun listSpaces(): List<SpaceDTO> = api.listSpaces()
+
+    suspend fun createSpace(name: String, description: String): CreateSpaceResponse = api.createSpace(name, description)
+
+    suspend fun updateSpace(slug: String, payload: UpdateSpaceRequest): List<SpaceDTO> = api.updateSpace(slug, payload)
+
+    suspend fun listInvites(slug: String): List<SpaceInviteDTO> = api.listInvites(slug)
+
+    suspend fun createInvite(slug: String, role: String, maxUses: Int?, expiresInDays: Int?): SpaceInviteDTO =
+        api.createInvite(slug = slug, role = role, maxUses = maxUses, expiresInDays = expiresInDays)
+
+    suspend fun deleteInvite(slug: String, inviteId: String) = api.deleteInvite(slug = slug, inviteId = inviteId)
+
+    suspend fun removeMember(slug: String, userId: String) = api.removeMember(slug = slug, userId = userId)
+
+    suspend fun seedDemo(slug: String): SeedDemoResponse = api.seedDemo(slug)
 
     suspend fun cachedSnapshot(userId: String, slug: String): SpaceSnapshotDTO? =
         snapshotCache.load(origin, userId, slug)

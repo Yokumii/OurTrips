@@ -32,6 +32,7 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
+import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
@@ -95,6 +96,24 @@ internal fun OurTripsRoot(
             shellViewModel.existingSpaceFor(preview)
         }
         val mapTab = assembleMapBindings(mapViewModel)
+        val spaceSettingsActions = remember(shellViewModel, onLogout) {
+            SpaceSettingsActions(
+                onSelectTab = shellViewModel::selectSpaceSettingsTab,
+                onSaveGeneral = shellViewModel::saveSpaceSettings,
+                onCreateInvite = shellViewModel::createInvite,
+                onRevokeInvite = shellViewModel::revokeInvite,
+                onRemoveMember = shellViewModel::removeMember,
+                onCreateOrganization = shellViewModel::createOrganization,
+                onJoinByCode = shellViewModel::joinOrganizationByCode,
+                onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = true) },
+                onShowFeedback = shellViewModel::showSpaceSettingsFeedback,
+                onLogout = {
+                    shellViewModel.dismissSpaceSettings()
+                    onLogout()
+                },
+                onDismiss = shellViewModel::dismissSpaceSettings,
+            )
+        }
         MainShell(
             session = sessionState,
             space = spaceState,
@@ -111,6 +130,11 @@ internal fun OurTripsRoot(
             lightbox = shellState.lightbox,
             onOpenLightbox = shellViewModel::openLightbox,
             onDismissLightbox = shellViewModel::dismissLightbox,
+            spaceSettings = shellState.spaceSettings,
+            spaceSettingsActions = spaceSettingsActions,
+            onOpenSpaceSettings = shellViewModel::openSpaceSettings,
+            isSeedingDemo = shellState.isSeedingDemo,
+            onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = false) },
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
                 val reviewViewModel: ReviewViewModel = hiltViewModel()
                 val reviewTab = assembleReviewBindings(reviewViewModel)
