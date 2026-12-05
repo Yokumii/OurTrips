@@ -2,11 +2,16 @@
 
 package cn.yokumi.ourtrips.feature.map
 
+import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
+import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
+import cn.yokumi.ourtrips.core.data.preferences.MapSettings
+import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
+import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.testing.FakeMapSettingsStore
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.stateHarness
@@ -125,6 +130,7 @@ class MapViewModelTest {
                     activeSpaceStore = harness.activeSpaceStore,
                     cityRegionsStore = citiesStore,
                     mapSettingsStore = settingsStore,
+                    appMessages = AppMessages(),
                     defaultDispatcher = dispatcher,
                 )
 
@@ -173,15 +179,28 @@ class MapViewModelTest {
                     activeSpaceStore = harness.activeSpaceStore,
                     cityRegionsStore = citiesStore,
                     mapSettingsStore = settingsStore,
+                    appMessages = AppMessages(),
                     defaultDispatcher = dispatcher,
                 )
 
                 viewModel.setShowRoutes(false)
                 viewModel.setShowFog(true)
+                viewModel.setStyle(MapStyleOption.FADED)
+                viewModel.setLight(MapLightOption.DUSK)
+                viewModel.setProjection(MapProjectionOption.MERCATOR)
+                viewModel.setAutoTilt(false)
                 advanceUntilIdle()
 
                 assertFalse(viewModel.settings.value.showRoutes)
                 assertTrue(viewModel.settings.value.showFog)
+                assertEquals(MapStyleOption.FADED, viewModel.settings.value.style)
+                assertEquals(MapLightOption.DUSK, viewModel.settings.value.light)
+                assertEquals(MapProjectionOption.MERCATOR, viewModel.settings.value.projection)
+                assertFalse(viewModel.settings.value.autoTilt)
+
+                viewModel.resetSettings()
+                advanceUntilIdle()
+                assertEquals(MapSettings.Default, viewModel.settings.value)
             }
         } finally {
             Dispatchers.resetMain()

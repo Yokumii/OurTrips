@@ -1,8 +1,10 @@
 package cn.yokumi.ourtrips.feature.map
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -26,9 +32,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,21 +57,22 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.colorForYear
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
+import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 private val MAP_OVERLAY_PADDING = 14.dp
-private val MAP_FLOATING_BUTTON_SIZE = 48.dp
+private val MAP_FLOATING_BUTTON_SIZE = 44.dp
 private val MAP_TOP_CONTROLS_INSET = MAP_OVERLAY_PADDING + MAP_FLOATING_BUTTON_SIZE + 24.dp
 private val MAP_BOTTOM_CONTROLS_INSET = MAP_OVERLAY_PADDING + 32.dp + 8.dp + 48.dp + 24.dp
 
 /**
- * 地图 Tab：零外部依赖矢量足迹引擎（网格 / 雾效 / 路线 / 地点标记），
- * 顶部提供回到初始视图与地图设置，底部是雾效统计徽章与年份过滤。
- * 状态与动作经 [MapTabBindings] 由 Hilt 接线方组装，本组件保持纯 UI。
- * 路线回放、坐标拾取与详情抽屉随对应功能迁移。
+ * 地图 Tab（对齐 iOS `MapTabView`）：
+ * - 当空间快照携带有效 `effectiveMapboxToken` 时启用 Mapbox 3D/2D 引擎；
+ * - 否则自动平滑降级到零外部依赖的 [VectorFootprintMap] 并显示预览模式提示胶囊；
+ * - 底部提供雾效统计徽章、年份过滤条与右侧工具按钮列（回初始视图 / 定位 / 地图设置 / 刷新）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,10 +82,10 @@ internal fun MapTabScreen(
     bindings: MapTabBindings,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    allowMapbox: Boolean = true,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
-        // 未就绪（加载中 / 出错）沿用通用外壳的三态布局。
         SpaceTabShell(
             space = space,
             icon = Icons.Filled.Layers,
@@ -89,11 +97,33 @@ internal fun MapTabScreen(
         return
     }
 
+    val mapboxToken = snapshot.effectiveMapboxToken.trim()
+    val useMapboxEngine = allowMapbox && mapboxToken.isNotEmpty()
+    val systemDark = isSystemInDarkTheme()
+    val isMapCanvasDark = if (useMapboxEngine) {
+        bindings.settings.isMapDark(systemDark = systemDark)
+    } else {
+        systemDark
+    }
+
     var selectedPlaceId by remember { mutableStateOf<String?>(null) }
     var selectedTripId by remember { mutableStateOf<String?>(null) }
     var cameraRevision by remember { mutableIntStateOf(0) }
     var cameraTarget by remember { mutableStateOf<MapCameraTarget?>(null) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var telemetryEnabled by remember { mutableStateOf(true) }
+
+    val (locationController, launchLocationPermission) = rememberMapLocationController()
+    DisposableEffect(locationController) {
+        onDispose { locationController.cancel() }
+    }
+
+    LaunchedEffect(selectedPlaceId) {
+        val placeId = selectedPlaceId ?: return@LaunchedEffect
+        val place = snapshot.places.firstOrNull { it.id == placeId } ?: return@LaunchedEffect
+        cameraTarget = MapCameraTarget.Place(LatLng(place.latitude, place.longitude))
+        cameraRevision += 1
+    }
 
     LaunchedEffect(selectedTripId) {
         val tripId = selectedTripId ?: return@LaunchedEffect
@@ -106,162 +136,275 @@ internal fun MapTabScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        VectorFootprintMap(
-            places = snapshot.places,
-            trips = snapshot.trips,
-            moments = snapshot.moments,
-            cities = bindings.cities,
-            selectedYear = bindings.selectedYear,
-            availableYears = indexes?.availableYears.orEmpty(),
-            showFog = bindings.settings.showFog,
-            showRoutes = bindings.settings.showRoutes,
-            fogWeights = bindings.fogResult?.weights.orEmpty(),
-            selectedPlaceId = selectedPlaceId,
-            selectedTripId = selectedTripId,
-            cameraRequest = cameraTarget?.let { MapCameraRequest(cameraRevision, it) },
-            onSelectPlace = { placeId ->
-                selectedPlaceId = if (selectedPlaceId == placeId) null else placeId
-                selectedTripId = null
-            },
-            onSelectTrip = { tripId ->
-                selectedTripId = tripId
-                selectedPlaceId = null
-            },
-            topControlsInset = MAP_TOP_CONTROLS_INSET,
-            bottomControlsInset = MAP_BOTTOM_CONTROLS_INSET,
-        )
-
-        // 顶部浮动控制：回初始视图 + 地图设置。
-        Row(
-            horizontalArrangement = Arrangement.End,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(MAP_OVERLAY_PADDING),
-        ) {
-            FloatingMapButton(
-                icon = Icons.Filled.Home,
-                contentDescription = stringResource(R.string.map_reset_view),
-                onClick = {
-                    cameraTarget = MapCameraTarget.FitAll
-                    cameraRevision += 1
+        if (useMapboxEngine) {
+            MapboxTravelMap(
+                spaceKey = snapshot.space.slug,
+                mapboxToken = mapboxToken,
+                places = snapshot.places,
+                trips = snapshot.trips,
+                moments = snapshot.moments,
+                selectedYear = bindings.selectedYear,
+                availableYears = indexes?.availableYears.orEmpty(),
+                settings = bindings.settings,
+                fogWeights = bindings.fogResult?.weights.orEmpty(),
+                showUserLocationPuck = locationController.hasLocatedOnce && locationController.hasLocationPermission(),
+                telemetryEnabled = telemetryEnabled,
+                onTelemetryStateRead = { telemetryEnabled = it },
+                selectedPlaceId = selectedPlaceId,
+                selectedTripId = selectedTripId,
+                cameraRequest = cameraTarget?.let { MapCameraRequest(cameraRevision, it) },
+                onSelectPlace = { placeId ->
+                    selectedPlaceId = if (selectedPlaceId == placeId) null else placeId
+                    selectedTripId = null
+                },
+                onSelectTrip = { tripId ->
+                    selectedTripId = tripId
+                    selectedPlaceId = null
                 },
             )
-            FloatingMapButton(
-                icon = Icons.Filled.Layers,
-                contentDescription = stringResource(R.string.map_settings_open),
-                onClick = { showSettingsSheet = true },
+        } else {
+            VectorFootprintMap(
+                places = snapshot.places,
+                trips = snapshot.trips,
+                moments = snapshot.moments,
+                cities = bindings.cities,
+                selectedYear = bindings.selectedYear,
+                availableYears = indexes?.availableYears.orEmpty(),
+                showFog = bindings.settings.showFog,
+                showRoutes = bindings.settings.showRoutes,
+                fogWeights = bindings.fogResult?.weights.orEmpty(),
+                selectedPlaceId = selectedPlaceId,
+                selectedTripId = selectedTripId,
+                cameraRequest = cameraTarget?.let { MapCameraRequest(cameraRevision, it) },
+                onSelectPlace = { placeId ->
+                    selectedPlaceId = if (selectedPlaceId == placeId) null else placeId
+                    selectedTripId = null
+                },
+                onSelectTrip = { tripId ->
+                    selectedTripId = tripId
+                    selectedPlaceId = null
+                },
+                topControlsInset = MAP_TOP_CONTROLS_INSET,
+                bottomControlsInset = MAP_BOTTOM_CONTROLS_INSET,
             )
         }
 
-        // 空空间欢迎卡。
-        if (snapshot.places.isEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 28.dp),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(20.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.map_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.map_empty_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // 地图悬浮控件随底图深浅自适应对比度（对齐 iOS `.environment(\.colorScheme, isMapCanvasDark)`）。
+        OurTripsTheme(darkTheme = isMapCanvasDark) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // 未配置 Mapbox 公开令牌时的矢量降级状态提示。
+                if (!useMapboxEngine) {
+                    FallbackStatusChip(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = MAP_OVERLAY_PADDING),
                     )
                 }
-            }
-        }
 
-        // 底部控制：雾效徽章 + 年份过滤。
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(MAP_OVERLAY_PADDING),
-        ) {
-            if (bindings.settings.showFog) {
-                bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
-            }
-            val years = indexes?.availableYears.orEmpty()
-            if (years.isNotEmpty()) {
+                // 空空间欢迎卡。
+                if (snapshot.places.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 28.dp),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(20.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.map_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.map_empty_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                // 底部控制行：左侧雾效统计徽章 + 年份筛选条，右侧垂直地图工具列（对齐 iOS `bottomControlsBar`）。
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(MAP_OVERLAY_PADDING),
                 ) {
-                    YearChip(
-                        label = stringResource(R.string.map_year_all),
-                        colorDot = null,
-                        selected = bindings.selectedYear == null,
-                        onClick = { bindings.onSetYear(null) },
-                    )
-                    for (year in years) {
-                        YearChip(
-                            label = year.toString(),
-                            colorDot = colorForYear(year, years),
-                            selected = bindings.selectedYear == year,
-                            onClick = { bindings.onSetYear(if (bindings.selectedYear == year) null else year) },
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (bindings.settings.showFog) {
+                            bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
+                        }
+                        val years = indexes?.availableYears.orEmpty()
+                        if (years.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            ) {
+                                YearChip(
+                                    label = stringResource(R.string.map_year_all),
+                                    colorDot = null,
+                                    selected = bindings.selectedYear == null,
+                                    onClick = { bindings.onSetYear(null) },
+                                )
+                                for (year in years) {
+                                    YearChip(
+                                        label = year.toString(),
+                                        colorDot = colorForYear(year, years),
+                                        selected = bindings.selectedYear == year,
+                                        onClick = {
+                                            bindings.onSetYear(if (bindings.selectedYear == year) null else year)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 右侧垂直地图工具列：回初始视图 / 定位 / 地图设置 / 刷新
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        FloatingMapButton(
+                            icon = Icons.Filled.Home,
+                            contentDescription = stringResource(R.string.map_reset_view),
+                            onClick = {
+                                selectedPlaceId = null
+                                selectedTripId = null
+                                cameraTarget = MapCameraTarget.FitAll
+                                cameraRevision += 1
+                            },
+                        )
+                        FloatingMapButton(
+                            icon = Icons.Filled.MyLocation,
+                            contentDescription = stringResource(R.string.map_locate_me),
+                            isLoading = locationController.isLocating,
+                            highlighted = locationController.hasLocatedOnce,
+                            onClick = {
+                                locationController.requestCurrentLocation(
+                                    launchPermissionRequest = launchLocationPermission,
+                                    onLocated = { coord ->
+                                        cameraTarget = MapCameraTarget.UserLocation(coord)
+                                        cameraRevision += 1
+                                    },
+                                    onError = bindings.onShowMessage,
+                                )
+                            },
+                        )
+                        FloatingMapButton(
+                            icon = Icons.Filled.Layers,
+                            contentDescription = stringResource(R.string.map_settings_open),
+                            onClick = { showSettingsSheet = true },
+                        )
+                        FloatingMapButton(
+                            icon = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.map_refresh),
+                            isLoading = space.isRefreshing,
+                            onClick = onRetry,
                         )
                     }
                 }
             }
         }
 
-        // 地图设置 sheet（矢量引擎相关开关；Mapbox 样式项随 Mapbox 引擎迁移）。
+        // 地图设置底部抽屉（完整对齐 iOS `MapSettingsSheet`）。
         if (showSettingsSheet) {
-            ModalBottomSheet(onDismissRequest = { showSettingsSheet = false }) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 24.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.map_settings_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    SettingRow(
-                        title = stringResource(R.string.map_settings_show_routes),
-                        checked = bindings.settings.showRoutes,
-                        onCheckedChange = bindings.onSetShowRoutes,
-                    )
-                    SettingRow(
-                        title = stringResource(R.string.map_settings_show_fog),
-                        checked = bindings.settings.showFog,
-                        onCheckedChange = bindings.onSetShowFog,
-                    )
-                    bindings.fogResult?.let { stats ->
-                        FogStatsRow(fogResult = stats)
-                    }
-                }
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            ModalBottomSheet(
+                onDismissRequest = { showSettingsSheet = false },
+                sheetState = sheetState,
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                MapSettingsSheetContent(
+                    settings = bindings.settings,
+                    useMapboxEngine = useMapboxEngine,
+                    fogResult = bindings.fogResult,
+                    telemetryEnabled = telemetryEnabled,
+                    onTelemetryChange = { telemetryEnabled = it },
+                    onUpdateSettings = bindings.onUpdateSettings,
+                    onResetSettings = bindings.onResetSettings,
+                    onDismiss = { showSettingsSheet = false },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FloatingMapButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
+private fun FallbackStatusChip(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Map,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = stringResource(R.string.map_fallback_mode_chip),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingMapButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    isLoading: Boolean = false,
+    highlighted: Boolean = false,
+) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        modifier = Modifier.padding(start = 8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.size(MAP_FLOATING_BUTTON_SIZE),
     ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+        IconButton(onClick = onClick, enabled = !isLoading) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = if (highlighted) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -295,6 +438,7 @@ private fun FogStatsBadge(fogResult: FogOfWarResult) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -314,36 +458,12 @@ private fun FogStatsBadge(fogResult: FogOfWarResult) {
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 5.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun FogStatsRow(fogResult: FogOfWarResult) {
-    val top = fogResult.topCities.take(5).joinToString("、") { "${it.name}×${it.count}" }
-    Text(
-        text = stringResource(R.string.map_fog_top_cities, top),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun SettingRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -357,6 +477,7 @@ private fun MapTabScreenEmptyPreview() {
             indexes = SnapshotIndexes(snapshot),
             bindings = MapTabBindings(),
             onRetry = {},
+            allowMapbox = false,
         )
     }
 }
@@ -371,6 +492,7 @@ private fun MapTabScreenDarkPreview() {
             indexes = SnapshotIndexes(snapshot),
             bindings = MapTabBindings(settings = MapSettings(showFog = true)),
             onRetry = {},
+            allowMapbox = false,
         )
     }
 }

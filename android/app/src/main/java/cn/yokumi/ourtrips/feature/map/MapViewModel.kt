@@ -4,15 +4,20 @@ package cn.yokumi.ourtrips.feature.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.common.DefaultDispatcher
+import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
+import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
+import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
 import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
+import cn.yokumi.ourtrips.core.state.AppMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,7 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 地图 Tab 的界面状态：年份过滤、雾效统计与显示设置。
+ * 地图 Tab 的界面状态：年份过滤、雾效统计与全量地图显示设置。
  * 直接观察 [ActiveSpaceStore.state]，在快照、城市边界或选中年份变化时响应式重算雾效权重；
  * 空间切换时外层 [cn.yokumi.ourtrips.feature.root.MainRoute] 重建条目，本 ViewModel 随之重置。
  */
@@ -38,6 +43,7 @@ class MapViewModel @Inject constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val cityRegionsStore: CityRegionsStore,
     private val mapSettingsStore: MapSettingsStore,
+    private val appMessages: AppMessages,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -80,12 +86,38 @@ class MapViewModel @Inject constructor(
         _selectedYear.value = year
     }
 
-    fun setShowRoutes(enabled: Boolean) {
-        viewModelScope.launch { mapSettingsStore.setShowRoutes(enabled) }
+    fun updateSettings(transform: (MapSettings) -> MapSettings) {
+        viewModelScope.launch { mapSettingsStore.update(transform) }
     }
 
-    fun setShowFog(enabled: Boolean) {
-        viewModelScope.launch { mapSettingsStore.setShowFog(enabled) }
+    fun resetSettings() {
+        viewModelScope.launch { mapSettingsStore.reset() }
+    }
+
+    fun setStyle(style: MapStyleOption) = updateSettings { it.copy(style = style) }
+
+    fun setLight(light: MapLightOption) = updateSettings { it.copy(light = light) }
+
+    fun setShowBuildings(enabled: Boolean) = updateSettings { it.copy(showBuildings = enabled) }
+
+    fun setShowRoads(enabled: Boolean) = updateSettings { it.copy(showRoads = enabled) }
+
+    fun setShowPOIs(enabled: Boolean) = updateSettings { it.copy(showPOIs = enabled) }
+
+    fun setShowTransit(enabled: Boolean) = updateSettings { it.copy(showTransit = enabled) }
+
+    fun setShowLandmarks(enabled: Boolean) = updateSettings { it.copy(showLandmarks = enabled) }
+
+    fun setAutoTilt(enabled: Boolean) = updateSettings { it.copy(autoTilt = enabled) }
+
+    fun setProjection(projection: MapProjectionOption) = updateSettings { it.copy(projection = projection) }
+
+    fun setShowRoutes(enabled: Boolean) = updateSettings { it.copy(showRoutes = enabled) }
+
+    fun setShowFog(enabled: Boolean) = updateSettings { it.copy(showFog = enabled) }
+
+    fun showMessage(text: String) {
+        appMessages.emit(AppMessage.Plain(text))
     }
 
     private fun computeFog(

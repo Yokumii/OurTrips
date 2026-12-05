@@ -1,0 +1,749 @@
+package cn.yokumi.ourtrips.feature.map
+
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
+import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
+import cn.yokumi.ourtrips.core.data.preferences.MapSettings
+import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
+import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.core.geo.FogOfWar
+import cn.yokumi.ourtrips.core.geo.GeoMath
+import cn.yokumi.ourtrips.core.geo.LatLng
+import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.MomentDTO
+import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.RouteMode
+import cn.yokumi.ourtrips.core.model.TripDTO
+import com.mapbox.android.gestures.ShoveGestureDetector
+import com.mapbox.android.gestures.StandardScaleGestureDetector
+import com.mapbox.bindgen.Value
+import com.mapbox.common.MapboxOptions
+import com.mapbox.geojson.Feature
+import com.mapbox.geojson.FeatureCollection
+import com.mapbox.geojson.LineString
+import com.mapbox.geojson.Point
+import com.mapbox.maps.CameraOptions
+import com.mapbox.maps.MapView
+import com.mapbox.maps.RenderedQueryGeometry
+import com.mapbox.maps.RenderedQueryOptions
+import com.mapbox.maps.Style
+import com.mapbox.maps.ViewAnnotationAnchor
+import com.mapbox.maps.ViewAnnotationAnchorConfig
+import com.mapbox.maps.extension.compose.MapEffect
+import com.mapbox.maps.extension.compose.MapboxMap
+import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
+import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
+import com.mapbox.maps.extension.compose.style.MapStyle
+import com.mapbox.maps.extension.style.expressions.dsl.generated.eq
+import com.mapbox.maps.extension.style.expressions.dsl.generated.get
+import com.mapbox.maps.extension.style.expressions.dsl.generated.literal
+import com.mapbox.maps.extension.style.expressions.generated.Expression
+import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.generated.FillLayer
+import com.mapbox.maps.extension.style.layers.generated.LineLayer
+import com.mapbox.maps.extension.style.layers.generated.fillLayer
+import com.mapbox.maps.extension.style.layers.generated.lineLayer
+import com.mapbox.maps.extension.style.layers.getLayerAs
+import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
+import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
+import com.mapbox.maps.extension.style.layers.properties.generated.ProjectionName
+import com.mapbox.maps.extension.style.projection.generated.projection
+import com.mapbox.maps.extension.style.projection.generated.setProjection
+import com.mapbox.maps.extension.style.sources.addSource
+import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
+import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
+import com.mapbox.maps.extension.style.sources.getSourceAs
+import com.mapbox.maps.plugin.animation.MapAnimationOptions
+import com.mapbox.maps.plugin.animation.easeTo
+import com.mapbox.maps.plugin.attribution.attribution
+import com.mapbox.maps.plugin.gestures.OnScaleListener
+import com.mapbox.maps.plugin.gestures.OnShoveListener
+import com.mapbox.maps.plugin.gestures.gestures
+import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
+import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.viewannotation.geometry
+import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+
+private const val FOG_SOURCE_ID = "ourtrips-fog"
+private const val FOG_LAYER_ID = "ourtrips-fog"
+private const val FOG_ASSET_URI = "asset://cities.json"
+private const val FOG_MAX_ZOOM = 10L
+private const val ROUTES_SOURCE_ID = "ourtrips-routes"
+private const val ROUTES_SOLID_LAYER_ID = "ourtrips-routes-solid"
+private const val ROUTES_DASHED_LAYER_ID = "ourtrips-routes-dashed"
+private const val STANDARD_SLOT_MIDDLE = "middle"
+private const val LIGHT_TICK_INTERVAL_MS = 60_000L
+private const val PITCH_EASE_DURATION_MS = 450L
+private const val CAMERA_EASE_DURATION_MS = 650L
+private const val PLACE_CAMERA_EASE_DURATION_MS = 600L
+
+/**
+ * Mapbox Maps SDK v11 Compose 地图宿主，全面对齐 iOS `MapboxTravelMapView`：
+ * - Standard 3D 样式（标准 / 淡雅 / 单色）与 Classic 2D 样式
+ * - 6 种光照预设（跟随主题 / 按时间每分钟刷新 / 白天 / 黎明 / 黄昏 / 夜晚）
+ * - 5 个 Standard 图层开关（3D 建筑、道路名称、商铺与场所、交通站点、地标图标）
+ * - 随缩放自动倾斜（尊重双指手动仰角手势）与地球 / 平面投影切换
+ * - 城市级迷雾图层（`asset://cities.json`）、实虚旅程路线与点击命中
+ * - 照片相框 / 分类圆标地点标记（`ViewAnnotation`）与按需 2D 定位蓝点
+ */
+// Mapbox Compose 11.x 在 Kotlin 2.2 K2 下的已知 @ComposableTarget 检查误报（mapbox-maps-android#2720）。
+@Suppress("COMPOSE_APPLIER_CALL_MISMATCH")
+@Composable
+internal fun MapboxTravelMap(
+    spaceKey: String,
+    mapboxToken: String,
+    places: List<PlaceDTO>,
+    trips: List<TripDTO>,
+    moments: List<MomentDTO>,
+    selectedYear: Int?,
+    availableYears: List<Int>,
+    settings: MapSettings,
+    fogWeights: Map<String, Int>,
+    showUserLocationPuck: Boolean,
+    telemetryEnabled: Boolean,
+    onTelemetryStateRead: (Boolean) -> Unit,
+    selectedPlaceId: String?,
+    selectedTripId: String?,
+    cameraRequest: MapCameraRequest?,
+    onSelectPlace: (String) -> Unit,
+    onSelectTrip: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // 必须在 MapView 初始化前写入运行期公开令牌与本地化设置（对齐 iOS `MapboxOptions.accessToken`）。
+    MapboxLocalization.configureIfNeeded()
+    if (MapboxOptions.accessToken != mapboxToken) {
+        MapboxOptions.accessToken = mapboxToken
+    }
+
+    val systemDark = isSystemInDarkTheme()
+    var clockHour by remember { mutableIntStateOf(MapSettings.currentHourOfDay()) }
+    LaunchedEffect(settings.light == MapLightOption.TIME) {
+        if (settings.light != MapLightOption.TIME) return@LaunchedEffect
+        clockHour = MapSettings.currentHourOfDay()
+        while (true) {
+            delay(LIGHT_TICK_INTERVAL_MS.milliseconds)
+            clockHour = MapSettings.currentHourOfDay()
+        }
+    }
+
+    val isMapDark = settings.isMapDark(systemDark = systemDark, hourOfDay = clockHour)
+    val styleUri = remember(settings.style, systemDark) {
+        when (settings.style) {
+            MapStyleOption.CLASSIC -> if (systemDark) Style.DARK else Style.LIGHT
+            MapStyleOption.STANDARD, MapStyleOption.FADED, MapStyleOption.MONOCHROME -> Style.STANDARD
+        }
+    }
+
+    val filteredTrips = remember(trips, selectedYear) {
+        if (selectedYear == null) trips else trips.filter { it.coversYear(selectedYear) }
+    }
+    val visibleTrips = remember(trips, filteredTrips, settings.showRoutes, selectedTripId) {
+        when {
+            settings.showRoutes -> filteredTrips
+            selectedTripId != null -> trips.filter { it.id == selectedTripId }
+            else -> emptyList()
+        }
+    }
+    val visiblePlaces = remember(places, trips, selectedTripId) {
+        if (selectedTripId == null) {
+            places
+        } else {
+            val allowedIds = trips.firstOrNull { it.id == selectedTripId }?.placeIds?.toSet().orEmpty()
+            if (allowedIds.isEmpty()) places else places.filter { it.id in allowedIds }
+        }
+    }
+    val activePlaceIds = remember(places, moments, filteredTrips, selectedYear) {
+        if (selectedYear == null) {
+            places.mapTo(HashSet()) { it.id }
+        } else {
+            buildSet {
+                for (moment in moments) {
+                    if (moment.year == selectedYear) moment.placeId?.let(::add)
+                }
+                for (trip in filteredTrips) {
+                    addAll(trip.placeIds)
+                }
+            }
+        }
+    }
+    val coverMediaByPlace = remember(moments) {
+        buildMap<String, MediaDTO> {
+            for (moment in moments) {
+                val placeId = moment.placeId ?: continue
+                if (placeId !in this) {
+                    moment.media.firstOrNull()?.let { put(placeId, it) }
+                }
+            }
+        }
+    }
+    val momentCountByPlace = remember(moments) {
+        buildMap<String, Int> {
+            for (moment in moments) {
+                val placeId = moment.placeId ?: continue
+                put(placeId, (this[placeId] ?: 0) + 1)
+            }
+        }
+    }
+
+    val routeFeatureCollection = remember(visibleTrips, selectedTripId, availableYears) {
+        buildRouteFeatureCollection(
+            visibleTrips = visibleTrips,
+            focusedTripId = selectedTripId,
+            availableYears = availableYears,
+        )
+    }
+
+    val density = LocalDensity.current
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    var pitchedByHand by remember { mutableStateOf(false) }
+    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    var styleReadyRevision by remember { mutableIntStateOf(0) }
+    var initializedSpaceKey by remember { mutableStateOf<String?>(null) }
+
+    val latestSettings by rememberUpdatedState(settings)
+    val latestPitchedByHand by rememberUpdatedState(pitchedByHand)
+    val latestOnSelectTrip by rememberUpdatedState(onSelectTrip)
+
+    val mapViewportState = rememberMapViewportState {
+        setCameraOptions {
+            center(
+                Point.fromLngLat(MapboxCameraMath.DEFAULT_CENTER.longitude, MapboxCameraMath.DEFAULT_CENTER.latitude),
+            )
+            zoom(MapboxCameraMath.DEFAULT_ZOOM)
+            bearing(0.0)
+            pitch(0.0)
+        }
+    }
+
+    fun applyCamera(spec: MapboxCameraSpec, animated: Boolean, durationMs: Long = CAMERA_EASE_DURATION_MS) {
+        val options = CameraOptions.Builder()
+            .center(Point.fromLngLat(spec.center.longitude, spec.center.latitude))
+            .zoom(spec.zoom)
+            .bearing(spec.bearing)
+            .pitch(spec.pitch)
+            .build()
+        val mapView = mapViewRef
+        if (animated && mapView != null) {
+            mapView.mapboxMap.easeTo(
+                options,
+                MapAnimationOptions.mapAnimationOptions { duration(durationMs) },
+            )
+        } else if (mapView != null) {
+            mapView.mapboxMap.setCamera(options)
+        } else {
+            mapViewportState.setCameraOptions(options)
+        }
+    }
+
+    fun easePitchForCurrentZoom(mapView: MapView?) {
+        val map = mapView?.mapboxMap ?: return
+        val state = map.cameraState
+        val targetPitch = latestSettings.targetPitch(state.zoom)
+        if (kotlin.math.abs(state.pitch - targetPitch) <= 0.5) return
+        map.easeTo(
+            CameraOptions.Builder().pitch(targetPitch).build(),
+            MapAnimationOptions.mapAnimationOptions { duration(PITCH_EASE_DURATION_MS) },
+        )
+    }
+
+    fun fitInitialCamera(animated: Boolean) {
+        val targetPlaces = if (selectedYear != null) {
+            places.filter { it.id in activePlaceIds }.ifEmpty { places }
+        } else {
+            places
+        }
+        val coords = targetPlaces.map { LatLng(it.latitude, it.longitude) }
+        val widthDp = with(density) { mapSize.width.toDp().value.toDouble() }
+        val heightDp = with(density) { mapSize.height.toDp().value.toDouble() }
+        val spec = MapboxCameraMath.fittedCamera(
+            coords = coords,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            bottomInsetDp = 120.0,
+            maxZoom = MapboxCameraMath.INITIAL_FIT_MAX_ZOOM,
+            pitchForZoom = latestSettings::targetPitch,
+        )
+        applyCamera(spec = spec, animated = animated)
+    }
+
+    // 首次就绪或切换空间时适配初始相机。
+    LaunchedEffect(spaceKey, mapSize, mapViewRef != null) {
+        if (mapViewRef == null || mapSize.width <= 0 || mapSize.height <= 0) return@LaunchedEffect
+        if (initializedSpaceKey == spaceKey) return@LaunchedEffect
+        initializedSpaceKey = spaceKey
+        pitchedByHand = false
+        if (cameraRequest != null && cameraRequest.revision > 0) {
+            applyCameraTarget(
+                target = cameraRequest.target,
+                widthDp = with(density) { mapSize.width.toDp().value.toDouble() },
+                heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
+                pitchForZoom = latestSettings::targetPitch,
+                onFitAll = { fitInitialCamera(animated = false) },
+                onApply = { spec, durationMs -> applyCamera(spec, animated = false, durationMs = durationMs) },
+            )
+        } else {
+            fitInitialCamera(animated = false)
+        }
+    }
+
+    // 响应外部相机指令（聚焦地点 / 适配旅程范围 / 定位当前位置 / 回到初始视图）。
+    LaunchedEffect(cameraRequest?.revision) {
+        val request = cameraRequest ?: return@LaunchedEffect
+        if (request.revision <= 0 || mapViewRef == null) return@LaunchedEffect
+        if (request.target is MapCameraTarget.FitAll) {
+            pitchedByHand = false
+        }
+        applyCameraTarget(
+            target = request.target,
+            widthDp = with(density) { mapSize.width.toDp().value.toDouble() },
+            heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
+            pitchForZoom = latestSettings::targetPitch,
+            onFitAll = { fitInitialCamera(animated = true) },
+            onApply = { spec, durationMs -> applyCamera(spec, animated = true, durationMs = durationMs) },
+        )
+    }
+
+    // 切换自动倾斜开关或底图样式时重置手动俯仰标记并调整俯仰角。
+    LaunchedEffect(settings.autoTilt, settings.style) {
+        pitchedByHand = false
+        easePitchForCurrentZoom(mapViewRef)
+    }
+
+    DisposableEffect(mapViewRef) {
+        val mapView = mapViewRef ?: return@DisposableEffect onDispose {}
+        val styleLoadedCancelable = mapView.mapboxMap.subscribeStyleLoaded {
+            styleReadyRevision += 1
+        }
+        val shoveListener = object : OnShoveListener {
+            override fun onShoveBegin(detector: ShoveGestureDetector) {
+                pitchedByHand = true
+            }
+
+            override fun onShove(detector: ShoveGestureDetector) = Unit
+
+            override fun onShoveEnd(detector: ShoveGestureDetector) = Unit
+        }
+        val scaleListener = object : OnScaleListener {
+            override fun onScaleBegin(detector: StandardScaleGestureDetector) = Unit
+
+            override fun onScale(detector: StandardScaleGestureDetector) = Unit
+
+            override fun onScaleEnd(detector: StandardScaleGestureDetector) {
+                if (!latestPitchedByHand && latestSettings.style.isStandard3D && latestSettings.autoTilt) {
+                    easePitchForCurrentZoom(mapView)
+                }
+            }
+        }
+        mapView.gestures.addOnShoveListener(shoveListener)
+        mapView.gestures.addOnScaleListener(scaleListener)
+        onDispose {
+            styleLoadedCancelable.cancel()
+            mapView.gestures.removeOnShoveListener(shoveListener)
+            mapView.gestures.removeOnScaleListener(scaleListener)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { mapSize = it },
+    ) {
+        MapboxMap(
+            modifier = Modifier.fillMaxSize(),
+            compass = {
+                Compass(
+                    alignment = Alignment.TopStart,
+                    contentPadding = PaddingValues(start = 14.dp, top = 56.dp),
+                )
+            },
+            scaleBar = {
+                ScaleBar(
+                    alignment = Alignment.TopStart,
+                    contentPadding = PaddingValues(start = 14.dp, top = 14.dp),
+                )
+            },
+            logo = {
+                Logo()
+            },
+            attribution = {
+                // 画布上隐藏默认归属图标（对齐 iOS），归属信息与遥测开关统一放入地图设置面板。
+            },
+            mapViewportState = mapViewportState,
+            onMapClickListener = { point ->
+                val mapView = mapViewRef ?: return@MapboxMap false
+                val pixel = mapView.mapboxMap.pixelForCoordinate(point)
+                mapView.mapboxMap.queryRenderedFeatures(
+                    RenderedQueryGeometry(pixel),
+                    RenderedQueryOptions(listOf(ROUTES_SOLID_LAYER_ID, ROUTES_DASHED_LAYER_ID), null),
+                ) { expected ->
+                    val hitTripId = expected.value
+                        ?.firstOrNull()
+                        ?.queriedFeature
+                        ?.feature
+                        ?.getStringProperty("tripId")
+                    if (!hitTripId.isNullOrEmpty()) {
+                        latestOnSelectTrip(hitTripId)
+                    }
+                }
+                false
+            },
+            style = { MapStyle(style = styleUri) },
+        ) {
+            // 绑定 MapView 引用并读取初始遥测状态。
+            MapEffect(Unit) { mapView ->
+                mapViewRef = mapView
+                runCatching {
+                    val telemetry = mapView.attribution.getMapAttributionDelegate().telemetry()
+                    onTelemetryStateRead(telemetry.userTelemetryRequestState)
+                }
+            }
+
+            // 同步 Standard 样式配置 / Classic 标签中文化 / 投影模式。
+            MapEffect(
+                styleReadyRevision,
+                styleUri,
+                settings.style,
+                settings.light,
+                clockHour,
+                systemDark,
+                settings.showBuildings,
+                settings.showRoads,
+                settings.showPOIs,
+                settings.showTransit,
+                settings.showLandmarks,
+                settings.projection,
+            ) { mapView ->
+                mapView.mapboxMap.getStyle { style ->
+                    applyBasemapConfig(
+                        style = style,
+                        settings = settings,
+                        systemDark = systemDark,
+                        clockHour = clockHour,
+                    )
+                }
+            }
+
+            // 同步城市级迷雾图层（`ourtrips-fog`）。
+            MapEffect(styleReadyRevision, settings.showFog, fogWeights, isMapDark, settings.style) { mapView ->
+                mapView.mapboxMap.getStyle { style ->
+                    syncFogLayer(
+                        style = style,
+                        showFog = settings.showFog,
+                        fogWeights = fogWeights,
+                        isMapDark = isMapDark,
+                        isStandard3D = settings.style.isStandard3D,
+                    )
+                }
+            }
+
+            // 同步旅程路线图层（`ourtrips-routes-solid` / `ourtrips-routes-dashed`）。
+            MapEffect(styleReadyRevision, routeFeatureCollection, settings.style) { mapView ->
+                mapView.mapboxMap.getStyle { style ->
+                    syncRouteLayers(
+                        style = style,
+                        featureCollection = routeFeatureCollection,
+                        isStandard3D = settings.style.isStandard3D,
+                    )
+                }
+            }
+
+            // 同步用户 2D 定位蓝点（按需开启）。
+            MapEffect(showUserLocationPuck) { mapView ->
+                mapView.location.updateSettings {
+                    enabled = showUserLocationPuck
+                    pulsingEnabled = showUserLocationPuck
+                    puckBearingEnabled = true
+                    if (showUserLocationPuck) {
+                        locationPuck = createDefault2DPuck(withBearing = true)
+                    }
+                }
+            }
+
+            // 同步 Mapbox 遥测开关状态。
+            MapEffect(telemetryEnabled) { mapView ->
+                runCatching {
+                    mapView.attribution
+                        .getMapAttributionDelegate()
+                        .telemetry()
+                        .setUserTelemetryRequestState(telemetryEnabled)
+                }
+            }
+
+            // 渲染地点标记（照片相框 / 分类圆标 + 年份色点 + 记录数徽章 + 名称标签）。
+            for (place in visiblePlaces) {
+                key(place.id) {
+                    val isDimmed = selectedYear != null && place.id !in activePlaceIds
+                    val accentColor = placeYearColor(
+                        placeId = place.id,
+                        moments = moments,
+                        trips = trips,
+                        allYears = availableYears,
+                        selectedYear = selectedYear,
+                    )
+                    ViewAnnotation(
+                        options = viewAnnotationOptions {
+                            geometry(Point.fromLngLat(place.longitude, place.latitude))
+                            allowOverlap(true)
+                            allowOverlapWithPuck(true)
+                            variableAnchors(
+                                listOf(
+                                    ViewAnnotationAnchorConfig.Builder()
+                                        .anchor(ViewAnnotationAnchor.BOTTOM)
+                                        .build(),
+                                ),
+                            )
+                        },
+                    ) {
+                        OurTripsTheme(darkTheme = isMapDark) {
+                            PlacePin(
+                                place = place,
+                                coverMedia = coverMediaByPlace[place.id],
+                                momentCount = momentCountByPlace[place.id] ?: 0,
+                                accentColor = accentColor,
+                                isSelected = selectedPlaceId == place.id,
+                                isDimmed = isDimmed,
+                                onClick = { onSelectPlace(place.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun applyCameraTarget(
+    target: MapCameraTarget,
+    widthDp: Double,
+    heightDp: Double,
+    pitchForZoom: (Double) -> Double,
+    onFitAll: () -> Unit,
+    onApply: (MapboxCameraSpec, Long) -> Unit,
+) {
+    when (target) {
+        is MapCameraTarget.Place -> {
+            val zoom = MapboxCameraMath.PLACE_FOCUS_ZOOM
+            onApply(
+                MapboxCameraSpec(center = target.target, zoom = zoom, pitch = pitchForZoom(zoom)),
+                PLACE_CAMERA_EASE_DURATION_MS,
+            )
+        }
+
+        is MapCameraTarget.RouteBounds -> {
+            if (target.points.isEmpty()) return
+            val bottomInset = kotlin.math.max(200.0, heightDp * 0.34)
+            val spec = MapboxCameraMath.fittedCamera(
+                coords = target.points,
+                widthDp = widthDp,
+                heightDp = heightDp,
+                bottomInsetDp = bottomInset,
+                maxZoom = MapboxCameraMath.ROUTE_FIT_MAX_ZOOM,
+                pitchForZoom = pitchForZoom,
+            )
+            onApply(spec, CAMERA_EASE_DURATION_MS)
+        }
+
+        is MapCameraTarget.UserLocation -> {
+            val zoom = MapboxCameraMath.USER_LOCATION_ZOOM
+            onApply(
+                MapboxCameraSpec(center = target.target, zoom = zoom, pitch = pitchForZoom(zoom)),
+                CAMERA_EASE_DURATION_MS,
+            )
+        }
+
+        MapCameraTarget.FitAll -> onFitAll()
+    }
+}
+
+private fun applyBasemapConfig(style: Style, settings: MapSettings, systemDark: Boolean, clockHour: Int) {
+    val projectionName = when (settings.projection) {
+        MapProjectionOption.GLOBE -> ProjectionName.GLOBE
+        MapProjectionOption.MERCATOR -> ProjectionName.MERCATOR
+    }
+    style.setProjection(projection(projectionName))
+
+    if (settings.style.isStandard3D) {
+        val themeValue = when (settings.style) {
+            MapStyleOption.STANDARD -> "default"
+            MapStyleOption.FADED -> "faded"
+            MapStyleOption.MONOCHROME -> "monochrome"
+            MapStyleOption.CLASSIC -> "default"
+        }
+        val lightPresetValue = settings.light.resolve(systemDark = systemDark, hourOfDay = clockHour).presetValue
+        style.setStyleImportConfigProperty("basemap", "theme", Value.valueOf(themeValue))
+        style.setStyleImportConfigProperty("basemap", "lightPreset", Value.valueOf(lightPresetValue))
+        style.setStyleImportConfigProperty("basemap", "show3dObjects", Value.valueOf(settings.showBuildings))
+        style.setStyleImportConfigProperty("basemap", "showRoadLabels", Value.valueOf(settings.showRoads))
+        style.setStyleImportConfigProperty("basemap", "showPointOfInterestLabels", Value.valueOf(settings.showPOIs))
+        style.setStyleImportConfigProperty("basemap", "showTransitLabels", Value.valueOf(settings.showTransit))
+        style.setStyleImportConfigProperty("basemap", "showLandmarkIcons", Value.valueOf(settings.showLandmarks))
+        style.setStyleImportConfigProperty(
+            "basemap",
+            "showLandmarkIconLabels",
+            Value.valueOf(settings.showLandmarks),
+        )
+        style.setStyleImportConfigProperty("basemap", "showPedestrianRoads", Value.valueOf(false))
+    } else {
+        MapboxLocalization.localizeClassicStyleLabels(style)
+    }
+}
+
+private fun syncFogLayer(
+    style: Style,
+    showFog: Boolean,
+    fogWeights: Map<String, Int>,
+    isMapDark: Boolean,
+    isStandard3D: Boolean,
+) {
+    if (!showFog) {
+        if (style.styleLayerExists(FOG_LAYER_ID)) style.removeStyleLayer(FOG_LAYER_ID)
+        if (style.styleSourceExists(FOG_SOURCE_ID)) style.removeStyleSource(FOG_SOURCE_ID)
+        return
+    }
+
+    if (!style.styleSourceExists(FOG_SOURCE_ID)) {
+        style.addSource(
+            geoJsonSource(FOG_SOURCE_ID) {
+                data(FOG_ASSET_URI)
+                maxzoom(FOG_MAX_ZOOM)
+            },
+        )
+    }
+
+    val inkColor = if (isMapDark) AndroidColor.rgb(242, 242, 239) else AndroidColor.rgb(33, 32, 28)
+    val opacityExpr = buildFogOpacityExpression(fogWeights)
+    val existing = style.getLayerAs<FillLayer>(FOG_LAYER_ID)
+    if (existing != null) {
+        existing.fillColor(inkColor)
+        existing.fillOpacity(opacityExpr)
+    } else {
+        style.addLayer(
+            fillLayer(FOG_LAYER_ID, FOG_SOURCE_ID) {
+                fillAntialias(false)
+                fillEmissiveStrength(1.0)
+                fillColor(inkColor)
+                fillOpacity(opacityExpr)
+                if (isStandard3D) slot(STANDARD_SLOT_MIDDLE)
+            },
+        )
+    }
+}
+
+private fun buildFogOpacityExpression(fogWeights: Map<String, Int>): Expression {
+    val litEntries = fogWeights.entries
+        .filter { it.value > 0 }
+        .sortedBy { it.key }
+    if (litEntries.isEmpty()) {
+        return literal(FogOfWar.FOG_BASE_OPACITY)
+    }
+    return Expression.match {
+        get("id")
+        for ((cityId, weight) in litEntries) {
+            literal(cityId)
+            literal(FogOfWar.fogOpacity(weight))
+        }
+        literal(FogOfWar.FOG_BASE_OPACITY)
+    }
+}
+
+private fun syncRouteLayers(style: Style, featureCollection: FeatureCollection, isStandard3D: Boolean) {
+    val existingSource = style.getSourceAs<GeoJsonSource>(ROUTES_SOURCE_ID)
+    if (existingSource != null) {
+        existingSource.featureCollection(featureCollection)
+    } else {
+        style.addSource(
+            geoJsonSource(ROUTES_SOURCE_ID) {
+                featureCollection(featureCollection)
+            },
+        )
+    }
+
+    if (style.getLayerAs<LineLayer>(ROUTES_SOLID_LAYER_ID) == null) {
+        style.addLayer(
+            lineLayer(ROUTES_SOLID_LAYER_ID, ROUTES_SOURCE_ID) {
+                filter(
+                    eq {
+                        get("dashed")
+                        literal(0)
+                    },
+                )
+                lineCap(LineCap.ROUND)
+                lineJoin(LineJoin.ROUND)
+                lineColor(get("color"))
+                lineWidth(get("width"))
+                lineOpacity(get("opacity"))
+                if (isStandard3D) slot(STANDARD_SLOT_MIDDLE)
+            },
+        )
+    }
+
+    if (style.getLayerAs<LineLayer>(ROUTES_DASHED_LAYER_ID) == null) {
+        style.addLayer(
+            lineLayer(ROUTES_DASHED_LAYER_ID, ROUTES_SOURCE_ID) {
+                filter(
+                    eq {
+                        get("dashed")
+                        literal(1)
+                    },
+                )
+                lineCap(LineCap.ROUND)
+                lineJoin(LineJoin.ROUND)
+                lineColor(get("color"))
+                lineWidth(get("width"))
+                lineOpacity(get("opacity"))
+                lineDasharray(listOf(2.5, 2.5))
+                if (isStandard3D) slot(STANDARD_SLOT_MIDDLE)
+            },
+        )
+    }
+}
+
+internal fun buildRouteFeatureCollection(
+    visibleTrips: List<TripDTO>,
+    focusedTripId: String?,
+    availableYears: List<Int>,
+): FeatureCollection {
+    val features = mutableListOf<Feature>()
+    for (trip in visibleTrips) {
+        val colorHex = tripColorHex(trip, availableYears)
+        val isFocused = focusedTripId == null || focusedTripId == trip.id
+        for (segment in trip.segments) {
+            val coords = GeoMath.coordinates(segment)
+            if (coords.size < 2) continue
+            val isDashed = segment.straight || segment.mode == RouteMode.PLANE || segment.mode == RouteMode.FERRY
+            val width = if (isFocused) (if (isDashed) 2.4 else 3.6) else 1.8
+            val opacity = if (isFocused) (if (isDashed) 0.82 else 0.92) else 0.32
+            val points = coords.map { Point.fromLngLat(it.longitude, it.latitude) }
+            val feature = Feature.fromGeometry(LineString.fromLngLats(points))
+            feature.addStringProperty("tripId", trip.id)
+            feature.addStringProperty("color", colorHex)
+            feature.addNumberProperty("dashed", if (isDashed) 1 else 0)
+            feature.addNumberProperty("width", width)
+            feature.addNumberProperty("opacity", opacity)
+            features += feature
+        }
+    }
+    return FeatureCollection.fromFeatures(features)
+}

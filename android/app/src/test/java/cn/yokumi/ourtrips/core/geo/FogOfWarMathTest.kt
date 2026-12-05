@@ -24,6 +24,19 @@ class FogOfWarMathTest {
     }
 
     @Test
+    fun `mapbox fog opacity clears logarithmically from 0_22 to 0`() {
+        assertEquals(0.22, FogOfWar.fogOpacity(0), 1e-9)
+        assertEquals(0.22, FogOfWar.fogOpacity(-1), 1e-9)
+        // 首访：0.22 * 0.6 = 0.132
+        assertEquals(0.132, FogOfWar.fogOpacity(1), 1e-9)
+        // 随权重增加单调递减，20 条及以上完全拨开
+        assertTrue(FogOfWar.fogOpacity(2) < FogOfWar.fogOpacity(1))
+        assertTrue(FogOfWar.fogOpacity(8) < FogOfWar.fogOpacity(2))
+        assertEquals(0.0, FogOfWar.fogOpacity(20), 1e-9)
+        assertEquals(0.0, FogOfWar.fogOpacity(50), 1e-9)
+    }
+
+    @Test
     fun `great circle arc bows between two far points`() {
         val from = LatLng(latitude = 39.9, longitude = 116.4) // 北京
         val to = LatLng(latitude = 31.2, longitude = 121.5) // 上海

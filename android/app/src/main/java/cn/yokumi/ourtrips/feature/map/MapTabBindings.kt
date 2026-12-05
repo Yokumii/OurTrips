@@ -10,10 +10,11 @@ import cn.yokumi.ourtrips.core.geo.FogOfWarResult
  */
 data class MapTabBindings(
     val selectedYear: Int? = null,
-    val settings: MapSettings = MapSettings(),
+    val settings: MapSettings = MapSettings.Default,
     val fogResult: FogOfWarResult? = null,
     val cities: List<CityBoundary> = emptyList(),
     val onSetYear: (Int?) -> Unit = {},
-    val onSetShowRoutes: (Boolean) -> Unit = {},
-    val onSetShowFog: (Boolean) -> Unit = {},
+    val onUpdateSettings: ((MapSettings) -> MapSettings) -> Unit = {},
+    val onResetSettings: () -> Unit = {},
+    val onShowMessage: (String) -> Unit = {},
 )

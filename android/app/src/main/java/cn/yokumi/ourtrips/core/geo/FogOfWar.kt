@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.core.geo
 
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -18,6 +19,24 @@ data class FogOfWarResult(
  * 雾效（Fog of War）计算，行为与 iOS CityRegionsStore / VectorFootprintMapView 一致。
  */
 object FogOfWar {
+
+    // Mapbox 迷雾图层透明度曲线（对齐 Web `fog-layer.ts` 与 iOS `CityRegionsStore.fogOpacity`）：
+    // 未到访 0.22，首访（weight = 1）为 0.22 × 0.6 = 0.132，随记录增多按对数平滑消散，约 20 条记录归零。
+    const val FOG_BASE_OPACITY: Double = 0.22
+    private const val FOG_FIRST_VISIT_SCALE: Double = 0.6
+    private val FOG_CLEAR_LOG_THRESHOLD: Double = ln(21.0)
+    private val LOG_TWO: Double = ln(2.0)
+
+    /** Mapbox 迷雾图层的城市填充不透明度；未到访返回 [FOG_BASE_OPACITY]，访问越多越透明。 */
+    fun fogOpacity(weight: Int): Double {
+        if (weight <= 0) return FOG_BASE_OPACITY
+        val firstOpacity = FOG_BASE_OPACITY * FOG_FIRST_VISIT_SCALE
+        if (weight == 1) return firstOpacity
+        val logVal = ln((1 + weight).toDouble())
+        if (logVal >= FOG_CLEAR_LOG_THRESHOLD) return 0.0
+        val frac = ((logVal - LOG_TWO) / (FOG_CLEAR_LOG_THRESHOLD - LOG_TWO)).coerceIn(0.0, 1.0)
+        return firstOpacity * (1.0 - frac)
+    }
 
     // 点亮城市填充强度曲线（对齐 iOS VectorFootprintMapView）：
     // 未到访为 0；已到访从 0.22 起步，随 sqrt(weight / maxWeight) 柔和递增至最高 0.74。

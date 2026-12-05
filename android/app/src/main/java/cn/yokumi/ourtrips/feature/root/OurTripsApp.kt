@@ -165,8 +165,9 @@ private fun assembleMapBindings(viewModel: MapViewModel): MapTabBindings {
         fogResult = fogResult,
         cities = cities,
         onSetYear = viewModel::setYear,
-        onSetShowRoutes = viewModel::setShowRoutes,
-        onSetShowFog = viewModel::setShowFog,
+        onUpdateSettings = viewModel::updateSettings,
+        onResetSettings = viewModel::resetSettings,
+        onShowMessage = viewModel::showMessage,
     )
 }
 

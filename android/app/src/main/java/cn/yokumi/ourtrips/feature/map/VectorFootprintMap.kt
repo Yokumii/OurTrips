@@ -413,6 +413,15 @@ private fun applyCameraTarget(
         viewportPadding = viewportPadding,
     )
 
+    is MapCameraTarget.UserLocation -> MapProjection.centerOn(
+        bounds = bounds,
+        width = size.width.toFloat(),
+        height = size.height.toFloat(),
+        target = target.target,
+        targetScale = max(current.scale, 3.6f),
+        viewportPadding = viewportPadding,
+    )
+
     MapCameraTarget.FitAll -> MapTransform()
 }
 

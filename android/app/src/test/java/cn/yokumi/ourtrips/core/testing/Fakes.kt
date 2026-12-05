@@ -84,18 +84,18 @@ class FakeLastSpaceStore : LastSpaceStore {
 }
 
 /** 内存里的地图显示设置替身。 */
-class FakeMapSettingsStore(initial: MapSettings = MapSettings()) : MapSettingsStore {
+class FakeMapSettingsStore(initial: MapSettings = MapSettings.Default) : MapSettingsStore {
     private val _settings = MutableStateFlow(initial)
     override val settings: StateFlow<MapSettings> = _settings.asStateFlow()
 
     override suspend fun ensureLoaded() = Unit
 
-    override suspend fun setShowRoutes(enabled: Boolean) {
-        _settings.update { it.copy(showRoutes = enabled) }
+    override suspend fun update(transform: (MapSettings) -> MapSettings) {
+        _settings.update(transform)
     }
 
-    override suspend fun setShowFog(enabled: Boolean) {
-        _settings.update { it.copy(showFog = enabled) }
+    override suspend fun reset() {
+        _settings.value = MapSettings.Default
     }
 }
 
