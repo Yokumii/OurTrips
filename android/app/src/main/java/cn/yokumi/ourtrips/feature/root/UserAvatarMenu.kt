@@ -1,12 +1,10 @@
 package cn.yokumi.ourtrips.feature.root
 
 import android.content.res.Configuration
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material3.DropdownMenu
@@ -16,16 +14,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,9 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
-import cn.yokumi.ourtrips.core.media.rememberAvatarMediaLoader
+import cn.yokumi.ourtrips.core.media.UserAvatar
 import cn.yokumi.ourtrips.core.model.UserDTO
 
 /**
@@ -90,13 +83,6 @@ internal fun UserAvatarMenu(user: UserDTO, onLogout: () -> Unit, modifier: Modif
 @Composable
 private fun AvatarBadge(name: String, email: String, avatarColorHex: String, onClick: () -> Unit) {
     val openDescription = stringResource(R.string.user_menu_open)
-    val avatarLoader = rememberAvatarMediaLoader()
-    var avatar by remember(email) { mutableStateOf<ImageBitmap?>(null) }
-
-    LaunchedEffect(email) {
-        avatar = avatarLoader.load(email = email)
-    }
-
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -105,25 +91,14 @@ private fun AvatarBadge(name: String, email: String, avatarColorHex: String, onC
             .size(34.dp)
             .semantics { contentDescription = openDescription },
     ) {
-        val bitmap = avatar
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(CircleShape),
-            )
-        } else {
-            InitialAvatar(
-                name = name,
-                hexColor = avatarColorHex,
-                size = 34.dp,
-                textStyle = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        UserAvatar(
+            name = name,
+            email = email,
+            avatarColorHex = avatarColorHex,
+            size = 34.dp,
+            textStyle = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

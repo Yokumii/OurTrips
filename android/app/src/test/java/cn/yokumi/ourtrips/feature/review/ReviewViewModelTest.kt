@@ -118,7 +118,7 @@ class ReviewViewModelTest {
 
                 val lifeState = viewModel.reviewState.value!!
                 assertTrue(lifeState.isLife)
-                assertEquals(3, lifeState.filteredMoments.size)
+                assertTrue(lifeState.heroStats.contains(ReviewHeroStat.Moments(3)))
                 assertEquals(1, lifeState.fogResult.citiesCount)
                 assertEquals(listOf(2026, 2025), lifeState.availableYears)
                 assertEquals(1, computeCount)
@@ -129,7 +129,7 @@ class ReviewViewModelTest {
                 val yearState = viewModel.reviewState.value!!
                 assertFalse(yearState.isLife)
                 assertEquals(2026, yearState.selectedYear)
-                assertEquals(2, yearState.filteredMoments.size)
+                assertTrue(yearState.heroStats.contains(ReviewHeroStat.Moments(2)))
                 assertEquals(2026, yearState.yearMosaic?.year)
                 assertTrue(yearState.highlightItems.isNotEmpty())
                 assertEquals(2, computeCount)

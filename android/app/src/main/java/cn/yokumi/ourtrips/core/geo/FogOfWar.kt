@@ -86,8 +86,7 @@ object FogOfWar {
     /** 包围盒粗筛 + 射线法精确判定；全部未命中时回退到 0.1° 内最近边界。 */
     private fun findCity(cities: List<CityBoundary>, lng: Double, lat: Double): CityBoundary? {
         for (city in cities) {
-            if (lng < city.west || lng > city.east || lat < city.south || lat > city.north) continue
-            if (containsPoint(city, lng, lat)) return city
+            if (city.contains(lng, lat)) return city
         }
         var nearest: CityBoundary? = null
         var bestDist = 0.1
@@ -107,33 +106,6 @@ object FogOfWar {
             }
         }
         return nearest
-    }
-
-    /** 射线法：外环命中且不在任一内环（洞）内才算属于该城市。 */
-    private fun containsPoint(city: CityBoundary, lng: Double, lat: Double): Boolean {
-        for (polygon in city.polygons) {
-            val outer = polygon.firstOrNull() ?: continue
-            if (ringContains(outer, lng, lat)) {
-                val inHole = polygon.drop(1).any { ringContains(it, lng, lat) }
-                if (!inHole) return true
-            }
-        }
-        return false
-    }
-
-    private fun ringContains(ring: List<Pair<Double, Double>>, x: Double, y: Double): Boolean {
-        if (ring.size < 3) return false
-        var inside = false
-        var j = ring.size - 1
-        for (i in ring.indices) {
-            val (x1, y1) = ring[i]
-            val (x2, y2) = ring[j]
-            if ((y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) {
-                inside = !inside
-            }
-            j = i
-        }
-        return inside
     }
 
     private fun segmentDistance(px: Double, py: Double, a: Pair<Double, Double>, b: Pair<Double, Double>): Double {

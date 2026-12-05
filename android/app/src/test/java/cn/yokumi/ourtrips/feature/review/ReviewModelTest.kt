@@ -197,28 +197,58 @@ class ReviewModelTest {
 
         val life = ReviewModel.compute(snapshot, indexes, cities, requestedYear = null)
         assertTrue(life.isLife)
-        assertEquals(2, life.filteredMoments.size)
+        assertTrue(life.heroStats.contains(ReviewHeroStat.Moments(2)))
         assertEquals(2, life.filteredTrips.size)
-        assertEquals(2, life.cityCount)
+        assertTrue(life.heroStats.contains(ReviewHeroStat.Cities(2)))
         assertEquals(2, life.lifeYearRows.size)
         assertEquals(2026, life.lifeYearRows[0].year)
         assertEquals(2025, life.lifeYearRows[1].year)
         // 多币种各自独立统计，且过滤 <= 0.004 的零碎余额。
-        assertEquals(listOf("CNY", "JPY", "USD"), life.positiveSpendingTotals.map { it.currency })
-        assertEquals(350.0, life.positiveSpendingTotals.first { it.currency == "CNY" }.total, 1e-6)
-        assertTrue(life.heroStats.any { it == ReviewHeroStat.DrivingKm(180) })
-        assertTrue(life.heroStats.any { it == ReviewHeroStat.CnySpending(350) })
-        assertTrue(life.heroStats.any { it is ReviewHeroStat.ForeignSpending && it.currency == "JPY" })
-        assertTrue(life.heroStats.any { it is ReviewHeroStat.ForeignSpending && it.currency == "USD" })
+        assertTrue(life.heroStats.contains(ReviewHeroStat.DrivingKm(180)))
+        assertTrue(life.heroStats.contains(ReviewHeroStat.CnySpending(350)))
+        assertEquals(
+            listOf("JPY", "USD"),
+            life.heroStats.filterIsInstance<ReviewHeroStat.ForeignSpending>().map { it.currency },
+        )
 
         val year2026 = ReviewModel.compute(snapshot, indexes, cities, requestedYear = 2026)
         assertFalse(year2026.isLife)
         assertEquals(2026, year2026.selectedYear)
-        assertEquals(1, year2026.filteredMoments.size)
+        assertTrue(year2026.heroStats.contains(ReviewHeroStat.Moments(1)))
         assertEquals(1, year2026.filteredTrips.size)
-        assertTrue(year2026.heroStats.any { it == ReviewHeroStat.TripKm(1251) })
-        assertEquals(250.0, year2026.positiveSpendingTotals.first { it.currency == "CNY" }.total, 1e-6)
+        assertTrue(year2026.heroStats.contains(ReviewHeroStat.TripKm(1251)))
+        assertTrue(year2026.heroStats.contains(ReviewHeroStat.CnySpending(250)))
         assertTrue(year2026.lifeYearRows.isEmpty())
+    }
+
+    @Test
+    fun `city deduplication strips administrative suffixes consistently across hero and life rows`() {
+        val p1 = place("p1", "西湖", "杭州市", lat = 30.28, lng = 120.15)
+        val p2 = place("p2", "灵隐寺", "杭州", lat = 30.24, lng = 120.10)
+        val p3 = place("p3", "拙政园", "苏州市", lat = 31.32, lng = 120.63)
+        val snapshot = SpaceSnapshotDTO(
+            space = space(),
+            effectiveMapboxToken = "",
+            members = emptyList(),
+            places = listOf(p1, p2, p3),
+            trips = emptyList(),
+            moments = listOf(
+                moment("m1", "2026-04-01", placeId = "p1", text = "   "),
+                moment("m2", "2026-04-02", placeId = "p2", text = "喝茶"),
+                moment("m3", "2026-04-03", placeId = "p3", text = "园林"),
+            ),
+            bills = emptyList(),
+        )
+        val indexes = SnapshotIndexes(snapshot)
+
+        val life = ReviewModel.compute(snapshot, indexes, cities = emptyList(), requestedYear = null)
+        // 无内置城市多边形回退时，「杭州市」与「杭州」统一去重为 1 座城市，共 2 座。
+        assertTrue(life.heroStats.contains(ReviewHeroStat.Cities(2)))
+        assertEquals(2, life.lifeYearRows.single().cities)
+
+        // 纯空白文本回退到地点名称，不显示空白标题。
+        val year2026 = ReviewModel.compute(snapshot, indexes, cities = emptyList(), requestedYear = 2026)
+        assertEquals("西湖", year2026.highlightItems.first { it.id == "first" }.textTitle)
     }
 
     @Test

@@ -44,7 +44,7 @@ import cn.yokumi.ourtrips.core.designsystem.TripCoverFallbackDark
 import cn.yokumi.ourtrips.core.designsystem.TripCoverPlaceholder
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
-import cn.yokumi.ourtrips.feature.map.tripColor
+import cn.yokumi.ourtrips.core.ui.tripColor
 import java.text.NumberFormat
 import kotlin.math.PI
 import kotlin.math.cos

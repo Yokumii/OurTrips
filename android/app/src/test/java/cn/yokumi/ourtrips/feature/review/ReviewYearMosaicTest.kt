@@ -17,8 +17,6 @@ class ReviewYearMosaicTest {
             hasPhoto = hasRecords,
             hasWords = false,
             inTrip = false,
-            prevInTrip = false,
-            nextInTrip = false,
         )
     }
 

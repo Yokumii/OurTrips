@@ -61,7 +61,7 @@ import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
-import cn.yokumi.ourtrips.feature.map.tripColor
+import cn.yokumi.ourtrips.core.ui.tripColor
 import kotlin.math.max
 import kotlin.math.roundToInt
 

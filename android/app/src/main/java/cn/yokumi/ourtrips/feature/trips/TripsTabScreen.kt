@@ -54,7 +54,7 @@ import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.core.text.DateText
-import cn.yokumi.ourtrips.feature.map.tripColor
+import cn.yokumi.ourtrips.core.ui.tripColor
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 
 /**

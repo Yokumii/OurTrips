@@ -1,7 +1,6 @@
 package cn.yokumi.ourtrips.feature.review
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,28 +17,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.parseHexColor
-import cn.yokumi.ourtrips.core.media.rememberAvatarMediaLoader
+import cn.yokumi.ourtrips.core.media.UserAvatar
 import cn.yokumi.ourtrips.core.text.CurrencyText
 
 /**
@@ -89,7 +76,7 @@ internal fun ReviewContributionsSection(rows: List<ReviewMemberContribution>, mo
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            MemberAvatar(
+                            UserAvatar(
                                 name = member.name,
                                 email = member.email,
                                 avatarColorHex = member.avatarColor,
@@ -164,45 +151,5 @@ internal fun ReviewContributionsSection(rows: List<ReviewMemberContribution>, mo
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MemberAvatar(name: String, email: String, avatarColorHex: String, size: Dp) {
-    if (LocalInspectionMode.current) {
-        InitialAvatar(
-            name = name,
-            hexColor = avatarColorHex,
-            size = size,
-            textStyle = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        return
-    }
-    val avatarLoader = rememberAvatarMediaLoader()
-    var avatar by remember(email) { mutableStateOf<ImageBitmap?>(null) }
-
-    LaunchedEffect(email) {
-        avatar = avatarLoader.load(email = email)
-    }
-
-    val bitmap = avatar
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape),
-        )
-    } else {
-        InitialAvatar(
-            name = name,
-            hexColor = avatarColorHex,
-            size = size,
-            textStyle = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }

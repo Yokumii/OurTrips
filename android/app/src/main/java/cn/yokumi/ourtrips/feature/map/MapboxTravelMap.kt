@@ -34,6 +34,7 @@ import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
+import cn.yokumi.ourtrips.core.ui.tripColorHex
 import com.mapbox.android.gestures.ShoveGestureDetector
 import com.mapbox.android.gestures.StandardScaleGestureDetector
 import com.mapbox.bindgen.Value
@@ -486,8 +487,7 @@ internal fun MapboxTravelMap(
                 runCatching {
                     mapView.attribution
                         .getMapAttributionDelegate()
-                        .telemetry()
-                        .setUserTelemetryRequestState(telemetryEnabled)
+                        .telemetry().userTelemetryRequestState = telemetryEnabled
                 }
             }
 

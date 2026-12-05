@@ -1,22 +1,10 @@
 package cn.yokumi.ourtrips.feature.map
 
 import androidx.compose.ui.graphics.Color
-import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
 import cn.yokumi.ourtrips.core.designsystem.colorForYear
-import cn.yokumi.ourtrips.core.designsystem.hexForYear
-import cn.yokumi.ourtrips.core.designsystem.parseHexColor
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
 import java.util.Calendar
-
-/** 旅程颜色：优先 trip.color，否则按出发年份取色（与 Web `trip.color || yearColor(startYear)` 一致）。 */
-fun tripColorHex(trip: TripDTO, allYears: List<Int>): String {
-    val hex = trip.color?.trim()?.takeIf { it.isNotEmpty() } ?: return hexForYear(trip.startYear, allYears)
-    return hex
-}
-
-fun tripColor(trip: TripDTO, allYears: List<Int>): Color =
-    parseHexColor(tripColorHex(trip, allYears), fallback = YearPaletteDefaultColor)
 
 /**
  * 地点 pin 的主题色（按到访年份），与 iOS placeYearColor 逐条对应：
