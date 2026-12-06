@@ -1,9 +1,12 @@
 import java.util.Properties
 
 pluginManagement {
+    val useAliyunMirrors = System.getenv("CI") != "true"
     repositories {
-        maven("https://maven.aliyun.com/repository/gradle-plugin")
-        maven("https://maven.aliyun.com/repository/public")
+        if (useAliyunMirrors) {
+            maven("https://maven.aliyun.com/repository/gradle-plugin")
+            maven("https://maven.aliyun.com/repository/public")
+        }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -29,9 +32,12 @@ val mapboxDownloadsToken: String = (
     ).orEmpty().trim()
 
 dependencyResolutionManagement {
+    val useAliyunMirrors = System.getenv("CI") != "true"
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven("https://maven.aliyun.com/repository/public")
+        if (useAliyunMirrors) {
+            maven("https://maven.aliyun.com/repository/public")
+        }
         google()
         mavenCentral()
         maven {
