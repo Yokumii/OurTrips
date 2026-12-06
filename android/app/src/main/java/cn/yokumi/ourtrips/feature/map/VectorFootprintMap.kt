@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +38,7 @@ import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.FogOfWar
 import cn.yokumi.ourtrips.core.geo.GeoMath
+import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RouteMode
@@ -85,7 +87,11 @@ internal fun VectorFootprintMap(
     modifier: Modifier = Modifier,
     topControlsInset: Dp = DEFAULT_TOP_CONTROLS_INSET,
     bottomControlsInset: Dp = DEFAULT_BOTTOM_CONTROLS_INSET,
+    isPickingCoordinate: Boolean = false,
+    onPickCoordinate: ((LatLng) -> Unit)? = null,
 ) {
+    val latestIsPicking by rememberUpdatedState(isPickingCoordinate)
+    val latestOnPickCoordinate by rememberUpdatedState(onPickCoordinate)
     var transform by remember { mutableStateOf(MapTransform()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var lastScale by remember { mutableFloatStateOf(1f) }
@@ -159,6 +165,19 @@ internal fun VectorFootprintMap(
                 detectTapGestures(
                     onTap = { position ->
                         if (canvasSize.width <= 0) return@detectTapGestures
+                        if (latestIsPicking) {
+                            val picked = MapProjection.unproject(
+                                bounds = bounds,
+                                width = canvasSize.width.toFloat(),
+                                height = canvasSize.height.toFloat(),
+                                transform = transform,
+                                x = position.x,
+                                y = position.y,
+                                paddingPx = viewportPadding.canvasPx,
+                            )
+                            latestOnPickCoordinate?.invoke(picked)
+                            return@detectTapGestures
+                        }
                         val hitPlace = hitPlace(
                             places = visiblePlaces,
                             bounds = bounds,

@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +68,7 @@ import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -96,6 +98,14 @@ internal fun MapTabScreen(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
     isSeedingDemo: Boolean = false,
     onSeedDemo: (() -> Unit)? = null,
+    isPickingCoordinate: Boolean = false,
+    onPickCoordinate: ((LatLng) -> Unit)? = null,
+    onCancelPickCoordinate: (() -> Unit)? = null,
+    currentUserId: String = "",
+    onAddMomentAtPlace: ((String) -> Unit)? = null,
+    onDeletePlace: ((String) -> Unit)? = null,
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
@@ -183,6 +193,8 @@ internal fun MapTabScreen(
                 },
                 topChromeInset = topChromeInset,
                 bottomChromeInset = bottomDockInset,
+                isPickingCoordinate = isPickingCoordinate,
+                onPickCoordinate = onPickCoordinate,
             )
         } else {
             VectorFootprintMap(
@@ -208,6 +220,8 @@ internal fun MapTabScreen(
                 },
                 topControlsInset = topChromeInset + 48.dp,
                 bottomControlsInset = controlsBottomInset + 96.dp,
+                isPickingCoordinate = isPickingCoordinate,
+                onPickCoordinate = onPickCoordinate,
             )
         }
 
@@ -215,8 +229,15 @@ internal fun MapTabScreen(
         OurTripsTheme(darkTheme = isMapCanvasDark) {
             val colors = OurTripsThemeDefaults.colors
             Box(modifier = Modifier.fillMaxSize()) {
-                // 未配置 Mapbox 公开令牌时的矢量降级状态提示。
-                if (!useMapboxEngine) {
+                // 选点模式顶部提示横幅，或未配置 Mapbox 公开令牌时的矢量降级状态提示。
+                if (isPickingCoordinate) {
+                    CoordinatePickBanner(
+                        onCancel = { onCancelPickCoordinate?.invoke() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topChromeInset + 8.dp, start = 16.dp, end = 16.dp),
+                    )
+                } else if (!useMapboxEngine) {
                     FallbackStatusChip(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -224,8 +245,8 @@ internal fun MapTabScreen(
                     )
                 }
 
-                // 空空间欢迎卡。
-                if (snapshot.places.isEmpty()) {
+                // 空空间欢迎卡（选点模式下隐藏）。
+                if (snapshot.places.isEmpty() && !isPickingCoordinate) {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
@@ -289,10 +310,10 @@ internal fun MapTabScreen(
                     }
                 }
 
-                // 底部控制行：选中地点/旅程弹出详情抽屉时淡出让位（对齐 iOS `bottomControlsBar`）。
+                // 底部控制行：选中地点/旅程弹出详情抽屉或进入选点模式时淡出让位（对齐 iOS `bottomControlsBar`）。
                 val hasDetailSelection = selectedPlaceId != null || selectedTripId != null
                 AnimatedVisibility(
-                    visible = !hasDetailSelection,
+                    visible = !hasDetailSelection && !isPickingCoordinate,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
@@ -386,7 +407,8 @@ internal fun MapTabScreen(
             null
         }
         val isOrganization = snapshot.space.type == SpaceType.ORGANIZATION
-        if (indexes != null && (activePlace != null || activeTrip != null)) {
+        val isAdmin = snapshot.space.isAdmin
+        if (indexes != null && !isPickingCoordinate && (activePlace != null || activeTrip != null)) {
             val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             EditorialModalBottomSheet(
                 onDismissRequest = {
@@ -409,6 +431,22 @@ internal fun MapTabScreen(
                         },
                         onOpenLightbox = onOpenLightbox,
                         onDismiss = { selectedPlaceId = null },
+                        isAdmin = isAdmin,
+                        currentUserId = currentUserId,
+                        onAddMomentAtPlace = onAddMomentAtPlace?.let { add ->
+                            { placeId ->
+                                selectedPlaceId = null
+                                add(placeId)
+                            }
+                        },
+                        onDeletePlace = onDeletePlace?.let { del ->
+                            { placeId ->
+                                selectedPlaceId = null
+                                del(placeId)
+                            }
+                        },
+                        onEditMoment = onEditMoment,
+                        onDeleteMoment = onDeleteMoment,
                     )
                 } else if (activeTrip != null) {
                     val tripDetail = remember(activeTrip, indexes, snapshot) {
@@ -433,6 +471,10 @@ internal fun MapTabScreen(
                         },
                         onOpenLightbox = onOpenLightbox,
                         onDismiss = { selectedTripId = null },
+                        isAdmin = isAdmin,
+                        currentUserId = currentUserId,
+                        onEditMoment = onEditMoment,
+                        onDeleteMoment = onDeleteMoment,
                     )
                 }
             }
@@ -454,6 +496,48 @@ internal fun MapTabScreen(
                     onUpdateSettings = bindings.onUpdateSettings,
                     onResetSettings = bindings.onResetSettings,
                     onDismiss = { showSettingsSheet = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoordinatePickBanner(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = OurTripsThemeDefaults.colors
+    Surface(
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 8.dp,
+        tonalElevation = 0.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MyLocation,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.map_pick_coordinate_banner),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = stringResource(R.string.common_cancel),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

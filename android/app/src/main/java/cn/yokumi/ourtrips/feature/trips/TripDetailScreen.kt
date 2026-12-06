@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
@@ -67,6 +68,8 @@ internal fun TripDetailScreen(
     currentUserId: String = "",
     onAddBill: ((String) -> Unit)? = null,
     onDeleteBill: ((String) -> Unit)? = null,
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -117,6 +120,8 @@ internal fun TripDetailScreen(
             onOpenLightbox = onOpenLightbox,
             currentUserId = currentUserId,
             onDeleteBill = onDeleteBill,
+            onEditMoment = onEditMoment,
+            onDeleteMoment = onDeleteMoment,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -207,6 +212,8 @@ private fun TripDetailContent(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     currentUserId: String,
     onDeleteBill: ((String) -> Unit)?,
+    onEditMoment: ((MomentDTO) -> Unit)?,
+    onDeleteMoment: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
@@ -299,12 +306,19 @@ private fun TripDetailContent(
                         DayCapsule(dateKey = day.dateKey)
                         for (item in day.items) {
                             when (item) {
-                                is TimelineItem.Moment -> MomentBubble(
-                                    moment = item.moment,
-                                    place = item.moment.placeId?.let { indexes.placesById[it] },
-                                    isOrganization = isOrganization,
-                                    onOpenLightbox = onOpenLightbox,
-                                )
+                                is TimelineItem.Moment -> {
+                                    val canModify = isAdmin ||
+                                        (currentUserId.isNotEmpty() && item.moment.authorId == currentUserId)
+                                    MomentBubble(
+                                        moment = item.moment,
+                                        place = item.moment.placeId?.let { indexes.placesById[it] },
+                                        isOrganization = isOrganization,
+                                        onOpenLightbox = onOpenLightbox,
+                                        canModify = canModify,
+                                        onEdit = onEditMoment?.let { edit -> { edit(item.moment) } },
+                                        onDelete = onDeleteMoment?.let { delete -> { delete(item.moment.id) } },
+                                    )
+                                }
 
                                 is TimelineItem.Bill -> BillBubble(
                                     bill = item.bill,

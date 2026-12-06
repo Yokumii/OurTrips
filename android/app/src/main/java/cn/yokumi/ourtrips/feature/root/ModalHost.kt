@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
+import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
@@ -14,6 +15,9 @@ import cn.yokumi.ourtrips.feature.editor.BillEditorActions
 import cn.yokumi.ourtrips.feature.editor.BillEditorSheetContent
 import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
 import cn.yokumi.ourtrips.feature.editor.InviteArrivalContent
+import cn.yokumi.ourtrips.feature.editor.MomentDraftUiState
+import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
+import cn.yokumi.ourtrips.feature.editor.MomentEditorSheetContent
 import cn.yokumi.ourtrips.feature.editor.PhotoLightboxDialog
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsSheetContent
@@ -43,6 +47,9 @@ internal fun ModalHost(
     billEditor: BillEditorUiState? = null,
     currentTrips: List<TripDTO> = emptyList(),
     billEditorActions: BillEditorActions = BillEditorActions(),
+    momentDraft: MomentDraftUiState? = null,
+    currentPlaces: List<PlaceDTO> = emptyList(),
+    momentEditorActions: MomentEditorActions = MomentEditorActions(),
 ) {
     if (invite != null) {
         EditorialModalBottomSheet(
@@ -85,6 +92,20 @@ internal fun ModalHost(
                 state = billEditor,
                 trips = currentTrips,
                 actions = billEditorActions,
+            )
+        }
+    }
+
+    if (momentDraft != null && !momentDraft.isSuspendedForMapPick) {
+        EditorialModalBottomSheet(
+            onDismissRequest = { if (!momentDraft.isSaving) momentEditorActions.onDismiss() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            MomentEditorSheetContent(
+                state = momentDraft,
+                places = currentPlaces,
+                trips = currentTrips,
+                actions = momentEditorActions,
             )
         }
     }

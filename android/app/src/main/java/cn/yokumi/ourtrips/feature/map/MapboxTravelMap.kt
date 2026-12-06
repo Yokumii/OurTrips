@@ -134,6 +134,8 @@ internal fun MapboxTravelMap(
     modifier: Modifier = Modifier,
     topChromeInset: Dp = 0.dp,
     bottomChromeInset: Dp = 0.dp,
+    isPickingCoordinate: Boolean = false,
+    onPickCoordinate: ((LatLng) -> Unit)? = null,
 ) {
     // 必须在 MapView 初始化前写入运行期公开令牌与本地化设置（对齐 iOS `MapboxOptions.accessToken`）。
     MapboxLocalization.configureIfNeeded()
@@ -142,6 +144,8 @@ internal fun MapboxTravelMap(
     }
 
     val systemDark = isSystemInDarkTheme()
+    val latestIsPicking by rememberUpdatedState(isPickingCoordinate)
+    val latestOnPickCoordinate by rememberUpdatedState(onPickCoordinate)
     var clockHour by remember { mutableIntStateOf(MapSettings.currentHourOfDay()) }
     LaunchedEffect(settings.light == MapLightOption.TIME) {
         if (settings.light != MapLightOption.TIME) return@LaunchedEffect
@@ -399,6 +403,10 @@ internal fun MapboxTravelMap(
             },
             mapViewportState = mapViewportState,
             onMapClickListener = { point ->
+                if (latestIsPicking) {
+                    latestOnPickCoordinate?.invoke(LatLng(latitude = point.latitude(), longitude = point.longitude()))
+                    return@MapboxMap true
+                }
                 val mapView = mapViewRef ?: return@MapboxMap false
                 val pixel = mapView.mapboxMap.pixelForCoordinate(point)
                 mapView.mapboxMap.queryRenderedFeatures(

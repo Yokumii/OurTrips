@@ -105,6 +105,8 @@ internal fun CalendarTabScreen(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
     currentUserId: String = "",
     onDeleteBill: ((String) -> Unit)? = null,
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null || indexes == null) {
@@ -230,6 +232,8 @@ internal fun CalendarTabScreen(
                             onOpenTrip = onOpenTrip,
                             onOpenLightbox = onOpenLightbox,
                             onDeleteBill = onDeleteBill,
+                            onEditMoment = onEditMoment,
+                            onDeleteMoment = onDeleteMoment,
                         )
                     } else {
                         monthAgendaItems(
@@ -244,6 +248,8 @@ internal fun CalendarTabScreen(
                             onOpenTrip = onOpenTrip,
                             onOpenLightbox = onOpenLightbox,
                             onDeleteBill = onDeleteBill,
+                            onEditMoment = onEditMoment,
+                            onDeleteMoment = onDeleteMoment,
                         )
                     }
                 }
@@ -269,6 +275,8 @@ internal fun CalendarTabScreen(
                         onOpenTrip = onOpenTrip,
                         onOpenLightbox = onOpenLightbox,
                         onDeleteBill = onDeleteBill,
+                        onEditMoment = onEditMoment,
+                        onDeleteMoment = onDeleteMoment,
                     )
                 }
             }
@@ -440,6 +448,8 @@ private fun LazyListScope.selectedDayItems(
     onOpenTrip: (String) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onDeleteBill: ((String) -> Unit)?,
+    onEditMoment: ((MomentDTO) -> Unit)?,
+    onDeleteMoment: ((String) -> Unit)?,
 ) {
     item(key = "selected-day-header-${detail.dateKey}") {
         SelectedDayHeader(
@@ -478,6 +488,9 @@ private fun LazyListScope.selectedDayItems(
                     isOrganization = isOrganization,
                     onOpenTrip = onOpenTrip,
                     onOpenLightbox = onOpenLightbox,
+                    canModify = isAdmin || (currentUserId.isNotEmpty() && moment.authorId == currentUserId),
+                    onEdit = onEditMoment?.let { edit -> { edit(moment) } },
+                    onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
                 )
             }
         }
@@ -623,6 +636,8 @@ private fun LazyListScope.monthAgendaItems(
     onOpenTrip: (String) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onDeleteBill: ((String) -> Unit)?,
+    onEditMoment: ((MomentDTO) -> Unit)?,
+    onDeleteMoment: ((String) -> Unit)?,
 ) {
     item(key = "agenda-header-${cursor.monthKey}") {
         Row(
@@ -759,6 +774,9 @@ private fun LazyListScope.monthAgendaItems(
                             isOrganization = isOrganization,
                             onOpenTrip = onOpenTrip,
                             onOpenLightbox = onOpenLightbox,
+                            canModify = isAdmin || (currentUserId.isNotEmpty() && moment.authorId == currentUserId),
+                            onEdit = onEditMoment?.let { edit -> { edit(moment) } },
+                            onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
                         )
                     }
 

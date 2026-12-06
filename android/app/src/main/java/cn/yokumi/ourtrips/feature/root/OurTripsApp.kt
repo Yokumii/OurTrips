@@ -33,6 +33,7 @@ import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
+import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
@@ -115,10 +116,21 @@ internal fun OurTripsRoot(
                 onDismiss = shellViewModel::dismissSpaceSettings,
             )
         }
+        val appContext = LocalContext.current.applicationContext
         val billEditorActions = remember(shellViewModel) {
             BillEditorActions(
                 onSave = shellViewModel::saveBill,
                 onDismiss = shellViewModel::dismissBillEditor,
+            )
+        }
+        val momentEditorActions = remember(shellViewModel, appContext) {
+            MomentEditorActions(
+                onUpdate = shellViewModel::updateMomentDraft,
+                onPickPhotos = { uris -> shellViewModel.uploadMomentPhotos(appContext, uris) },
+                onRemoveMedia = shellViewModel::removeMomentMedia,
+                onStartMapPick = shellViewModel::startMapCoordinatePick,
+                onSave = shellViewModel::saveMoment,
+                onDismiss = shellViewModel::dismissMomentEditor,
             )
         }
         MainShell(
@@ -144,6 +156,16 @@ internal fun OurTripsRoot(
             billEditorActions = billEditorActions,
             onOpenBillEditor = { tripId -> shellViewModel.openBillEditor(defaultTripId = tripId) },
             onDeleteBill = shellViewModel::deleteBill,
+            momentDraft = shellState.momentDraft,
+            momentEditorActions = momentEditorActions,
+            onOpenNewMoment = { placeId -> shellViewModel.openNewMoment(defaultPlaceId = placeId) },
+            onEditMoment = shellViewModel::openEditMoment,
+            onDeleteMoment = shellViewModel::deleteMoment,
+            onDeletePlace = shellViewModel::deletePlace,
+            onPickCoordinate = { latLng ->
+                shellViewModel.finishMapCoordinatePick(latLng.latitude, latLng.longitude)
+            },
+            onCancelPickCoordinate = shellViewModel::cancelMapCoordinatePick,
             isSeedingDemo = shellState.isSeedingDemo,
             onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = false) },
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->

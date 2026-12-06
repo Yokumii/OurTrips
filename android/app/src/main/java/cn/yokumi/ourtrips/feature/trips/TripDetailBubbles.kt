@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -72,14 +73,18 @@ internal fun DayCapsule(dateKey: String) {
     }
 }
 
-/** 靠右展示的时刻聊天气泡。 */
+/** 靠右展示的时刻聊天气泡；有权限时支持编辑与二次确认删除。 */
 @Composable
 internal fun MomentBubble(
     moment: MomentDTO,
     place: PlaceDTO?,
     isOrganization: Boolean,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    canModify: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     Row(modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.width(30.dp))
         Surface(
@@ -198,10 +203,57 @@ internal fun MomentBubble(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Spacer(Modifier.weight(1f))
+                        if (canModify && onEdit != null) {
+                            IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.moment_edit_action),
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                        if (canModify && onDelete != null) {
+                            IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(26.dp)) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = stringResource(R.string.moment_delete_action),
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = stringResource(R.string.moment_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.moment_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.bill_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }
 

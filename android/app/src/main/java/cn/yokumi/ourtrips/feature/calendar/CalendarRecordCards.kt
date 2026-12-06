@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
@@ -103,8 +104,7 @@ private fun holidayNameRes(holiday: ChinaHoliday): Int = when (holiday) {
 }
 
 /**
- * 日历单日与月度时间流使用的编辑风时刻卡片。
- * 编辑/删除与大图灯箱随对应功能迁移。
+ * 日历单日与月度时间流使用的编辑风时刻卡片；有权限时支持编辑与二次确认删除。
  */
 @Composable
 internal fun EditorialMomentCard(
@@ -115,7 +115,11 @@ internal fun EditorialMomentCard(
     onOpenTrip: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
+    canModify: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -127,7 +131,7 @@ internal fun EditorialMomentCard(
             modifier = Modifier.padding(14.dp),
         ) {
             val timeText = DateText.formatTimeHm(moment.occurredAt)
-            if (isOrganization || timeText.isNotEmpty()) {
+            if (isOrganization || timeText.isNotEmpty() || (canModify && (onEdit != null || onDelete != null))) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -157,6 +161,27 @@ internal fun EditorialMomentCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (canModify && onEdit != null) {
+                        IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.moment_edit_action),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                    if (canModify && onDelete != null) {
+                        IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(26.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = stringResource(R.string.moment_delete_action),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -259,6 +284,32 @@ internal fun EditorialMomentCard(
                 }
             }
         }
+    }
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = stringResource(R.string.moment_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.moment_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.bill_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }
 

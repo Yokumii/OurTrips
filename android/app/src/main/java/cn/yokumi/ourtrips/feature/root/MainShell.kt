@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -39,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +72,9 @@ import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
@@ -78,6 +83,8 @@ import cn.yokumi.ourtrips.feature.calendar.CalendarFocusRequest
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
 import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
+import cn.yokumi.ourtrips.feature.editor.MomentDraftUiState
+import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
@@ -159,6 +166,14 @@ internal fun MainShell(
     billEditorActions: BillEditorActions = BillEditorActions(),
     onOpenBillEditor: ((defaultTripId: String?) -> Unit)? = null,
     onDeleteBill: ((String) -> Unit)? = null,
+    momentDraft: MomentDraftUiState? = null,
+    momentEditorActions: MomentEditorActions = MomentEditorActions(),
+    onOpenNewMoment: ((defaultPlaceId: String?) -> Unit)? = null,
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
+    onDeletePlace: ((String) -> Unit)? = null,
+    onPickCoordinate: ((LatLng) -> Unit)? = null,
+    onCancelPickCoordinate: (() -> Unit)? = null,
     isSeedingDemo: Boolean = false,
     onSeedDemo: (() -> Unit)? = null,
     reviewTabContent: @Composable (
@@ -193,6 +208,14 @@ internal fun MainShell(
         systemDark
     }
     val floatingChromeDark = if (isMapHome) isMapCanvasDark else systemDark
+    val isPickingCoordinate = momentDraft?.isSuspendedForMapPick == true
+
+    LaunchedEffect(isPickingCoordinate) {
+        if (isPickingCoordinate) {
+            navController.navigateToTab(MapTabRoute)
+            navController.popBackStack(MapHomeRoute, inclusive = false)
+        }
+    }
 
     fun openCalendarDate(dateKey: String) {
         val nextRevision = (calendarFocusRequest?.revision ?: 0) + 1
@@ -244,6 +267,14 @@ internal fun MainShell(
                                 onOpenLightbox = onOpenLightbox,
                                 isSeedingDemo = isSeedingDemo,
                                 onSeedDemo = onSeedDemo,
+                                isPickingCoordinate = isPickingCoordinate,
+                                onPickCoordinate = onPickCoordinate,
+                                onCancelPickCoordinate = onCancelPickCoordinate,
+                                currentUserId = session.user?.id.orEmpty(),
+                                onAddMomentAtPlace = onOpenNewMoment,
+                                onDeletePlace = onDeletePlace,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                         composable<MapTripDetailRoute> { entry ->
@@ -261,6 +292,8 @@ internal fun MainShell(
                                 currentUserId = session.user?.id.orEmpty(),
                                 onAddBill = onOpenBillEditor,
                                 onDeleteBill = onDeleteBill,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                     }
@@ -288,6 +321,8 @@ internal fun MainShell(
                                 currentUserId = session.user?.id.orEmpty(),
                                 onAddBill = onOpenBillEditor,
                                 onDeleteBill = onDeleteBill,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                     }
@@ -302,6 +337,8 @@ internal fun MainShell(
                                 onOpenLightbox = onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
                                 onDeleteBill = onDeleteBill,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                         composable<CalendarTripDetailRoute> { entry ->
@@ -319,6 +356,8 @@ internal fun MainShell(
                                 currentUserId = session.user?.id.orEmpty(),
                                 onAddBill = onOpenBillEditor,
                                 onDeleteBill = onDeleteBill,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                     }
@@ -346,6 +385,8 @@ internal fun MainShell(
                                 currentUserId = session.user?.id.orEmpty(),
                                 onAddBill = onOpenBillEditor,
                                 onDeleteBill = onDeleteBill,
+                                onEditMoment = onEditMoment,
+                                onDeleteMoment = onDeleteMoment,
                             )
                         }
                     }
@@ -372,6 +413,37 @@ internal fun MainShell(
                         onOpenSpaceSettings = onOpenSpaceSettings,
                     )
                     Spacer(Modifier.weight(1f))
+                    if (onOpenNewMoment != null && !isPickingCoordinate) {
+                        Surface(
+                            onClick = { onOpenNewMoment(null) },
+                            enabled = space.isActiveSpaceReady,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            shadowElevation = 6.dp,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier.height(38.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 13.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.map_new_moment_button),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     session.user?.let { user ->
                         UserAvatarMenu(
                             user = user,
@@ -427,6 +499,9 @@ internal fun MainShell(
             billEditor = billEditor,
             currentTrips = space.snapshot?.trips.orEmpty(),
             billEditorActions = billEditorActions,
+            momentDraft = momentDraft,
+            currentPlaces = space.snapshot?.places.orEmpty(),
+            momentEditorActions = momentEditorActions,
         )
     }
 }

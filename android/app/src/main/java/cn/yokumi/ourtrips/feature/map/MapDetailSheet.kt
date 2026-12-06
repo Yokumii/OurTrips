@@ -25,15 +25,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
@@ -77,8 +87,17 @@ internal fun PlaceDetailSheetContent(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isAdmin: Boolean = false,
+    currentUserId: String = "",
+    onAddMomentAtPlace: ((String) -> Unit)? = null,
+    onDeletePlace: ((String) -> Unit)? = null,
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
 ) {
     val place = detail.place
+    val canDeletePlace = onDeletePlace != null &&
+        (isAdmin || (currentUserId.isNotEmpty() && place.createdBy == currentUserId))
+    var confirmDeletePlace by remember { mutableStateOf(false) }
     LazyColumn(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -144,6 +163,54 @@ internal fun PlaceDetailSheetContent(
                     ),
                     color = MaterialTheme.colorScheme.tertiary,
                 )
+
+                if (onAddMomentAtPlace != null || canDeletePlace) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    ) {
+                        if (onAddMomentAtPlace != null) {
+                            EditorialPrimaryButton(
+                                onClick = { onAddMomentAtPlace(place.id) },
+                                height = 42.dp,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.map_place_add_moment),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                        if (canDeletePlace) {
+                            Surface(
+                                onClick = { confirmDeletePlace = true },
+                                shape = RoundedCornerShape(13.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, OurTripsThemeDefaults.colors.danger.copy(alpha = 0.32f)),
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.DeleteOutline,
+                                        contentDescription = stringResource(R.string.place_delete_action),
+                                        tint = OurTripsThemeDefaults.colors.danger,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -171,6 +238,7 @@ internal fun PlaceDetailSheetContent(
             }
         } else {
             items(items = detail.moments, key = { "place-moment-${it.id}" }) { moment ->
+                val canModify = isAdmin || (currentUserId.isNotEmpty() && moment.authorId == currentUserId)
                 MapSheetMomentCard(
                     moment = moment,
                     place = null,
@@ -179,9 +247,38 @@ internal fun PlaceDetailSheetContent(
                     onSelectPlace = {},
                     onSelectTrip = onSelectTrip,
                     onOpenLightbox = onOpenLightbox,
+                    canModify = canModify,
+                    onEdit = onEditMoment?.let { edit -> { edit(moment) } },
+                    onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
                 )
             }
         }
+    }
+
+    if (confirmDeletePlace && onDeletePlace != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeletePlace = false },
+            title = { Text(text = stringResource(R.string.place_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.place_delete_confirm_body, place.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDeletePlace = false
+                        onDeletePlace(place.id)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.place_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeletePlace = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -199,6 +296,10 @@ internal fun MapTripDetailSheetContent(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isAdmin: Boolean = false,
+    currentUserId: String = "",
+    onEditMoment: ((MomentDTO) -> Unit)? = null,
+    onDeleteMoment: ((String) -> Unit)? = null,
 ) {
     val trip = detail.trip
     LazyColumn(
@@ -363,6 +464,7 @@ internal fun MapTripDetailSheetContent(
             }
         } else {
             items(items = detail.moments, key = { "trip-moment-${it.id}" }) { moment ->
+                val canModify = isAdmin || (currentUserId.isNotEmpty() && moment.authorId == currentUserId)
                 MapSheetMomentCard(
                     moment = moment,
                     place = moment.placeId?.let { indexes.placesById[it] },
@@ -371,6 +473,9 @@ internal fun MapTripDetailSheetContent(
                     onSelectPlace = onSelectPlace,
                     onSelectTrip = {},
                     onOpenLightbox = onOpenLightbox,
+                    canModify = canModify,
+                    onEdit = onEditMoment?.let { edit -> { edit(moment) } },
+                    onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
                 )
             }
         }
@@ -536,7 +641,11 @@ private fun MapSheetMomentCard(
     onSelectPlace: (String) -> Unit,
     onSelectTrip: (String) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
+    canModify: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -581,6 +690,27 @@ private fun MapSheetMomentCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
+                Spacer(Modifier.weight(1f))
+                if (canModify && onEdit != null) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = stringResource(R.string.moment_edit_action),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+                if (canModify && onDelete != null) {
+                    IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(26.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteOutline,
+                            contentDescription = stringResource(R.string.moment_delete_action),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
             }
 
             if (moment.media.isNotEmpty()) {
@@ -690,5 +820,31 @@ private fun MapSheetMomentCard(
                 }
             }
         }
+    }
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(text = stringResource(R.string.moment_delete_confirm_title)) },
+            text = { Text(text = stringResource(R.string.moment_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.bill_delete_confirm),
+                        color = OurTripsThemeDefaults.colors.danger,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }

@@ -23,6 +23,18 @@ import cn.yokumi.ourtrips.core.designsystem.placeKindBadgeColor
 
 /** 地点内置类型的图标、多语言文案与徽章底色映射（对齐 iOS `BuiltInPlaceKind`）。 */
 internal object PlaceKindUi {
+    val builtIn: List<String> = listOf(
+        "spot",
+        "restaurant",
+        "cafe",
+        "hotel",
+        "station",
+        "airport",
+        "park",
+        "museum",
+        "shop",
+        "city",
+    )
 
     fun iconFor(rawKind: String): ImageVector = when (rawKind) {
         "spot" -> Icons.Filled.CameraAlt
