@@ -53,12 +53,6 @@ class OurTripsRootTest {
             onLogout = {},
             onRetrySpace = {},
             onSwitchSpace = {},
-            invite = null,
-            invitePreview = InvitePreviewUiState(),
-            existingSpace = null,
-            onDismissInvite = {},
-            onAcceptInvite = {},
-            onEnterExistingSpace = {},
             mapTab = MapTabBindings(),
         )
     }

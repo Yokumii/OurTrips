@@ -8,7 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,8 +31,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
@@ -79,7 +74,6 @@ import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.core.ui.tripColorHex
-import java.util.TimeZone
 
 private enum class TripDateField { START, END }
 
@@ -152,87 +146,57 @@ internal fun TripEditorSheetContent(
             .imePadding()
             .testTag("tripEditor.sheet"),
     ) {
-        // 顶栏：取消 / 标题 / 保存
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            TextButton(onClick = actions.onDismiss, enabled = !state.isSaving) {
-                Text(
-                    text = stringResource(R.string.common_cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = stringResource(
-                    if (state.isEditing) R.string.trip_editor_title_edit else R.string.trip_editor_title_new,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                onClick = {
-                    val trimmedTitle = title.trim()
-                    if (trimmedTitle.isEmpty()) return@TextButton
-                    if (endDate < startDate) {
-                        localError = dateRangeErrorMsg
-                        return@TextButton
-                    }
-                    val normalizedLegs = straightLegs.map(::normalizeStraightLeg)
-                    if (normalizedLegs.any { it.from == it.to }) {
-                        localError = samePlaceLegErrorMsg
-                        return@TextButton
-                    }
-                    localError = null
-                    if (editing != null) {
-                        actions.onUpdate(
-                            editing.id,
-                            buildTripUpdateRequest(
-                                existing = editing,
-                                title = trimmedTitle,
-                                startDate = startDate,
-                                endDate = endDate,
-                                description = description.trim(),
-                                colorHex = colorHex,
-                                colorDirty = colorDirty,
-                                straightLegs = normalizedLegs,
-                                waypoints = waypoints,
-                            ),
-                        )
-                    } else {
-                        actions.onCreate(
-                            CreateTripRequest(
-                                title = trimmedTitle,
-                                startDate = startDate,
-                                endDate = endDate,
-                                description = description.trim(),
-                                color = colorHex,
-                                straightLegs = normalizedLegs,
-                                waypoints = waypoints,
-                            ),
-                        )
-                    }
-                },
-                enabled = !state.isSaving && title.trim().isNotEmpty(),
-                modifier = Modifier.testTag("tripEditor.saveButton"),
-            ) {
-                Text(
-                    text = if (state.isSaving) {
-                        stringResource(R.string.space_settings_saving)
-                    } else {
-                        stringResource(R.string.bill_editor_save)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        EditorSheetTopBar(
+            title = stringResource(
+                if (state.isEditing) R.string.trip_editor_title_edit else R.string.trip_editor_title_new,
+            ),
+            isSaving = state.isSaving,
+            saveEnabled = !state.isSaving && title.trim().isNotEmpty(),
+            onDismiss = actions.onDismiss,
+            onSave = {
+                val trimmedTitle = title.trim()
+                if (trimmedTitle.isEmpty()) return@EditorSheetTopBar
+                if (endDate < startDate) {
+                    localError = dateRangeErrorMsg
+                    return@EditorSheetTopBar
+                }
+                val normalizedLegs = straightLegs.map(::normalizeStraightLeg)
+                if (normalizedLegs.any { it.from == it.to }) {
+                    localError = samePlaceLegErrorMsg
+                    return@EditorSheetTopBar
+                }
+                localError = null
+                if (editing != null) {
+                    actions.onUpdate(
+                        editing.id,
+                        buildTripUpdateRequest(
+                            existing = editing,
+                            title = trimmedTitle,
+                            startDate = startDate,
+                            endDate = endDate,
+                            description = description.trim(),
+                            colorHex = colorHex,
+                            colorDirty = colorDirty,
+                            straightLegs = normalizedLegs,
+                            waypoints = waypoints,
+                        ),
+                    )
+                } else {
+                    actions.onCreate(
+                        CreateTripRequest(
+                            title = trimmedTitle,
+                            startDate = startDate,
+                            endDate = endDate,
+                            description = description.trim(),
+                            color = colorHex,
+                            straightLegs = normalizedLegs,
+                            waypoints = waypoints,
+                        ),
+                    )
+                }
+            },
+            saveButtonTag = "tripEditor.saveButton",
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),
@@ -241,25 +205,13 @@ internal fun TripEditorSheetContent(
         ) {
             if (displayError != null) {
                 item(key = "trip-error") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = displayError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.danger,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
+                    EditorErrorBanner(message = displayError)
                 }
             }
 
             // 1. 基本信息
             item(key = "trip-basic") {
-                TripSectionCard(title = stringResource(R.string.trip_editor_section_basic)) {
+                EditorSectionCard(title = stringResource(R.string.trip_editor_section_basic)) {
                     EditorialLabeledTextField(
                         label = stringResource(R.string.trip_editor_name_label),
                         value = title,
@@ -299,7 +251,7 @@ internal fun TripEditorSheetContent(
 
             // 2. 路线主题色
             item(key = "trip-color") {
-                TripSectionCard(title = stringResource(R.string.trip_editor_section_color)) {
+                EditorSectionCard(title = stringResource(R.string.trip_editor_section_color)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -340,7 +292,7 @@ internal fun TripEditorSheetContent(
             // 3. 途经站点顺序（可选）
             if (places.isNotEmpty()) {
                 item(key = "trip-waypoints") {
-                    TripSectionCard(title = stringResource(R.string.trip_editor_section_waypoints)) {
+                    EditorSectionCard(title = stringResource(R.string.trip_editor_section_waypoints)) {
                         if (waypoints.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.trip_editor_waypoints_hint),
@@ -460,7 +412,7 @@ internal fun TripEditorSheetContent(
             // 4. 特殊交通段（飞机 / 铁路 / 轮渡）
             if (places.size >= 2) {
                 item(key = "trip-legs") {
-                    TripSectionCard(title = stringResource(R.string.trip_editor_section_legs)) {
+                    EditorSectionCard(title = stringResource(R.string.trip_editor_section_legs)) {
                         straightLegs.forEachIndexed { index, leg ->
                             if (index > 0) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -549,37 +501,19 @@ internal fun TripEditorSheetContent(
 
     pickingDateField?.let { field ->
         val currentKey = if (field == TripDateField.START) startDate else endDate
-        val initialMillis = DateText.parseDateKeyEpochDay(currentKey)?.times(86_400_000L)
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { pickingDateField = null },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val picked = DateText.todayKey(timeZone = TimeZone.getTimeZone("GMT"), nowMillis = millis)
-                            if (field == TripDateField.START) {
-                                startDate = picked
-                                if (endDate < picked) endDate = picked
-                            } else {
-                                endDate = picked
-                            }
-                            localError = null
-                        }
-                        pickingDateField = null
-                    },
-                ) {
-                    Text(text = stringResource(R.string.map_settings_done))
+        EditorDatePickerDialog(
+            initialDateKey = currentKey,
+            onDismiss = { pickingDateField = null },
+            onConfirm = { picked ->
+                if (field == TripDateField.START) {
+                    startDate = picked
+                    if (endDate < picked) endDate = picked
+                } else {
+                    endDate = picked
                 }
+                localError = null
             },
-            dismissButton = {
-                TextButton(onClick = { pickingDateField = null }) {
-                    Text(text = stringResource(R.string.common_cancel))
-                }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        )
     }
 
     if (confirmDelete && editing != null) {
@@ -595,7 +529,7 @@ internal fun TripEditorSheetContent(
                     },
                 ) {
                     Text(
-                        text = stringResource(R.string.bill_delete_confirm),
+                        text = stringResource(R.string.common_delete),
                         color = colors.danger,
                     )
                 }
@@ -606,31 +540,6 @@ internal fun TripEditorSheetContent(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun TripSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(14.dp),
-                content = content,
-            )
-        }
     }
 }
 

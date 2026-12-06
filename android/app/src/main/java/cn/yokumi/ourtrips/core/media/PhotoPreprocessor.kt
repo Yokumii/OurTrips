@@ -22,6 +22,24 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+
+/**
+ * 可注入的照片预处理接口：将 Android [Context] / [ContentResolver] 访问隔离在媒体层，
+ * 避免 ViewModel 直接依赖 Android Framework，同时便于 JVM 单元测试注入替身。
+ */
+fun interface PhotoUploadPreparer {
+    suspend fun prepare(uri: Uri): PreparedPhoto
+}
+
+/** 基于 [PhotoPreprocessor] 的默认实现，在 IO 调度器上执行流式降采样与脱敏编码。 */
+class AndroidPhotoUploadPreparer(private val appContext: Context, private val ioDispatcher: CoroutineDispatcher) :
+    PhotoUploadPreparer {
+    override suspend fun prepare(uri: Uri): PreparedPhoto = withContext(ioDispatcher) {
+        PhotoPreprocessor.prepareFromUri(appContext, uri)
+    }
+}
 
 /**
  * 上传前本地预处理产物：

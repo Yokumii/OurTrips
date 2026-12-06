@@ -42,6 +42,8 @@ import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * 应用根界面：收集会话与空间状态，推导当前阶段并同步到根导航图，全局提示转成 Snackbar。
@@ -95,93 +97,110 @@ internal fun OurTripsRoot(
         val shellViewModel: AppShellViewModel = hiltViewModel()
         val mapViewModel: MapViewModel = hiltViewModel()
         val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
+        val spaceSettingsState by shellViewModel.spaceSettings.state.collectAsStateWithLifecycle()
+        val isSeedingDemo by shellViewModel.spaceSettings.isSeedingDemo.collectAsStateWithLifecycle()
+        val billEditorState by shellViewModel.tripsAndBills.billEditor.collectAsStateWithLifecycle()
+        val tripEditorState by shellViewModel.tripsAndBills.tripEditor.collectAsStateWithLifecycle()
+        val isSyncingRoutes by shellViewModel.tripsAndBills.isSyncingRoutes.collectAsStateWithLifecycle()
+        val isPickingCoordinate by remember(shellViewModel) {
+            shellViewModel.moments.draft
+                .map { it?.isSuspendedForMapPick == true }
+                .distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = false)
+
         val existingSpace = shellState.invitePreview.preview?.let { preview ->
             shellViewModel.existingSpaceFor(preview)
         }
         val mapTab = assembleMapBindings(mapViewModel)
         val spaceSettingsActions = remember(shellViewModel, onLogout) {
             SpaceSettingsActions(
-                onSelectTab = shellViewModel::selectSpaceSettingsTab,
-                onSaveGeneral = shellViewModel::saveSpaceSettings,
-                onCreateInvite = shellViewModel::createInvite,
-                onRevokeInvite = shellViewModel::revokeInvite,
-                onRemoveMember = shellViewModel::removeMember,
-                onCreateOrganization = shellViewModel::createOrganization,
-                onJoinByCode = shellViewModel::joinOrganizationByCode,
-                onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = true) },
-                onShowFeedback = shellViewModel::showSpaceSettingsFeedback,
+                onSelectTab = shellViewModel.spaceSettings::selectTab,
+                onSaveGeneral = shellViewModel.spaceSettings::saveGeneral,
+                onCreateInvite = shellViewModel.spaceSettings::createInvite,
+                onRevokeInvite = shellViewModel.spaceSettings::revokeInvite,
+                onRemoveMember = shellViewModel.spaceSettings::removeMember,
+                onCreateOrganization = shellViewModel.spaceSettings::createOrganization,
+                onJoinByCode = shellViewModel.spaceSettings::joinOrganizationByCode,
+                onSeedDemo = { shellViewModel.spaceSettings.seedDemo(dismissSettingsOnSuccess = true) },
+                onShowFeedback = shellViewModel.spaceSettings::showFeedback,
                 onLogout = {
-                    shellViewModel.dismissSpaceSettings()
+                    shellViewModel.spaceSettings.dismiss()
                     onLogout()
                 },
-                onDismiss = shellViewModel::dismissSpaceSettings,
+                onDismiss = shellViewModel.spaceSettings::dismiss,
             )
         }
-        val appContext = LocalContext.current.applicationContext
         val billEditorActions = remember(shellViewModel) {
             BillEditorActions(
-                onSave = shellViewModel::saveBill,
-                onDismiss = shellViewModel::dismissBillEditor,
+                onSave = shellViewModel.tripsAndBills::saveBill,
+                onDismiss = shellViewModel.tripsAndBills::dismissBillEditor,
             )
         }
-        val momentEditorActions = remember(shellViewModel, appContext) {
+        val momentEditorActions = remember(shellViewModel) {
             MomentEditorActions(
-                onUpdate = shellViewModel::updateMomentDraft,
-                onPickPhotos = { uris -> shellViewModel.uploadMomentPhotos(appContext, uris) },
-                onRemoveMedia = shellViewModel::removeMomentMedia,
-                onStartMapPick = shellViewModel::startMapCoordinatePick,
-                onSave = shellViewModel::saveMoment,
-                onDismiss = shellViewModel::dismissMomentEditor,
+                onUpdate = shellViewModel.moments::updateDraft,
+                onPickPhotos = shellViewModel.moments::uploadPhotos,
+                onRemoveMedia = shellViewModel.moments::removeMedia,
+                onStartMapPick = shellViewModel.moments::startMapCoordinatePick,
+                onSave = shellViewModel.moments::save,
+                onDismiss = shellViewModel.moments::dismiss,
             )
         }
         val tripEditorActions = remember(shellViewModel) {
             TripEditorActions(
-                onCreate = shellViewModel::createTrip,
-                onUpdate = shellViewModel::updateTrip,
-                onDelete = shellViewModel::deleteTrip,
-                onDismiss = shellViewModel::dismissTripEditor,
+                onCreate = shellViewModel.tripsAndBills::createTrip,
+                onUpdate = shellViewModel.tripsAndBills::updateTrip,
+                onDelete = shellViewModel.tripsAndBills::deleteTrip,
+                onDismiss = shellViewModel.tripsAndBills::dismissTripEditor,
             )
         }
-        MainShell(
-            session = sessionState,
-            space = spaceState,
-            onLogout = onLogout,
-            onRetrySpace = onRetrySpace,
-            onSwitchSpace = onSwitchSpace,
+        val modals = ShellModalBindings(
             invite = shellState.invite,
             invitePreview = shellState.invitePreview,
             existingSpace = existingSpace,
             onDismissInvite = shellViewModel::dismissInvite,
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
-            mapTab = mapTab,
             lightbox = shellState.lightbox,
-            onOpenLightbox = shellViewModel::openLightbox,
             onDismissLightbox = shellViewModel::dismissLightbox,
-            spaceSettings = shellState.spaceSettings,
+            spaceSettings = spaceSettingsState,
             spaceSettingsActions = spaceSettingsActions,
-            onOpenSpaceSettings = shellViewModel::openSpaceSettings,
-            billEditor = shellState.billEditor,
+            billEditor = billEditorState,
             billEditorActions = billEditorActions,
-            onOpenBillEditor = { tripId -> shellViewModel.openBillEditor(defaultTripId = tripId) },
-            onDeleteBill = shellViewModel::deleteBill,
-            momentDraft = shellState.momentDraft,
+            momentDraftFlow = shellViewModel.moments.draft,
             momentEditorActions = momentEditorActions,
-            onOpenNewMoment = { placeId -> shellViewModel.openNewMoment(defaultPlaceId = placeId) },
-            onEditMoment = shellViewModel::openEditMoment,
-            onDeleteMoment = shellViewModel::deleteMoment,
-            onDeletePlace = shellViewModel::deletePlace,
-            onPickCoordinate = { latLng ->
-                shellViewModel.finishMapCoordinatePick(latLng.latitude, latLng.longitude)
-            },
-            onCancelPickCoordinate = shellViewModel::cancelMapCoordinatePick,
-            tripEditor = shellState.tripEditor,
+            tripEditor = tripEditorState,
             tripEditorActions = tripEditorActions,
-            onOpenTripEditor = shellViewModel::openTripEditor,
-            isSyncingRoutes = shellState.isSyncingRoutes,
-            onSyncRoutes = shellViewModel::syncRoutes,
-            isSeedingDemo = shellState.isSeedingDemo,
-            onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = false) },
+        )
+        val contentActions = ShellContentActions(
+            onOpenLightbox = shellViewModel::openLightbox,
+            onOpenSpaceSettings = shellViewModel.spaceSettings::open,
+            onOpenBillEditor = { tripId -> shellViewModel.tripsAndBills.openBillEditor(defaultTripId = tripId) },
+            onDeleteBill = shellViewModel.tripsAndBills::deleteBill,
+            onOpenNewMoment = { placeId -> shellViewModel.moments.openNew(defaultPlaceId = placeId) },
+            onEditMoment = shellViewModel.moments::openEdit,
+            onDeleteMoment = shellViewModel.moments::deleteMoment,
+            onDeletePlace = shellViewModel.moments::deletePlace,
+            onPickCoordinate = { latLng ->
+                shellViewModel.moments.finishMapCoordinatePick(latLng.latitude, latLng.longitude)
+            },
+            onCancelPickCoordinate = shellViewModel.moments::cancelMapCoordinatePick,
+            onOpenTripEditor = shellViewModel.tripsAndBills::openTripEditor,
+            isSyncingRoutes = isSyncingRoutes,
+            onSyncRoutes = shellViewModel.tripsAndBills::syncRoutes,
+            isSeedingDemo = isSeedingDemo,
+            onSeedDemo = { shellViewModel.spaceSettings.seedDemo(dismissSettingsOnSuccess = false) },
+        )
+        MainShell(
+            session = sessionState,
+            space = spaceState,
+            onLogout = onLogout,
+            onRetrySpace = onRetrySpace,
+            onSwitchSpace = onSwitchSpace,
+            mapTab = mapTab,
+            modals = modals,
+            actions = contentActions,
+            isPickingCoordinate = isPickingCoordinate,
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
                 val reviewViewModel: ReviewViewModel = hiltViewModel()
                 val reviewTab = assembleReviewBindings(reviewViewModel)

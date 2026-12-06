@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,7 +141,7 @@ internal fun SpaceSettingsSheetContent(
             )
             TextButton(onClick = actions.onDismiss) {
                 Text(
-                    text = stringResource(R.string.map_settings_done),
+                    text = stringResource(R.string.common_done),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -170,37 +169,13 @@ internal fun SpaceSettingsSheetContent(
         ) {
             if (displayError != null) {
                 item(key = "settings-error") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = displayError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.danger,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
+                    EditorErrorBanner(message = displayError)
                 }
             }
 
             state.feedback?.let { msg ->
                 item(key = "settings-feedback") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.goodFill.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, colors.good.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = msg.resolve(context),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.good,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
+                    EditorFeedbackBanner(message = msg.resolve(context))
                 }
             }
 
@@ -208,7 +183,7 @@ internal fun SpaceSettingsSheetContent(
                 SpaceSettingsTab.GENERAL -> {
                     if (currentSpace != null) {
                         item(key = "general-space") {
-                            SettingsSectionCard(
+                            EditorSectionCard(
                                 title = stringResource(R.string.space_settings_current_section, currentSpace.name),
                             ) {
                                 if (currentSpace.isAdmin) {
@@ -288,7 +263,7 @@ internal fun SpaceSettingsSheetContent(
                         }
 
                         item(key = "general-demo") {
-                            SettingsSectionCard(title = stringResource(R.string.space_settings_demo_section)) {
+                            EditorSectionCard(title = stringResource(R.string.space_settings_demo_section)) {
                                 EditorialSecondaryButton(
                                     onClick = actions.onSeedDemo,
                                     enabled = !state.isSeedingDemo,
@@ -329,7 +304,7 @@ internal fun SpaceSettingsSheetContent(
                 SpaceSettingsTab.MEMBERS -> {
                     if (members.isNotEmpty()) {
                         item(key = "members-list") {
-                            SettingsSectionCard(
+                            EditorSectionCard(
                                 title = stringResource(R.string.space_settings_members_section, members.size),
                             ) {
                                 members.forEachIndexed { index, member ->
@@ -350,7 +325,7 @@ internal fun SpaceSettingsSheetContent(
 
                     if (currentSpace != null && !currentSpace.isOrganization) {
                         item(key = "personal-hint") {
-                            SettingsSectionCard(title = stringResource(R.string.space_settings_type_personal)) {
+                            EditorSectionCard(title = stringResource(R.string.space_settings_type_personal)) {
                                 Text(
                                     text = stringResource(R.string.space_settings_personal_hint),
                                     style = MaterialTheme.typography.bodySmall,
@@ -377,7 +352,7 @@ internal fun SpaceSettingsSheetContent(
                         }
                     } else if (currentSpace != null && currentSpace.isAdmin) {
                         item(key = "org-invites") {
-                            SettingsSectionCard(title = stringResource(R.string.space_settings_invites_section)) {
+                            EditorSectionCard(title = stringResource(R.string.space_settings_invites_section)) {
                                 EditorialSegmentedControl(
                                     options = listOf(
                                         "member" to stringResource(R.string.invite_role_member),
@@ -497,7 +472,7 @@ internal fun SpaceSettingsSheetContent(
 
                 SpaceSettingsTab.ORGS -> {
                     item(key = "orgs-create") {
-                        SettingsSectionCard(title = stringResource(R.string.space_settings_create_org_section)) {
+                        EditorSectionCard(title = stringResource(R.string.space_settings_create_org_section)) {
                             EditorialLabeledTextField(
                                 label = stringResource(R.string.space_settings_org_name_label),
                                 value = newOrgName,
@@ -533,7 +508,7 @@ internal fun SpaceSettingsSheetContent(
                     }
 
                     item(key = "orgs-join") {
-                        SettingsSectionCard(title = stringResource(R.string.space_settings_join_org_section)) {
+                        EditorSectionCard(title = stringResource(R.string.space_settings_join_org_section)) {
                             EditorialLabeledTextField(
                                 label = stringResource(R.string.space_settings_join_code_label),
                                 value = joinCode,
@@ -566,7 +541,7 @@ internal fun SpaceSettingsSheetContent(
                     }
 
                     item(key = "orgs-account") {
-                        SettingsSectionCard(title = stringResource(R.string.space_settings_account_section)) {
+                        EditorSectionCard(title = stringResource(R.string.space_settings_account_section)) {
                             currentUser?.let { user ->
                                 SettingsKeyValueRow(
                                     label = stringResource(R.string.space_settings_current_account),
@@ -632,31 +607,6 @@ internal fun SpaceSettingsSheetContent(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun SettingsSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(14.dp),
-                content = content,
-            )
-        }
     }
 }
 

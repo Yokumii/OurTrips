@@ -302,6 +302,10 @@
 
     <!-- 空间设置与协作 -->
     <string name="common_cancel">取消</string>
+    <string name="common_save">保存</string>
+    <string name="common_saving">保存中…</string>
+    <string name="common_done">完成</string>
+    <string name="common_delete">删除</string>
     <string name="invite_role_owner">创建者</string>
     <string name="invite_role_admin">管理员</string>
     <string name="invite_role_member">普通成员</string>

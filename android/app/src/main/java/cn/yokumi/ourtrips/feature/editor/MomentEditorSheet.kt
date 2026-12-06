@@ -9,7 +9,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,22 +36,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +61,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
@@ -80,7 +69,6 @@ import cn.yokumi.ourtrips.core.designsystem.EditorialLabeledTextField
 import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSegmentedControl
 import cn.yokumi.ourtrips.core.designsystem.EditorialSwitch
-import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.CostKind
 import cn.yokumi.ourtrips.core.model.CostVerdict
@@ -90,16 +78,13 @@ import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.core.ui.PlaceKindUi
 import java.util.Locale
-import java.util.TimeZone
 
-private val MOMENT_CURRENCIES = listOf("CNY", "USD", "JPY", "EUR", "HKD", "GBP", "KRW")
 private const val MAX_PHOTO_PICK_COUNT = 9
 
 /**
  * 记一笔（新建 / 编辑时刻）底部抽屉（对齐 iOS `MomentEditorSheet`）：
  * 支持多图选择与 EXIF 自动回填时间/GPS、新建地点与地图十字准星选点、关联旅程与美食/花费评价。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MomentEditorSheetContent(
     state: MomentDraftUiState,
@@ -109,12 +94,10 @@ internal fun MomentEditorSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val colors = OurTripsThemeDefaults.colors
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var placeMenuExpanded by remember { mutableStateOf(false) }
-    var tripMenuExpanded by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = MAX_PHOTO_PICK_COUNT),
@@ -125,10 +108,10 @@ internal fun MomentEditorSheetContent(
     }
 
     val currencies = remember(state.costCurrency) {
-        if (state.costCurrency in MOMENT_CURRENCIES) {
-            MOMENT_CURRENCIES
+        if (state.costCurrency in EDITOR_CURRENCIES) {
+            EDITOR_CURRENCIES
         } else {
-            listOf(state.costCurrency) + MOMENT_CURRENCIES
+            listOf(state.costCurrency) + EDITOR_CURRENCIES
         }
     }
 
@@ -139,46 +122,16 @@ internal fun MomentEditorSheetContent(
             .imePadding()
             .testTag("momentEditor.sheet"),
     ) {
-        // 顶栏：取消 / 标题 / 保存
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            TextButton(onClick = actions.onDismiss, enabled = !state.isSaving) {
-                Text(
-                    text = stringResource(R.string.common_cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = stringResource(
-                    if (state.isEditing) R.string.moment_editor_title_edit else R.string.moment_editor_title_new,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                onClick = actions.onSave,
-                enabled = !state.isSaving && !state.isUploading,
-                modifier = Modifier.testTag("momentEditor.saveButton"),
-            ) {
-                Text(
-                    text = if (state.isSaving) {
-                        stringResource(R.string.space_settings_saving)
-                    } else {
-                        stringResource(R.string.bill_editor_save)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        EditorSheetTopBar(
+            title = stringResource(
+                if (state.isEditing) R.string.moment_editor_title_edit else R.string.moment_editor_title_new,
+            ),
+            isSaving = state.isSaving,
+            saveEnabled = !state.isSaving && !state.isUploading,
+            onDismiss = actions.onDismiss,
+            onSave = actions.onSave,
+            saveButtonTag = "momentEditor.saveButton",
+        )
 
         LazyColumn(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),
@@ -187,19 +140,7 @@ internal fun MomentEditorSheetContent(
         ) {
             state.error?.let { err ->
                 item(key = "moment-error") {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = err.resolve(context),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.danger,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
+                    EditorErrorBanner(message = err.resolve(context))
                 }
             }
 
@@ -233,7 +174,7 @@ internal fun MomentEditorSheetContent(
 
             // 1. 照片上传区
             item(key = "moment-photos") {
-                MomentSectionCard(title = stringResource(R.string.moment_editor_section_photos)) {
+                EditorSectionCard(title = stringResource(R.string.moment_editor_section_photos)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -316,7 +257,7 @@ internal fun MomentEditorSheetContent(
 
             // 2. 记录内容与时间
             item(key = "moment-content") {
-                MomentSectionCard(title = stringResource(R.string.moment_editor_section_content)) {
+                EditorSectionCard(title = stringResource(R.string.moment_editor_section_content)) {
                     EditorialSegmentedControl(
                         options = listOf(
                             MomentKind.MOMENT to stringResource(R.string.moment_editor_kind_moment),
@@ -429,7 +370,7 @@ internal fun MomentEditorSheetContent(
 
             // 3. 地点与旅程关联
             item(key = "moment-place-trip") {
-                MomentSectionCard(title = stringResource(R.string.moment_editor_section_location)) {
+                EditorSectionCard(title = stringResource(R.string.moment_editor_section_location)) {
                     EditorialSegmentedControl(
                         options = listOf(
                             false to stringResource(R.string.moment_editor_place_existing),
@@ -624,85 +565,17 @@ internal fun MomentEditorSheetContent(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    val selectedTripTitle = trips.firstOrNull { it.id == state.tripId }?.title
-                        ?: stringResource(R.string.bill_editor_trip_auto)
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            shape = RoundedCornerShape(11.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(11.dp))
-                                .clickable(role = Role.Button) { tripMenuExpanded = true },
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Route,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.bill_editor_trip_label),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    text = selectedTripTitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Icon(
-                                    imageVector = Icons.Filled.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-
-                        EditorialDropdownMenu(
-                            expanded = tripMenuExpanded,
-                            onDismissRequest = { tripMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(text = stringResource(R.string.bill_editor_trip_auto)) },
-                                onClick = {
-                                    actions.onUpdate { it.copy(tripId = "") }
-                                    tripMenuExpanded = false
-                                },
-                            )
-                            for (trip in trips) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = trip.title,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                    onClick = {
-                                        actions.onUpdate { it.copy(tripId = trip.id) }
-                                        tripMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    EditorTripPickerField(
+                        trips = trips,
+                        selectedTripId = state.tripId,
+                        onSelectTripId = { tripId -> actions.onUpdate { it.copy(tripId = tripId) } },
+                    )
                 }
             }
 
             // 4. 花费与美食评价
             item(key = "moment-cost") {
-                MomentSectionCard(title = stringResource(R.string.moment_editor_section_cost)) {
+                EditorSectionCard(title = stringResource(R.string.moment_editor_section_cost)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
@@ -787,39 +660,11 @@ internal fun MomentEditorSheetContent(
                             enabled = !state.isSaving,
                         )
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                        ) {
-                            for (code in currencies) {
-                                val selected = state.costCurrency == code
-                                Surface(
-                                    onClick = { actions.onUpdate { it.copy(costCurrency = code) } },
-                                    shape = CircleShape,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                ) {
-                                    Text(
-                                        text = code,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
-                        }
+                        EditorCurrencyChipRow(
+                            currencies = currencies,
+                            selectedCurrency = state.costCurrency,
+                            onSelect = { code -> actions.onUpdate { it.copy(costCurrency = code) } },
+                        )
 
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -855,89 +700,29 @@ internal fun MomentEditorSheetContent(
     }
 
     if (showDatePicker) {
-        val initialMillis = DateText.parseDateKeyEpochDay(state.dateKey)?.times(86_400_000L)
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val picked = DateText.todayKey(timeZone = TimeZone.getTimeZone("GMT"), nowMillis = millis)
-                            actions.onUpdate { it.copy(dateKey = picked, occurredAtModified = true) }
-                        }
-                        showDatePicker = false
-                    },
-                ) {
-                    Text(text = stringResource(R.string.map_settings_done))
-                }
+        EditorDatePickerDialog(
+            initialDateKey = state.dateKey,
+            onDismiss = { showDatePicker = false },
+            onConfirm = { picked ->
+                actions.onUpdate { it.copy(dateKey = picked, occurredAtModified = true) }
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(text = stringResource(R.string.common_cancel))
-                }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        )
     }
 
     if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(
+        EditorTimePickerDialog(
             initialHour = state.hour,
             initialMinute = state.minute,
-            is24Hour = true,
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text(text = stringResource(R.string.bill_editor_time_title)) },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        actions.onUpdate {
-                            it.copy(
-                                hour = timePickerState.hour,
-                                minute = timePickerState.minute,
-                                occurredAtModified = true,
-                            )
-                        }
-                        showTimePicker = false
-                    },
-                ) {
-                    Text(text = stringResource(R.string.map_settings_done))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(text = stringResource(R.string.common_cancel))
+            onDismiss = { showTimePicker = false },
+            onConfirm = { pickedHour, pickedMinute ->
+                actions.onUpdate {
+                    it.copy(
+                        hour = pickedHour,
+                        minute = pickedMinute,
+                        occurredAtModified = true,
+                    )
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun MomentSectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(14.dp),
-                content = content,
-            )
-        }
     }
 }

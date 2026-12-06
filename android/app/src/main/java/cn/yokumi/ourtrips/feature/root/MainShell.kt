@@ -68,29 +68,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navigation
 import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.R
-import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
-import cn.yokumi.ourtrips.core.geo.LatLng
-import cn.yokumi.ourtrips.core.model.MediaDTO
-import cn.yokumi.ourtrips.core.model.MomentDTO
-import cn.yokumi.ourtrips.core.model.SpaceDTO
-import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.calendar.CalendarFocusRequest
 import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
-import cn.yokumi.ourtrips.feature.editor.BillEditorActions
-import cn.yokumi.ourtrips.feature.editor.BillEditorUiState
-import cn.yokumi.ourtrips.feature.editor.MomentDraftUiState
-import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
-import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
-import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
-import cn.yokumi.ourtrips.feature.editor.TripEditorActions
-import cn.yokumi.ourtrips.feature.editor.TripEditorUiState
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
@@ -151,39 +137,11 @@ internal fun MainShell(
     onLogout: () -> Unit,
     onRetrySpace: () -> Unit,
     onSwitchSpace: (String) -> Unit,
-    invite: PendingInviteLink?,
-    invitePreview: InvitePreviewUiState,
-    existingSpace: SpaceDTO?,
-    onDismissInvite: () -> Unit,
-    onAcceptInvite: () -> Unit,
-    onEnterExistingSpace: (SpaceDTO) -> Unit,
     mapTab: MapTabBindings,
     modifier: Modifier = Modifier,
-    lightbox: LightboxUiState? = null,
-    onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
-    onDismissLightbox: () -> Unit = {},
-    spaceSettings: SpaceSettingsUiState? = null,
-    spaceSettingsActions: SpaceSettingsActions = SpaceSettingsActions(),
-    onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
-    billEditor: BillEditorUiState? = null,
-    billEditorActions: BillEditorActions = BillEditorActions(),
-    onOpenBillEditor: ((defaultTripId: String?) -> Unit)? = null,
-    onDeleteBill: ((String) -> Unit)? = null,
-    momentDraft: MomentDraftUiState? = null,
-    momentEditorActions: MomentEditorActions = MomentEditorActions(),
-    onOpenNewMoment: ((defaultPlaceId: String?) -> Unit)? = null,
-    onEditMoment: ((MomentDTO) -> Unit)? = null,
-    onDeleteMoment: ((String) -> Unit)? = null,
-    onDeletePlace: ((String) -> Unit)? = null,
-    onPickCoordinate: ((LatLng) -> Unit)? = null,
-    onCancelPickCoordinate: (() -> Unit)? = null,
-    tripEditor: TripEditorUiState? = null,
-    tripEditorActions: TripEditorActions = TripEditorActions(),
-    onOpenTripEditor: ((TripDTO?) -> Unit)? = null,
-    isSyncingRoutes: Boolean = false,
-    onSyncRoutes: (() -> Unit)? = null,
-    isSeedingDemo: Boolean = false,
-    onSeedDemo: (() -> Unit)? = null,
+    modals: ShellModalBindings = ShellModalBindings(),
+    actions: ShellContentActions = ShellContentActions(),
+    isPickingCoordinate: Boolean = false,
     reviewTabContent: @Composable (
         space: ActiveSpaceState,
         onOpenTrip: (String) -> Unit,
@@ -216,7 +174,6 @@ internal fun MainShell(
         systemDark
     }
     val floatingChromeDark = if (isMapHome) isMapCanvasDark else systemDark
-    val isPickingCoordinate = momentDraft?.isSuspendedForMapPick == true
 
     LaunchedEffect(isPickingCoordinate) {
         if (isPickingCoordinate) {
@@ -251,9 +208,9 @@ internal fun MainShell(
                     space = space,
                     onSwitchSpace = onSwitchSpace,
                     onLogout = onLogout,
-                    onOpenTripEditor = onOpenTripEditor?.let { open -> { open(null) } },
-                    onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
-                    onOpenSpaceSettings = onOpenSpaceSettings,
+                    onOpenTripEditor = actions.onOpenTripEditor?.let { open -> { open(null) } },
+                    onOpenBillEditor = actions.onOpenBillEditor?.let { open -> { open(null) } },
+                    onOpenSpaceSettings = actions.onOpenSpaceSettings,
                 )
             }
 
@@ -273,17 +230,17 @@ internal fun MainShell(
                                 bindings = mapTab,
                                 onRetry = onRetrySpace,
                                 onOpenTripDetail = { tripId -> navController.navigate(MapTripDetailRoute(tripId)) },
-                                onOpenLightbox = onOpenLightbox,
-                                isSeedingDemo = isSeedingDemo,
-                                onSeedDemo = onSeedDemo,
+                                onOpenLightbox = actions.onOpenLightbox,
+                                isSeedingDemo = actions.isSeedingDemo,
+                                onSeedDemo = actions.onSeedDemo,
                                 isPickingCoordinate = isPickingCoordinate,
-                                onPickCoordinate = onPickCoordinate,
-                                onCancelPickCoordinate = onCancelPickCoordinate,
+                                onPickCoordinate = actions.onPickCoordinate,
+                                onCancelPickCoordinate = actions.onCancelPickCoordinate,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onAddMomentAtPlace = onOpenNewMoment,
-                                onDeletePlace = onDeletePlace,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
+                                onAddMomentAtPlace = actions.onOpenNewMoment,
+                                onDeletePlace = actions.onDeletePlace,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
                             )
                         }
                         composable<MapTripDetailRoute> { entry ->
@@ -297,13 +254,13 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
-                                onOpenLightbox = onOpenLightbox,
+                                onOpenLightbox = actions.onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = onOpenBillEditor,
-                                onDeleteBill = onDeleteBill,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
-                                onEditTrip = onOpenTripEditor,
+                                onAddBill = actions.onOpenBillEditor,
+                                onDeleteBill = actions.onDeleteBill,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
+                                onEditTrip = actions.onOpenTripEditor,
                             )
                         }
                     }
@@ -314,9 +271,9 @@ internal fun MainShell(
                                 indexes = indexes,
                                 onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
                                 onRefresh = onRetrySpace,
-                                onCreateTrip = onOpenTripEditor?.let { open -> { open(null) } },
-                                isSyncingRoutes = isSyncingRoutes,
-                                onSyncRoutes = onSyncRoutes,
+                                onCreateTrip = actions.onOpenTripEditor?.let { open -> { open(null) } },
+                                isSyncingRoutes = actions.isSyncingRoutes,
+                                onSyncRoutes = actions.onSyncRoutes,
                             )
                         }
                         composable<TripDetailRoute> { entry ->
@@ -330,13 +287,13 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
-                                onOpenLightbox = onOpenLightbox,
+                                onOpenLightbox = actions.onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = onOpenBillEditor,
-                                onDeleteBill = onDeleteBill,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
-                                onEditTrip = onOpenTripEditor,
+                                onAddBill = actions.onOpenBillEditor,
+                                onDeleteBill = actions.onDeleteBill,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
+                                onEditTrip = actions.onOpenTripEditor,
                             )
                         }
                     }
@@ -348,11 +305,11 @@ internal fun MainShell(
                                 onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
                                 onRefresh = onRetrySpace,
                                 focusRequest = calendarFocusRequest,
-                                onOpenLightbox = onOpenLightbox,
+                                onOpenLightbox = actions.onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onDeleteBill = onDeleteBill,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
+                                onDeleteBill = actions.onDeleteBill,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
                             )
                         }
                         composable<CalendarTripDetailRoute> { entry ->
@@ -366,13 +323,13 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
-                                onOpenLightbox = onOpenLightbox,
+                                onOpenLightbox = actions.onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = onOpenBillEditor,
-                                onDeleteBill = onDeleteBill,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
-                                onEditTrip = onOpenTripEditor,
+                                onAddBill = actions.onOpenBillEditor,
+                                onDeleteBill = actions.onDeleteBill,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
+                                onEditTrip = actions.onOpenTripEditor,
                             )
                         }
                     }
@@ -396,13 +353,13 @@ internal fun MainShell(
                                         navController.popBackStack()
                                     }
                                 },
-                                onOpenLightbox = onOpenLightbox,
+                                onOpenLightbox = actions.onOpenLightbox,
                                 currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = onOpenBillEditor,
-                                onDeleteBill = onDeleteBill,
-                                onEditMoment = onEditMoment,
-                                onDeleteMoment = onDeleteMoment,
-                                onEditTrip = onOpenTripEditor,
+                                onAddBill = actions.onOpenBillEditor,
+                                onDeleteBill = actions.onDeleteBill,
+                                onEditMoment = actions.onEditMoment,
+                                onDeleteMoment = actions.onDeleteMoment,
+                                onEditTrip = actions.onOpenTripEditor,
                             )
                         }
                     }
@@ -426,12 +383,13 @@ internal fun MainShell(
                         spaces = session.spaces,
                         onSwitchSpace = onSwitchSpace,
                         floating = true,
-                        onOpenSpaceSettings = onOpenSpaceSettings,
+                        onOpenSpaceSettings = actions.onOpenSpaceSettings,
                     )
                     Spacer(Modifier.weight(1f))
-                    if (onOpenNewMoment != null && !isPickingCoordinate) {
+                    val openNewMoment = actions.onOpenNewMoment
+                    if (openNewMoment != null && !isPickingCoordinate) {
                         Surface(
-                            onClick = { onOpenNewMoment(null) },
+                            onClick = { openNewMoment(null) },
                             enabled = space.isActiveSpaceReady,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
@@ -466,9 +424,9 @@ internal fun MainShell(
                             onLogout = onLogout,
                             floating = true,
                             isActiveSpaceReady = space.isActiveSpaceReady,
-                            onOpenTripEditor = onOpenTripEditor?.let { open -> { open(null) } },
-                            onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
-                            onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
+                            onOpenTripEditor = actions.onOpenTripEditor?.let { open -> { open(null) } },
+                            onOpenBillEditor = actions.onOpenBillEditor?.let { open -> { open(null) } },
+                            onOpenSpaceSettings = actions.onOpenSpaceSettings?.let { open ->
                                 { open(SpaceSettingsTab.GENERAL) }
                             },
                         )
@@ -500,28 +458,13 @@ internal fun MainShell(
 
         val currentSpace = space.snapshot?.space ?: session.spaces.firstOrNull { it.slug == space.slug }
         ModalHost(
-            invite = invite,
-            invitePreview = invitePreview,
-            existingSpace = existingSpace,
-            onDismissInvite = onDismissInvite,
-            onAcceptInvite = onAcceptInvite,
-            onEnterExistingSpace = onEnterExistingSpace,
-            lightbox = lightbox,
-            onDismissLightbox = onDismissLightbox,
-            spaceSettings = spaceSettings,
+            bindings = modals,
             currentSpace = currentSpace,
             currentMembers = space.snapshot?.members.orEmpty(),
             currentUser = session.user,
-            spaceSettingsActions = spaceSettingsActions,
-            billEditor = billEditor,
             currentTrips = space.snapshot?.trips.orEmpty(),
-            billEditorActions = billEditorActions,
-            momentDraft = momentDraft,
             currentPlaces = space.snapshot?.places.orEmpty(),
-            momentEditorActions = momentEditorActions,
-            tripEditor = tripEditor,
             availableYears = indexes?.availableYears.orEmpty(),
-            tripEditorActions = tripEditorActions,
         )
     }
 }

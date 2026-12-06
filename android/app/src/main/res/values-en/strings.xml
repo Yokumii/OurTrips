@@ -302,6 +302,10 @@
 
     <!-- Space settings & collaboration -->
     <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_saving">Saving…</string>
+    <string name="common_done">Done</string>
+    <string name="common_delete">Delete</string>
     <string name="invite_role_owner">Owner</string>
     <string name="invite_role_admin">Admin</string>
     <string name="invite_role_member">Member</string>

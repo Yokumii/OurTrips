@@ -2,6 +2,8 @@
 
 package cn.yokumi.ourtrips.feature.root
 
+import cn.yokumi.ourtrips.core.media.PhotoUploadPreparer
+import cn.yokumi.ourtrips.core.media.PreparedPhoto
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.PlaceDTO
@@ -10,9 +12,10 @@ import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.testing.Fixtures
 import cn.yokumi.ourtrips.core.testing.StateTestHarness
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -72,9 +75,9 @@ class AppShellViewModelTest {
                     "mom_1"
                 }
 
-                val viewModel = createViewModel(harness, dispatcher, backgroundScope)
-                viewModel.openNewMoment()
-                viewModel.updateMomentDraft {
+                val viewModel = createViewModel(harness, backgroundScope)
+                viewModel.moments.openNew()
+                viewModel.moments.updateDraft {
                     it.copy(
                         creatingPlace = true,
                         newPlaceName = "西湖断桥",
@@ -85,10 +88,10 @@ class AppShellViewModelTest {
                 }
 
                 // 第一次保存：建点成功，提交时刻失败
-                viewModel.saveMoment()
+                viewModel.moments.save()
                 advanceUntilIdle()
 
-                val failedDraft = viewModel.uiState.value.momentDraft
+                val failedDraft = viewModel.moments.draft.value
                 assertNotNull(failedDraft)
                 assertFalse(failedDraft!!.creatingPlace)
                 assertEquals("plc_created_1", failedDraft.placeId)
@@ -96,10 +99,10 @@ class AppShellViewModelTest {
                 assertEquals(1, createMomentCalls)
 
                 // 第二次重试保存：应复用已建地点，不再重复调用 createPlace
-                viewModel.saveMoment()
+                viewModel.moments.save()
                 advanceUntilIdle()
 
-                assertNull(viewModel.uiState.value.momentDraft)
+                assertNull(viewModel.moments.draft.value)
                 assertEquals(1, createPlaceCalls)
                 assertEquals(2, createMomentCalls)
             }
@@ -127,9 +130,9 @@ class AppShellViewModelTest {
                     listOf(space.copy(name = payload.name ?: space.name))
                 }
 
-                val viewModel = createViewModel(harness, dispatcher, backgroundScope)
-                viewModel.openSpaceSettings()
-                viewModel.saveSpaceSettings(
+                val viewModel = createViewModel(harness, backgroundScope)
+                viewModel.spaceSettings.open()
+                viewModel.spaceSettings.saveGeneral(
                     name = "新空间名",
                     description = "简介",
                     mapboxToken = PatchField.Unchanged,
@@ -165,9 +168,9 @@ class AppShellViewModelTest {
                     gate.await()
                 }
 
-                val viewModel = createViewModel(harness, dispatcher, backgroundScope)
-                viewModel.deleteBill("bill_1")
-                viewModel.deleteBill("bill_1")
+                val viewModel = createViewModel(harness, backgroundScope)
+                viewModel.tripsAndBills.deleteBill("bill_1")
+                viewModel.tripsAndBills.deleteBill("bill_1")
                 advanceUntilIdle()
 
                 assertEquals(1, deleteCalls)
@@ -181,17 +184,60 @@ class AppShellViewModelTest {
         }
     }
 
+    @Test
+    fun cleanupOrphansDeletesUnboundMediaViaApplicationScope() {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            runTest(dispatcher) {
+                val harness = StateTestHarness(this, tempFolder.newFolder(), dispatcher)
+                val space = Fixtures.space("me", "个人空间")
+                harness.sessionStore.saveToken("tok_1", Fixtures.origin)
+                harness.api.onMe = { AuthMeResponse(user = Fixtures.user(), spaces = listOf(space)) }
+                harness.sessionManager.boot()
+                advanceUntilIdle()
+
+                val deletedMediaIds = mutableListOf<String>()
+                harness.api.onDeleteUnboundMedia = { _, mediaId -> deletedMediaIds += mediaId }
+
+                val viewModel = createViewModel(harness, appScope)
+                viewModel.moments.openNew()
+                assertNotNull(viewModel.moments.draft.value)
+                viewModel.moments.updateDraft { it.copy(newlyUploadedIds = setOf("med_orphan_1", "med_orphan_2")) }
+
+                viewModel.moments.dismiss()
+                advanceUntilIdle()
+
+                assertEquals(setOf("med_orphan_1", "med_orphan_2"), deletedMediaIds.toSet())
+            }
+        } finally {
+            appScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun createViewModel(
         harness: StateTestHarness,
-        dispatcher: CoroutineDispatcher,
         appScope: CoroutineScope,
+        photoPreparer: PhotoUploadPreparer = PhotoUploadPreparer {
+            PreparedPhoto(
+                mainJpeg = byteArrayOf(1, 2, 3),
+                thumbJpeg = byteArrayOf(4, 5),
+                width = 800,
+                height = 600,
+                takenAtIso = null,
+                latitude = null,
+                longitude = null,
+            )
+        },
     ): AppShellViewModel = AppShellViewModel(
         authRepository = harness.authRepository,
         spaceRepository = harness.spaceRepository,
         sessionManager = harness.sessionManager,
         activeSpaceStore = harness.activeSpaceStore,
         appMessages = harness.appMessages,
-        ioDispatcher = dispatcher,
+        photoPreparer = photoPreparer,
         applicationScope = appScope,
     )
 }
