@@ -21,6 +21,19 @@ val localProperties = Properties().apply {
 val keystoreProperties = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
 }
+val versionProperties = Properties().apply {
+    rootProject.file("version.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
+}
+
+fun deriveVersionCode(versionName: String): Int? {
+    val match = Regex("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$").matchEntire(versionName)
+        ?: return null
+    val major = match.groupValues[1].toIntOrNull() ?: return null
+    val minor = match.groupValues[2].toIntOrNull() ?: return null
+    val patch = match.groupValues[3].toIntOrNull() ?: return null
+    if (minor >= 100 || patch >= 100) return null
+    return (major * 10000 + minor * 100 + patch).coerceAtLeast(1)
+}
 
 fun configProperty(name: String, envName: String? = null): String = (
     providers.gradleProperty(name).orNull
@@ -104,13 +117,16 @@ val debugApiOrigin = validateApiOrigin(
     name = "ourtrips.apiOrigin.debug",
     requireHttps = false,
 )
-val appVersionCode = configProperty("ourtrips.versionCode", "OURTRIPS_VERSION_CODE")
-    .ifEmpty { "1" }
-    .toIntOrNull()
-    ?.takeIf { it > 0 }
-    ?: throw GradleException("ourtrips.versionCode must be a positive integer.")
 val appVersionName = configProperty("ourtrips.versionName", "OURTRIPS_VERSION_NAME")
+    .ifEmpty { versionProperties.getProperty("VERSION_NAME").orEmpty().trim() }
     .ifEmpty { "1.0" }
+val explicitVersionCode = configProperty("ourtrips.versionCode", "OURTRIPS_VERSION_CODE")
+val appVersionCode = if (explicitVersionCode.isNotEmpty()) {
+    explicitVersionCode.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("ourtrips.versionCode must be a positive integer.")
+} else {
+    deriveVersionCode(appVersionName) ?: 1
+}
 val releaseSigning = resolveReleaseSigning()
 
 // 网页深链的 App Links host。

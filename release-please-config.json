@@ -12,6 +12,10 @@
         {
           "type": "generic",
           "path": "ios/Config/Version.xcconfig"
+        },
+        {
+          "type": "generic",
+          "path": "android/version.properties"
         }
       ]
     }

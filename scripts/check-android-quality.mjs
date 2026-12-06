@@ -206,7 +206,37 @@ for (const key of enKeys) {
   }
 }
 
-// 5. Run Gradle Spotless (ktlint) when Java + Android SDK environment is present
+// 5. Verify android/version.properties parity with package.json and .release-please-manifest.json
+const versionPropertiesPath = resolve(androidDir, "version.properties");
+if (!existsSync(versionPropertiesPath)) {
+  errors.push(
+    "Missing required Android version file: android/version.properties",
+  );
+} else {
+  const pkgVersion = JSON.parse(
+    readFileSync(resolve(root, "package.json"), "utf8"),
+  ).version;
+  const manifestPath = resolve(root, ".release-please-manifest.json");
+  const versionProps = readFileSync(versionPropertiesPath, "utf8");
+  const versionMatch = versionProps.match(/^\s*VERSION_NAME\s*=\s*([^\s#]+)/m);
+  if (!versionMatch) {
+    errors.push("android/version.properties must define VERSION_NAME");
+  } else if (versionMatch[1] !== pkgVersion) {
+    errors.push(
+      `Version mismatch: android/version.properties VERSION_NAME (${versionMatch[1]}) != package.json version (${pkgVersion})`,
+    );
+  }
+  if (existsSync(manifestPath)) {
+    const manifestVersion = JSON.parse(readFileSync(manifestPath, "utf8"))["."];
+    if (manifestVersion !== pkgVersion) {
+      errors.push(
+        `Version mismatch: .release-please-manifest.json (${manifestVersion}) != package.json version (${pkgVersion})`,
+      );
+    }
+  }
+}
+
+// 6. Run Gradle Spotless (ktlint) when Java + Android SDK environment is present
 const hasJava =
   spawnSync("java", ["-version"], { encoding: "utf8" }).status === 0;
 const localPropsPath = resolve(androidDir, "local.properties");
@@ -255,6 +285,6 @@ if (errors.length > 0) {
 } else {
   const allKtCount = walkKotlinFiles(resolve(androidDir, "app/src")).length;
   console.log(
-    `Android quality gate passed (${allKtCount} Kotlin files, Color/YearPalette tokens, cities.json, layer boundaries, strings.xml${spotlessRan ? ", spotless/ktlint" : ", spotless skipped"}).`,
+    `Android quality gate passed (${allKtCount} Kotlin files, Color/YearPalette tokens, cities.json, layer boundaries, strings.xml, version.properties${spotlessRan ? ", spotless/ktlint" : ", spotless skipped"}).`,
   );
 }

@@ -1,0 +1,216 @@
+name: Build Android Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag to build and publish (for example, v0.1.9)
+        required: true
+        type: string
+      ref:
+        description: Git commit SHA or ref to check out
+        required: false
+        type: string
+      finalize_release:
+        description: Publish draft release after uploading APK
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.release_tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      apk_name: ${{ steps.build.outputs.apk_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Set release version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          CURRENT_REF: ${{ github.ref }}
+          CURRENT_REF_NAME: ${{ github.ref_name }}
+        run: |
+          RELEASE_TAG="$INPUT_TAG"
+          if [[ -z "$RELEASE_TAG" && "$CURRENT_REF" == refs/tags/v* ]]; then
+            RELEASE_TAG="$CURRENT_REF_NAME"
+          fi
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "release_tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Release tags must use vMAJOR.MINOR.PATCH (for example, v1.2.3).'
+            exit 1
+          fi
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          if (( MINOR < 100 && PATCH < 100 )); then
+            VERSION_CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+            if (( VERSION_CODE < 1 )); then
+              VERSION_CODE=1
+            fi
+          else
+            VERSION_CODE="$GITHUB_RUN_NUMBER"
+          fi
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Assemble Release APK
+        id: build
+        env:
+          MAPBOX_DOWNLOADS_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
+          OURTRIPS_API_ORIGIN: ${{ secrets.OURTRIPS_API_ORIGIN }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OURTRIPS_SIGNING_STORE_PASSWORD: ${{ secrets.OURTRIPS_SIGNING_STORE_PASSWORD }}
+          OURTRIPS_SIGNING_KEY_ALIAS: ${{ secrets.OURTRIPS_SIGNING_KEY_ALIAS }}
+          OURTRIPS_SIGNING_KEY_PASSWORD: ${{ secrets.OURTRIPS_SIGNING_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$MAPBOX_DOWNLOADS_TOKEN" ]]; then
+            echo '::error::Set the MAPBOX_DOWNLOADS_TOKEN repository secret to a Mapbox secret token with Downloads:Read scope.'
+            exit 1
+          fi
+          if [[ -z "$OURTRIPS_API_ORIGIN" ]]; then
+            echo '::error::Set the OURTRIPS_API_ORIGIN repository secret to the HTTPS backend origin.'
+            exit 1
+          fi
+
+          SIGNING_COUNT=0
+          for secret_val in \
+            "$ANDROID_KEYSTORE_BASE64" \
+            "$OURTRIPS_SIGNING_STORE_PASSWORD" \
+            "$OURTRIPS_SIGNING_KEY_ALIAS" \
+            "$OURTRIPS_SIGNING_KEY_PASSWORD"; do
+            if [[ -n "$secret_val" ]]; then
+              SIGNING_COUNT=$((SIGNING_COUNT + 1))
+            fi
+          done
+
+          if (( SIGNING_COUNT != 0 && SIGNING_COUNT != 4 )); then
+            echo '::error::Incomplete Android signing secrets; set all four (ANDROID_KEYSTORE_BASE64, OURTRIPS_SIGNING_STORE_PASSWORD, OURTRIPS_SIGNING_KEY_ALIAS, OURTRIPS_SIGNING_KEY_PASSWORD) or leave all empty for an unsigned release APK.'
+            exit 1
+          fi
+
+          if (( SIGNING_COUNT == 4 )); then
+            KEYSTORE_PATH="$RUNNER_TEMP/ourtrips-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            export OURTRIPS_SIGNING_STORE_FILE="$KEYSTORE_PATH"
+            SIGNED=true
+          else
+            SIGNED=false
+          fi
+
+          if [[ -n "${RELEASE_VERSION:-}" ]]; then
+            export OURTRIPS_VERSION_NAME="$RELEASE_VERSION"
+            export OURTRIPS_VERSION_CODE="$RELEASE_VERSION_CODE"
+          fi
+
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --console=plain
+
+          OUTPUT_DIR="$RUNNER_TEMP/ourtrips-android/output"
+          mkdir -p "$OUTPUT_DIR"
+          if [[ "$SIGNED" == "true" ]]; then
+            SRC_APK="app/build/outputs/apk/release/app-release.apk"
+            APK_NAME="OurTrips.apk"
+          else
+            SRC_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+            APK_NAME="OurTrips-unsigned.apk"
+          fi
+
+          if [[ ! -f "$SRC_APK" ]]; then
+            echo "::error::Expected APK not found at android/$SRC_APK"
+            ls -la app/build/outputs/apk/release || true
+            exit 1
+          fi
+
+          cp "$SRC_APK" "$OUTPUT_DIR/$APK_NAME"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ourtrips-release.jks"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: OurTrips-android-apk
+          path: ${{ runner.temp }}/ourtrips-android/output/${{ steps.build.outputs.apk_name }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  release:
+    name: Publish Android APK
+    needs: build
+    if: needs.build.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: OurTrips-android-apk
+          path: output
+
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          SHOULD_FINALIZE: ${{ github.event_name != 'workflow_call' || inputs.finalize_release }}
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "output/$APK_NAME" --clobber
+            if [[ "$SHOULD_FINALIZE" == "true" && "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" == "true" ]]; then
+              gh release edit "$RELEASE_TAG" --draft=false
+            fi
+          else
+            CREATE_ARGS=(--verify-tag --title "OurTrips $RELEASE_TAG" --generate-notes)
+            if [[ "$SHOULD_FINALIZE" != "true" ]]; then
+              CREATE_ARGS+=(--draft)
+            fi
+            gh release create "$RELEASE_TAG" "output/$APK_NAME" "${CREATE_ARGS[@]}"
+          fi

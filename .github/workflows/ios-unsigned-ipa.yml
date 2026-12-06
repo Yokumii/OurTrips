@@ -15,6 +15,11 @@ on:
         description: Git commit SHA or ref to check out
         required: false
         type: string
+      finalize_release:
+        description: Publish draft release after uploading IPA
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -151,16 +156,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          SHOULD_FINALIZE: ${{ github.event_name != 'workflow_call' || inputs.finalize_release }}
         shell: bash
         run: |
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" output/OurTrips-unsigned.ipa --clobber
-            if [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" == "true" ]]; then
+            if [[ "$SHOULD_FINALIZE" == "true" && "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" == "true" ]]; then
               gh release edit "$RELEASE_TAG" --draft=false
             fi
           else
-            gh release create "$RELEASE_TAG" output/OurTrips-unsigned.ipa \
-              --verify-tag \
-              --title "OurTrips $RELEASE_TAG" \
-              --generate-notes
+            CREATE_ARGS=(--verify-tag --title "OurTrips $RELEASE_TAG" --generate-notes)
+            if [[ "$SHOULD_FINALIZE" != "true" ]]; then
+              CREATE_ARGS+=(--draft)
+            fi
+            gh release create "$RELEASE_TAG" output/OurTrips-unsigned.ipa "${CREATE_ARGS[@]}"
           fi

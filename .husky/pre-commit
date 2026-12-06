@@ -10,6 +10,6 @@ if git diff --cached --name-only | grep -Eq '^(ios/|src/client/styles/tokens\.cs
   node ./scripts/check-ios-quality.mjs
 fi
 
-if git diff --cached --name-only | grep -Eq '^(android/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$)'; then
+if git diff --cached --name-only | grep -Eq '^(android/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$|package\.json$|\.release-please-manifest\.json$)'; then
   node ./scripts/check-android-quality.mjs
 fi

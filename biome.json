@@ -18,6 +18,7 @@
       "**",
       "!!public/map/cities.json",
       "!!ios/OurTrips/Resources/cities.json",
+      "!!android/app/src/main/assets/cities.json",
       "!!src/vendor"
     ]
   },

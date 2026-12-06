@@ -22,6 +22,7 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       tokens: ${{ steps.filter.outputs.tokens }}
       ios: ${{ steps.filter.outputs.ios }}
+      android: ${{ steps.filter.outputs.android }}
       deps: ${{ steps.filter.outputs.deps }}
     steps:
       - name: Checkout
@@ -39,6 +40,7 @@ jobs:
               echo "docs=true"
               echo "tokens=true"
               echo "ios=true"
+              echo "android=true"
               echo "deps=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
@@ -57,11 +59,12 @@ jobs:
           docs=false
           tokens=false
           ios=false
+          android=false
           deps=false
 
           while IFS= read -r file; do
             [[ -z "$file" ]] && continue
-            if [[ "$file" != "CHANGELOG.md" && "$file" =~ ^([^/]+\.md|docs/.*\.md|ios/[^/]+\.md|\.markdownlint.*|scripts/check-horizontal-rules\.sh)$ ]]; then
+            if [[ "$file" != "CHANGELOG.md" && "$file" =~ ^([^/]+\.md|docs/.*\.md|ios/[^/]+\.md|android/[^/]+\.md|\.markdownlint.*|scripts/check-horizontal-rules\.sh)$ ]]; then
               docs=true
             fi
             if [[ "$file" =~ ^(src/client/styles/tokens\.css|DESIGN\.md|scripts/check-token-consistency\.mjs)$ ]]; then
@@ -69,6 +72,9 @@ jobs:
             fi
             if [[ ! "$file" =~ ^ios/[^/]+\.md$ && "$file" =~ ^(ios/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$|package\.json$|\.release-please-manifest\.json$|scripts/check-ios-quality\.mjs$) ]]; then
               ios=true
+            fi
+            if [[ ! "$file" =~ ^android/[^/]+\.md$ && "$file" =~ ^(android/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$|package\.json$|\.release-please-manifest\.json$|scripts/check-android-quality\.mjs$|\.github/workflows/quality\.yml$) ]]; then
+              android=true
             fi
             if [[ "$file" =~ ^(package\.json|pnpm-lock\.yaml|scripts/check-dependencies\.mjs)$ ]]; then
               deps=true
@@ -83,6 +89,7 @@ jobs:
             echo "docs=$docs"
             echo "tokens=$tokens"
             echo "ios=$ios"
+            echo "android=$android"
             echo "deps=$deps"
           } >> "$GITHUB_OUTPUT"
 
@@ -118,8 +125,8 @@ jobs:
       - name: Markdown & horizontal rule checks
         if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.web == 'true'
         run: |
-          pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" "ios/*.md"
-          bash ./scripts/check-horizontal-rules.sh *.md docs/*.md ios/*.md
+          pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" "ios/*.md" "android/*.md"
+          bash ./scripts/check-horizontal-rules.sh *.md docs/*.md ios/*.md android/*.md
 
       - name: Design token consistency check
         if: needs.changes.outputs.tokens == 'true'
@@ -158,6 +165,49 @@ jobs:
       - name: Run iOS quality gate
         run: node ./scripts/check-ios-quality.mjs
 
+  android:
+    name: Android Quality Gate
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.13.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Run Android quality gate
+        run: node ./scripts/check-android-quality.mjs
+
+      - name: Run Android JVM unit tests
+        env:
+          MAPBOX_DOWNLOADS_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
+        run: |
+          if [[ -z "$MAPBOX_DOWNLOADS_TOKEN" ]]; then
+            echo "Skipping Gradle JVM unit tests because MAPBOX_DOWNLOADS_TOKEN secret is unavailable (e.g. fork PR)."
+            exit 0
+          fi
+          cd android
+          ./gradlew :app:testDebugUnitTest -Pourtrips.apiOrigin=https://ci.invalid --no-daemon --console=plain
+
   dependency-review:
     name: Dependency Review
     needs: changes
@@ -180,6 +230,7 @@ jobs:
       - changes
       - web-worker
       - ios
+      - android
       - dependency-review
     if: always()
     runs-on: ubuntu-latest
@@ -190,14 +241,15 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           WEB_RESULT: ${{ needs.web-worker.result }}
           IOS_RESULT: ${{ needs.ios.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
           DEPS_RESULT: ${{ needs.dependency-review.result }}
         run: |
-          echo "changes=$CHANGES_RESULT web-worker=$WEB_RESULT ios=$IOS_RESULT dependency-review=$DEPS_RESULT"
+          echo "changes=$CHANGES_RESULT web-worker=$WEB_RESULT ios=$IOS_RESULT android=$ANDROID_RESULT dependency-review=$DEPS_RESULT"
           if [[ "$CHANGES_RESULT" != "success" ]]; then
             echo "::error::Changed-scope detection failed."
             exit 1
           fi
-          for result in "$WEB_RESULT" "$IOS_RESULT" "$DEPS_RESULT"; do
+          for result in "$WEB_RESULT" "$IOS_RESULT" "$ANDROID_RESULT" "$DEPS_RESULT"; do
             if [[ "$result" != "success" && "$result" != "skipped" ]]; then
               echo "::error::One or more scoped CI checks failed or were cancelled."
               exit 1
