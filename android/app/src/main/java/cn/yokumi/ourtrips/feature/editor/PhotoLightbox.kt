@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,6 +163,7 @@ internal fun PhotoLightboxDialog(
                             currentPageZoomed = zoomed
                         }
                     },
+                    onDismiss = onDismiss,
                     onVerticalDismissDrag = { deltaY ->
                         isDraggingToDismiss = true
                         rawDismissDragY = (rawDismissDragY + deltaY).coerceAtLeast(0f)
@@ -315,6 +317,7 @@ private fun LightboxMediaPage(
     item: MediaDTO,
     isCurrentPage: Boolean,
     onZoomedChanged: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
     onVerticalDismissDrag: (Float) -> Unit,
     onVerticalDismissEnd: () -> Unit,
 ) {
@@ -353,6 +356,8 @@ private fun LightboxMediaPage(
     var scale by remember(item.id) { mutableFloatStateOf(LIGHTBOX_MIN_SCALE) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    val latestBitmap by rememberUpdatedState(bitmap)
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
 
     LaunchedEffect(isCurrentPage) {
         if (!isCurrentPage && (scale != LIGHTBOX_MIN_SCALE || offset != Offset.Zero)) {
@@ -369,10 +374,25 @@ private fun LightboxMediaPage(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
+            .testTag("lightbox.page.${item.id}")
             .onSizeChanged { containerSize = it }
             .pointerInput(item.id) {
                 detectTapGestures(
+                    onTap = { tapOffset ->
+                        val currentImg = latestBitmap
+                        val tappedImage = currentImg != null && isTapInsideLightboxImage(
+                            tapOffset = tapOffset,
+                            containerSize = containerSize,
+                            imageSize = IntSize(currentImg.width, currentImg.height),
+                            scale = scale,
+                            offset = offset,
+                        )
+                        if (!tappedImage) {
+                            latestOnDismiss()
+                        }
+                    },
                     onDoubleTap = { tapOffset ->
+                        if (latestBitmap == null) return@detectTapGestures
                         if (scale > 1.2f) {
                             scale = LIGHTBOX_MIN_SCALE
                             offset = Offset.Zero
@@ -511,6 +531,29 @@ internal fun clampLightboxOffset(proposed: Offset, containerSize: IntSize, scale
         x = proposed.x.coerceIn(-maxX, maxX),
         y = proposed.y.coerceIn(-maxY, maxY),
     )
+}
+
+/** 判断点击位置是否落在 `ContentScale.Fit` 叠加缩放与平移后的图片可视区域内。 */
+internal fun isTapInsideLightboxImage(
+    tapOffset: Offset,
+    containerSize: IntSize,
+    imageSize: IntSize,
+    scale: Float,
+    offset: Offset,
+): Boolean {
+    if (containerSize.width <= 0 || containerSize.height <= 0 || imageSize.width <= 0 || imageSize.height <= 0) {
+        return false
+    }
+    val fitScale = minOf(
+        containerSize.width.toFloat() / imageSize.width.toFloat(),
+        containerSize.height.toFloat() / imageSize.height.toFloat(),
+    )
+    val halfWidth = (imageSize.width * fitScale * scale) / 2f
+    val halfHeight = (imageSize.height * fitScale * scale) / 2f
+    val centerX = containerSize.width / 2f + offset.x
+    val centerY = containerSize.height / 2f + offset.y
+    return tapOffset.x in (centerX - halfWidth)..(centerX + halfWidth) &&
+        tapOffset.y in (centerY - halfHeight)..(centerY + halfHeight)
 }
 
 private suspend fun shareRasterizedBitmap(

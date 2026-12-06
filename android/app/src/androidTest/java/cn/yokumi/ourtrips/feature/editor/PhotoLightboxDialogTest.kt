@@ -71,4 +71,24 @@ class PhotoLightboxDialogTest {
         composeRule.onNodeWithTag("lightbox.counter").assertIsDisplayed()
         composeRule.onNodeWithText("2 / 3").assertIsDisplayed()
     }
+
+    @Test
+    fun tappingBlankBackdropDismissesLightbox() {
+        var dismissed = false
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                OurTripsTheme {
+                    PhotoLightboxDialog(
+                        media = sampleMedia(1),
+                        initialIndex = 0,
+                        onDismiss = { dismissed = true },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("lightbox.page.med_0").performClick()
+        composeRule.runOnIdle { assertTrue(dismissed) }
+    }
 }
