@@ -231,28 +231,34 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
 
     override suspend fun uploadMedia(
         slug: String,
-        mainJpeg: ByteArray,
-        thumbJpeg: ByteArray?,
+        mainBytes: ByteArray,
+        thumbBytes: ByteArray?,
         width: Int,
         height: Int,
+        mainMimeType: String,
+        thumbMimeType: String,
     ): MediaDTO {
+        val mainContentType = parseImageContentType(mainMimeType)
+        val mainFileName = "photo.${fileExtensionForMime(mainMimeType)}"
         val multipart = MultiPartFormDataContent(
             formData {
                 append(
                     key = "file",
-                    value = mainJpeg,
+                    value = mainBytes,
                     headers = Headers.build {
-                        append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
-                        append(HttpHeaders.ContentDisposition, "filename=\"photo.jpg\"")
+                        append(HttpHeaders.ContentType, mainContentType.toString())
+                        append(HttpHeaders.ContentDisposition, "filename=\"$mainFileName\"")
                     },
                 )
-                if (thumbJpeg != null) {
+                if (thumbBytes != null) {
+                    val thumbContentType = parseImageContentType(thumbMimeType)
+                    val thumbFileName = "thumb.${fileExtensionForMime(thumbMimeType)}"
                     append(
                         key = "thumb",
-                        value = thumbJpeg,
+                        value = thumbBytes,
                         headers = Headers.build {
-                            append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
-                            append(HttpHeaders.ContentDisposition, "filename=\"thumb.jpg\"")
+                            append(HttpHeaders.ContentType, thumbContentType.toString())
+                            append(HttpHeaders.ContentDisposition, "filename=\"$thumbFileName\"")
                         },
                     )
                 }
@@ -407,6 +413,19 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
 
 // 邀请码不区分大小写，发送前统一成大写。
 private fun normalizeInviteCode(code: String): String = code.trim().uppercase()
+
+private fun parseImageContentType(mimeType: String): ContentType = runCatching {
+    ContentType.parse(mimeType)
+}.getOrDefault(ContentType.Image.JPEG)
+
+private fun fileExtensionForMime(mimeType: String): String = when (mimeType.lowercase()) {
+    "image/png" -> "png"
+    "image/webp" -> "webp"
+    "image/gif" -> "gif"
+    "image/avif" -> "avif"
+    "image/svg+xml" -> "svg"
+    else -> "jpg"
+}
 
 // 路径段只保留 URL 的非保留字符，其余一律做百分号编码（与 iOS 端 encodePathSegment 的效果一致）。
 internal fun encodePathSegment(raw: String): String {

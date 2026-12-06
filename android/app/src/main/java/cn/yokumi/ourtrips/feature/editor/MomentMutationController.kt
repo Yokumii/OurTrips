@@ -4,6 +4,7 @@ import android.net.Uri
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
+import cn.yokumi.ourtrips.core.media.MediaCacheSeeder
 import cn.yokumi.ourtrips.core.media.PhotoUploadPreparer
 import cn.yokumi.ourtrips.core.model.CreateMomentRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
@@ -37,6 +38,7 @@ class MomentMutationController(
     private val activeSpaceStore: ActiveSpaceStore,
     private val appMessages: AppMessages,
     private val photoPreparer: PhotoUploadPreparer,
+    private val mediaCacheSeeder: MediaCacheSeeder = MediaCacheSeeder { _, _ -> },
 ) {
     private val _draft = MutableStateFlow<MomentDraftUiState?>(null)
     val draft: StateFlow<MomentDraftUiState?> = _draft.asStateFlow()
@@ -145,10 +147,12 @@ class MomentMutationController(
 
                         val uploaded = spaceRepository.uploadMedia(
                             slug = slug,
-                            mainJpeg = prepared.mainJpeg,
-                            thumbJpeg = prepared.thumbJpeg,
+                            mainBytes = prepared.mainBytes,
+                            thumbBytes = prepared.thumbBytes,
                             width = prepared.width,
                             height = prepared.height,
+                            mainMimeType = prepared.mainMimeType,
+                            thumbMimeType = prepared.thumbMimeType,
                         )
 
                         // 上传完成时若草稿已被放弃或已切换为新草稿，通过应用级作用域清理孤立文件。
@@ -158,6 +162,9 @@ class MomentMutationController(
                             }
                             break
                         }
+
+                        // 将本地刚编码好的主图与缩略图直接预热进媒体缓存，编辑器预览与灯箱零重复下载。
+                        runCatching { mediaCacheSeeder.seed(uploaded, prepared) }
 
                         updateDraftIf(targetDraftId) {
                             it.copy(

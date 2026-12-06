@@ -79,10 +79,12 @@ interface ApiClient {
 
     suspend fun uploadMedia(
         slug: String,
-        mainJpeg: ByteArray,
-        thumbJpeg: ByteArray?,
+        mainBytes: ByteArray,
+        thumbBytes: ByteArray?,
         width: Int,
         height: Int,
+        mainMimeType: String = "image/jpeg",
+        thumbMimeType: String = "image/webp",
     ): MediaDTO
 
     /** 尽力清理未绑定到时刻的临时上传媒体，失败时忽略。 */

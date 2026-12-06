@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -152,13 +153,16 @@ private fun TripRouteCoverCard(
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         if (card.cover != null) {
+            val coverMaxPx = with(LocalDensity.current) { (if (singleTrip) 400.dp else 220.dp).roundToPx() }
             AuthenticatedMediaImage(
-                path = card.cover.thumbUrl,
+                path = card.cover.url,
+                fallbackPath = card.cover.thumbUrl,
                 mimeTypeHint = card.cover.mimeType,
                 contentScale = ContentScale.Crop,
                 placeholderColor = TripCoverPlaceholder,
                 colorFilter = TripCoverColorFilter,
                 showsPlaceholderChrome = false,
+                maxDecodePx = coverMaxPx,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {

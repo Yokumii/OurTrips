@@ -14,6 +14,8 @@ import io.ktor.http.headersOf
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
@@ -259,6 +261,106 @@ class AuthenticatedMediaLoaderTest {
 
         loader.setNamespace(origin = "https://media.example", userId = "usr_1", spaceSlug = "space-b")
         assertNull(loader.cachedBitmap(path = path, density = 2f))
+    }
+
+    @Test
+    fun seedCacheAvoidsNetworkAndLoadCachedFileReturnsOriginalBytes() = runBlocking {
+        val loader = newLoader()
+        val path = "/api/spaces/space-a/media/seeded"
+
+        loader.seedCache(path = path, bytes = pngBytes, mimeTypeHint = "image/png", warmMemory = true)
+
+        assertNotNull(loader.cachedBitmap(path = path, density = 2f))
+        val loaded = loader.loadBitmap(path = path, density = 2f)
+        assertNotNull(loaded)
+        val cachedFile = loader.loadCachedFile(path = path)
+        assertNotNull(cachedFile)
+        assertEquals("image/png", cachedFile!!.mimeType)
+        assertTrue(cachedFile.file.readBytes().contentEquals(pngBytes))
+        assertEquals(0, requestCount.get())
+    }
+
+    @Test
+    fun loadBitmapDownsamplesForLargeImageAndReusesSingleDiskDownload() = runBlocking {
+        val largeBitmap = Bitmap.createBitmap(2560, 1920, Bitmap.Config.ARGB_8888)
+        largeBitmap.eraseColor(0xFF4488CC.toInt())
+        val largeOut = ByteArrayOutputStream()
+        largeBitmap.compress(Bitmap.CompressFormat.JPEG, 90, largeOut)
+        largeBitmap.recycle()
+        val largeBytes = largeOut.toByteArray()
+
+        val dispatcher = UnconfinedTestDispatcher()
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                respond(
+                    largeBytes,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, listOf("image/jpeg")),
+                )
+            },
+        )
+        val loader = AuthenticatedMediaLoader(
+            baseDirectory = baseDirectory,
+            client = client,
+            io = dispatcher,
+            defaultDispatcher = dispatcher,
+        )
+        loader.setNamespace(origin = "https://media.example", userId = "usr_1", spaceSlug = "space-a")
+        loader.setToken("token-1")
+
+        val path = "/api/spaces/space-a/media/large"
+        val preview = loader.loadBitmap(path = path, density = 3f, maxDimensionPx = 1080)
+        assertNotNull(preview)
+        assertEquals(1280, preview!!.width)
+        assertEquals(960, preview.height)
+        assertNotNull(loader.cachedAnyBitmap(path = path, density = 3f))
+        assertEquals(1, requestCount.get())
+
+        // 打开灯箱解码全尺寸时直接复用磁盘文件，不重复发网络请求。
+        val full = loader.loadBitmap(path = path, density = 3f, maxDimensionPx = null)
+        assertNotNull(full)
+        assertEquals(2560, full!!.width)
+        assertEquals(1920, full.height)
+        assertEquals(1, requestCount.get())
+    }
+
+    @Test
+    fun cancellingOneCallerDoesNotCancelOrPoisonInFlightDownloadForOthers() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val dispatcher = UnconfinedTestDispatcher()
+        val client = HttpClient(
+            MockEngine { _ ->
+                requestCount.incrementAndGet()
+                started.complete(Unit)
+                gate.await()
+                respond(
+                    pngBytes,
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, listOf("image/png")),
+                )
+            },
+        )
+        val loader = AuthenticatedMediaLoader(
+            baseDirectory = baseDirectory,
+            client = client,
+            io = dispatcher,
+            defaultDispatcher = dispatcher,
+        )
+        loader.setNamespace(origin = "https://media.example", userId = "usr_1", spaceSlug = "space-a")
+
+        val path = "/api/spaces/space-a/media/shared"
+        val firstCaller = launch { loader.loadBitmap(path = path, density = 2f) }
+        started.await()
+
+        // 模拟第一个 Composable 离场取消，不应中断正在进行的下载或污染后续调用方。
+        firstCaller.cancel()
+        gate.complete(Unit)
+
+        val secondResult = loader.loadBitmap(path = path, density = 2f)
+        assertNotNull(secondResult)
+        assertEquals(1, requestCount.get())
     }
 
     private fun assertCanvasFilled(bitmap: Bitmap, expectedColor: Int) {

@@ -64,16 +64,20 @@ class SpaceRepository @Inject constructor(private val api: ApiClient, private va
 
     suspend fun uploadMedia(
         slug: String,
-        mainJpeg: ByteArray,
-        thumbJpeg: ByteArray?,
+        mainBytes: ByteArray,
+        thumbBytes: ByteArray?,
         width: Int,
         height: Int,
+        mainMimeType: String = "image/jpeg",
+        thumbMimeType: String = "image/webp",
     ): MediaDTO = api.uploadMedia(
         slug = slug,
-        mainJpeg = mainJpeg,
-        thumbJpeg = thumbJpeg,
+        mainBytes = mainBytes,
+        thumbBytes = thumbBytes,
         width = width,
         height = height,
+        mainMimeType = mainMimeType,
+        thumbMimeType = thumbMimeType,
     )
 
     suspend fun deleteUnboundMedia(slug: String, mediaId: String) =

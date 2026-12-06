@@ -111,10 +111,12 @@ class KtorMomentAndMediaTest {
         )
         val media = client.uploadMedia(
             slug = "org-demo",
-            mainJpeg = byteArrayOf(1, 2, 3),
-            thumbJpeg = byteArrayOf(4, 5),
+            mainBytes = byteArrayOf(1, 2, 3),
+            thumbBytes = byteArrayOf(4, 5),
             width = 1200,
             height = 900,
+            mainMimeType = "image/png",
+            thumbMimeType = "image/webp",
         )
         val momentId = client.createMoment(
             slug = "org-demo",

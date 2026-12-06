@@ -222,13 +222,27 @@ internal fun PhotoLightboxDialog(
                             isPreparingShare = true
                             coroutineScope.launch {
                                 try {
-                                    val bitmap = loader.loadBitmap(
+                                    val cachedFile = loader.loadCachedFile(
                                         path = current.url,
-                                        density = density.density,
                                         mimeTypeHint = current.mimeType,
                                     )
-                                    if (bitmap != null) {
-                                        shareBitmap(context, bitmap, current.id, shareTitle)
+                                    if (cachedFile != null) {
+                                        ShareImageHelper.shareCachedFile(
+                                            context = context,
+                                            sourceFile = cachedFile.file,
+                                            mimeType = cachedFile.mimeType ?: current.mimeType,
+                                            fileNamePrefix = current.id,
+                                            chooserTitle = shareTitle,
+                                        )
+                                    } else {
+                                        val bitmap = loader.loadBitmap(
+                                            path = current.url,
+                                            density = density.density,
+                                            mimeTypeHint = current.mimeType,
+                                        )
+                                        if (bitmap != null) {
+                                            shareRasterizedBitmap(context, bitmap, current.id, shareTitle)
+                                        }
                                     }
                                 } finally {
                                     isPreparingShare = false
@@ -308,15 +322,15 @@ private fun LightboxMediaPage(
     val density = LocalDensity.current.density
     val loader = if (isInspection) null else rememberAuthenticatedMediaLoader()
 
-    // 优先命中内存缓存里的原图，若尚未加载则先以已缓存缩略图作为即时过渡图。
+    // 优先命中内存缓存里的原图（或高清晰降采样版本），避免回退到 480px 缩略图。
     var bitmap by remember(item.url, density) {
         mutableStateOf(
-            loader?.cachedBitmap(path = item.url, density = density)
+            loader?.cachedAnyBitmap(path = item.url, density = density)
                 ?: loader?.cachedBitmap(path = item.thumbUrl, density = density),
         )
     }
     var isFullLoaded by remember(item.url, density) {
-        mutableStateOf(loader?.cachedBitmap(path = item.url, density = density) != null)
+        mutableStateOf(loader?.cachedBitmap(path = item.url, density = density, maxDimensionPx = null) != null)
     }
     var failed by remember(item.url, density) { mutableStateOf(false) }
 
@@ -499,13 +513,18 @@ internal fun clampLightboxOffset(proposed: Offset, containerSize: IntSize, scale
     )
 }
 
-private suspend fun shareBitmap(context: Context, imageBitmap: ImageBitmap, mediaId: String, chooserTitle: String) {
+private suspend fun shareRasterizedBitmap(
+    context: Context,
+    imageBitmap: ImageBitmap,
+    mediaId: String,
+    chooserTitle: String,
+) {
     ShareImageHelper.shareBitmap(
         context = context,
         bitmap = imageBitmap.asAndroidBitmap(),
         fileNamePrefix = mediaId,
         chooserTitle = chooserTitle,
-        format = Bitmap.CompressFormat.JPEG,
-        quality = 92,
+        format = Bitmap.CompressFormat.PNG,
+        quality = 100,
     )
 }

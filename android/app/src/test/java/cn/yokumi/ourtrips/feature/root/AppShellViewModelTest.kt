@@ -2,6 +2,7 @@
 
 package cn.yokumi.ourtrips.feature.root
 
+import cn.yokumi.ourtrips.core.media.MediaCacheSeeder
 import cn.yokumi.ourtrips.core.media.PhotoUploadPreparer
 import cn.yokumi.ourtrips.core.media.PreparedPhoto
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
@@ -222,8 +223,8 @@ class AppShellViewModelTest {
         appScope: CoroutineScope,
         photoPreparer: PhotoUploadPreparer = PhotoUploadPreparer {
             PreparedPhoto(
-                mainJpeg = byteArrayOf(1, 2, 3),
-                thumbJpeg = byteArrayOf(4, 5),
+                mainBytes = byteArrayOf(1, 2, 3),
+                thumbBytes = byteArrayOf(4, 5),
                 width = 800,
                 height = 600,
                 takenAtIso = null,
@@ -231,6 +232,7 @@ class AppShellViewModelTest {
                 longitude = null,
             )
         },
+        mediaCacheSeeder: MediaCacheSeeder = MediaCacheSeeder { _, _ -> },
     ): AppShellViewModel = AppShellViewModel(
         authRepository = harness.authRepository,
         spaceRepository = harness.spaceRepository,
@@ -238,6 +240,7 @@ class AppShellViewModelTest {
         activeSpaceStore = harness.activeSpaceStore,
         appMessages = harness.appMessages,
         photoPreparer = photoPreparer,
+        mediaCacheSeeder = mediaCacheSeeder,
         applicationScope = appScope,
     )
 }

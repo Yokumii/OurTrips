@@ -8,6 +8,7 @@ import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
 import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
+import cn.yokumi.ourtrips.core.media.MediaCacheSeeder
 import cn.yokumi.ourtrips.core.media.PhotoUploadPreparer
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.MediaDTO
@@ -64,6 +65,7 @@ class AppShellViewModel @Inject constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val appMessages: AppMessages,
     photoPreparer: PhotoUploadPreparer,
+    mediaCacheSeeder: MediaCacheSeeder,
     @ApplicationScope applicationScope: CoroutineScope,
 ) : ViewModel() {
     val sessionState: StateFlow<SessionState> = sessionManager.state
@@ -86,6 +88,7 @@ class AppShellViewModel @Inject constructor(
         activeSpaceStore = activeSpaceStore,
         appMessages = appMessages,
         photoPreparer = photoPreparer,
+        mediaCacheSeeder = mediaCacheSeeder,
     )
 
     val tripsAndBills = TripAndBillController(

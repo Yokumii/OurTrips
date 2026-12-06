@@ -33,6 +33,8 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * 在组合中访问 Hilt 单例（媒体与头像加载器）。
@@ -79,6 +81,8 @@ fun AuthenticatedMediaImage(
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     colorFilter: ColorFilter? = null,
     showsPlaceholderChrome: Boolean = true,
+    maxDecodePx: Int? = null,
+    fallbackPath: String? = null,
 ) {
     if (LocalInspectionMode.current) {
         Box(modifier = modifier.background(placeholderColor))
@@ -86,24 +90,61 @@ fun AuthenticatedMediaImage(
     }
     val loader = rememberAuthenticatedMediaLoader()
     val density = LocalDensity.current.density
-    var bitmap by remember(path, density) {
-        mutableStateOf(loader.cachedBitmap(path = path, density = density))
+    val effectiveFallback = fallbackPath?.takeIf { it.isNotBlank() && it != path }
+    val cachedPrimary = remember(path, density, maxDecodePx) {
+        loader.cachedBitmap(path = path, density = density, maxDimensionPx = maxDecodePx)
     }
-    var failed by remember(path, density) { mutableStateOf(false) }
+    var bitmap by remember(path, effectiveFallback, density, maxDecodePx) {
+        mutableStateOf(
+            cachedPrimary
+                ?: effectiveFallback?.let { loader.cachedBitmap(path = it, density = density) },
+        )
+    }
+    var isPrimaryLoaded by remember(path, density, maxDecodePx) {
+        mutableStateOf(cachedPrimary != null)
+    }
+    var failed by remember(path, effectiveFallback, density, maxDecodePx) { mutableStateOf(false) }
 
-    LaunchedEffect(path, mimeTypeHint, density) {
-        if (bitmap != null) {
+    LaunchedEffect(path, effectiveFallback, mimeTypeHint, density, maxDecodePx) {
+        if (isPrimaryLoaded) {
             failed = false
             return@LaunchedEffect
         }
         failed = false
-        val loaded = loader.loadBitmap(
-            path = path,
-            density = density,
-            mimeTypeHint = mimeTypeHint,
-        )
-        bitmap = loaded
-        if (loaded == null) failed = true
+        coroutineScope {
+            val fallbackJob = if (effectiveFallback != null && bitmap == null) {
+                launch {
+                    val thumb = loader.loadBitmap(
+                        path = effectiveFallback,
+                        density = density,
+                        mimeTypeHint = mimeTypeHint,
+                    )
+                    if (thumb != null && !isPrimaryLoaded) {
+                        bitmap = thumb
+                    }
+                }
+            } else {
+                null
+            }
+
+            val loaded = loader.loadBitmap(
+                path = path,
+                density = density,
+                mimeTypeHint = mimeTypeHint,
+                maxDimensionPx = maxDecodePx,
+            )
+            if (loaded != null) {
+                fallbackJob?.cancel()
+                bitmap = loaded
+                isPrimaryLoaded = true
+                failed = false
+            } else {
+                fallbackJob?.join()
+                if (bitmap == null) {
+                    failed = true
+                }
+            }
+        }
     }
 
     Box(

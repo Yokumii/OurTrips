@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -24,6 +25,37 @@ object ShareImageHelper {
     fun sanitizeFileName(raw: String, fallback: String = "export"): String {
         val cleaned = raw.trim().replace(UNSAFE_FILE_CHARS, "_").trim('_')
         return cleaned.ifEmpty { fallback }.take(48)
+    }
+
+    /** 直接拷贝已缓存的原始图片文件并启动系统分享选择器，避免解码后再压缩造成二次画质损失。 */
+    suspend fun shareCachedFile(
+        context: Context,
+        sourceFile: File,
+        mimeType: String?,
+        fileNamePrefix: String,
+        chooserTitle: String,
+    ): Boolean {
+        val resolvedMime = mimeType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            .ifEmpty { "image/jpeg" }
+        val extension = extensionForMime(resolvedMime)
+        val uri = withContext(Dispatchers.IO) {
+            runCatching {
+                if (!sourceFile.isFile || sourceFile.length() <= 0L) return@runCatching null
+                val shareDir = File(context.cacheDir, SHARE_DIR_NAME).apply { mkdirs() }
+                pruneStaleFiles(shareDir)
+                val safePrefix = sanitizeFileName(fileNamePrefix)
+                val outFile = File(shareDir, "ourtrips_${safePrefix}_${System.currentTimeMillis()}.$extension")
+                sourceFile.copyTo(outFile, overwrite = true)
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+            }.getOrNull()
+        } ?: return false
+
+        return launchShareChooser(
+            context = context,
+            uri = uri,
+            mimeType = resolvedMime,
+            chooserTitle = chooserTitle,
+        )
     }
 
     /** 将位图保存至分享缓存目录并启动系统分享选择器。 */
@@ -50,6 +82,15 @@ object ShareImageHelper {
             }.getOrNull()
         } ?: return false
 
+        return launchShareChooser(
+            context = context,
+            uri = uri,
+            mimeType = mimeType,
+            chooserTitle = chooserTitle,
+        )
+    }
+
+    private fun launchShareChooser(context: Context, uri: Uri, mimeType: String, chooserTitle: String): Boolean {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -65,6 +106,14 @@ object ShareImageHelper {
             context.startActivity(chooser)
             true
         }.getOrDefault(false)
+    }
+
+    private fun extensionForMime(mimeType: String): String = when (mimeType) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        "image/gif" -> "gif"
+        "image/avif" -> "avif"
+        else -> "jpg"
     }
 
     private fun pruneStaleFiles(dir: File) {

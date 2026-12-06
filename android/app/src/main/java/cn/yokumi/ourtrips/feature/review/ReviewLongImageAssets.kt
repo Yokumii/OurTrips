@@ -143,7 +143,7 @@ data class ReviewLongImageLabels(
     }
 }
 
-/** 收集长图导出所需的全部去重缩略图路径（拼贴标题 / 高光 / 旅程封面 / 美食菜品）。 */
+/** 收集长图导出所需的全部去重图片路径（小拼贴与菜品用缩略图，高光与宽幅旅程封面用主图以防二次裁切发糊）。 */
 internal fun collectExportThumbPaths(state: ReviewUiState): List<String> = buildList {
     for (media in state.collageMedia.take(12)) {
         add(media.thumbUrl)
@@ -151,12 +151,12 @@ internal fun collectExportThumbPaths(state: ReviewUiState): List<String> = build
     if (!state.isLife) {
         for (item in state.highlightItems) {
             for (photo in item.photos) {
-                add(photo.thumbUrl)
+                add(photo.url)
             }
         }
     }
     for (card in state.tripCards) {
-        card.cover?.thumbUrl?.let(::add)
+        card.cover?.url?.let(::add)
     }
     for (course in state.foodMenu.courses) {
         for (dish in course.items) {
@@ -185,7 +185,7 @@ internal suspend fun preloadReviewExportAssets(
     val thumbDeferreds = thumbPaths.map { path ->
         async {
             val bitmap = runCatching {
-                mediaLoader.loadBitmap(path = path, density = density)?.asAndroidBitmap()
+                mediaLoader.loadBitmap(path = path, density = density, maxDimensionPx = 1280)?.asAndroidBitmap()
             }.getOrNull()
             path to bitmap
         }

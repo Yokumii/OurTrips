@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -324,11 +325,14 @@ private fun HighlightArtwork(layout: ReviewHighlightLayout, photos: List<MediaDT
 
 @Composable
 private fun HighlightTile(media: MediaDTO, modifier: Modifier = Modifier) {
+    val maxDecodePx = with(LocalDensity.current) { 260.dp.roundToPx() }
     AuthenticatedMediaImage(
-        path = media.thumbUrl,
+        path = media.url,
+        fallbackPath = media.thumbUrl,
         mimeTypeHint = media.mimeType,
         contentScale = ContentScale.Crop,
         showsPlaceholderChrome = false,
+        maxDecodePx = maxDecodePx,
         modifier = modifier,
     )
 }

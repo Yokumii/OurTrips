@@ -30,13 +30,13 @@ class ReviewLongImageAssetsTest {
             dishThumb = m4,
         )
         assertEquals(
-            listOf("/t/m1", "/t/m2", "/t/m3", "/t/m4"),
+            listOf("/t/m1", "/t/m2", "/u/m2", "/u/m3", "/u/m1", "/t/m4"),
             collectExportThumbPaths(baseState),
         )
 
         val lifeState = baseState.copy(selectedYear = null)
         assertEquals(
-            listOf("/t/m1", "/t/m2", "/t/m4"),
+            listOf("/t/m1", "/t/m2", "/u/m1", "/t/m4"),
             collectExportThumbPaths(lifeState),
         )
     }

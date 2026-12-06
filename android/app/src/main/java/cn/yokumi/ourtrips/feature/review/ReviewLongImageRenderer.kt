@@ -528,7 +528,7 @@ object ReviewLongImageRenderer {
                 drawCard(canvas, rect, dp(12f))
 
                 val artRect = RectF(cx + dp(9f), rowY + dp(9f), cx + colW - dp(9f), rowY + dp(9f) + artH)
-                val bitmaps = item.photos.mapNotNull { assets.thumbnails[it.thumbUrl] }
+                val bitmaps = item.photos.mapNotNull { assets.thumbnails[it.url] ?: assets.thumbnails[it.thumbUrl] }
                 drawHighlightArtwork(canvas, item.layout, bitmaps, artRect)
 
                 val innerW = colW - dp(18f)
@@ -891,7 +891,7 @@ object ReviewLongImageRenderer {
                 val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
 
                 canvas.withClip(clip) {
-                    val coverBitmap = card.cover?.thumbUrl?.let { assets.thumbnails[it] }
+                    val coverBitmap = card.cover?.let { assets.thumbnails[it.url] ?: assets.thumbnails[it.thumbUrl] }
                     if (coverBitmap != null) {
                         drawBitmapCenterCrop(this, coverBitmap, rect, bmpPaint)
                     } else {

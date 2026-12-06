@@ -326,10 +326,12 @@ class FakeApiClient : ApiClient {
 
     override suspend fun uploadMedia(
         slug: String,
-        mainJpeg: ByteArray,
-        thumbJpeg: ByteArray?,
+        mainBytes: ByteArray,
+        thumbBytes: ByteArray?,
         width: Int,
         height: Int,
+        mainMimeType: String,
+        thumbMimeType: String,
     ): MediaDTO {
         calls += "uploadMedia:$slug"
         return onUploadMedia(slug, width, height)

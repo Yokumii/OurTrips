@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 在真实 Android BitmapFactory + ExifInterface 运行时下验证照片降采样、方向校正、方形缩略图与 EXIF 脱敏。 */
+/** 在真实 Android ImageDecoder / BitmapFactory + ExifInterface 运行时下验证降采样、方向校正、格式保真与脱敏。 */
 @RunWith(AndroidJUnit4::class)
 class PhotoPreprocessorInstrumentedTest {
 
@@ -35,19 +35,46 @@ class PhotoPreprocessorInstrumentedTest {
         return out.toByteArray()
     }
 
+    private fun encodeTransparentPng(width: Int, height: Int): ByteArray {
+        val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.TRANSPARENT)
+        bitmap.setPixel(width / 2, height / 2, Color.argb(255, 220, 60, 40))
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
     @Test
-    fun downscalesOversizedImageAndGeneratesSquareThumbnail() {
-        val raw = encodeSampleJpeg(width = 3000, height = 1500)
+    fun downscalesOversizedImageAndGeneratesSquareWebpThumbnail() {
+        val raw = encodeSampleJpeg(width = 4000, height = 2000)
 
         val prepared = PhotoPreprocessor.prepare(raw)
 
         assertEquals(PhotoPreprocessor.MAX_LONG_EDGE, prepared.width)
         assertEquals(PhotoPreprocessor.MAX_LONG_EDGE / 2, prepared.height)
+        assertEquals(PhotoPreprocessor.MIME_JPEG, prepared.mainMimeType)
+        assertEquals(PhotoPreprocessor.MIME_WEBP, prepared.thumbMimeType)
 
         val thumbBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(prepared.thumbJpeg, 0, prepared.thumbJpeg.size, thumbBounds)
+        BitmapFactory.decodeByteArray(prepared.thumbBytes, 0, prepared.thumbBytes.size, thumbBounds)
         assertEquals(PhotoPreprocessor.THUMB_SIDE, thumbBounds.outWidth)
         assertEquals(PhotoPreprocessor.THUMB_SIDE, thumbBounds.outHeight)
+    }
+
+    @Test
+    fun preservesLosslessPngAndTransparencyForPngScreenshots() {
+        val raw = encodeTransparentPng(width = 600, height = 400)
+
+        val prepared = PhotoPreprocessor.prepare(raw)
+
+        assertEquals(600, prepared.width)
+        assertEquals(400, prepared.height)
+        assertEquals(PhotoPreprocessor.MIME_PNG, prepared.mainMimeType)
+        val decoded = BitmapFactory.decodeByteArray(prepared.mainBytes, 0, prepared.mainBytes.size)
+        assertNotNull(decoded)
+        assertEquals(0, Color.alpha(decoded!!.getPixel(0, 0)))
+        decoded.recycle()
     }
 
     @Test
@@ -76,9 +103,9 @@ class PhotoPreprocessorInstrumentedTest {
         assertEquals(120.1551, prepared.longitude!!, 0.001)
 
         // 重编码后的主图应已彻底脱敏，不含原始 GPS 信息。
-        val outputExif = ExifInterface(ByteArrayInputStream(prepared.mainJpeg))
+        val outputExif = ExifInterface(ByteArrayInputStream(prepared.mainBytes))
         assertNull(outputExif.latLong)
-        assertTrue(prepared.mainJpeg.isNotEmpty())
+        assertTrue(prepared.mainBytes.isNotEmpty())
         file.delete()
     }
 }
