@@ -100,6 +100,13 @@ ourtrips.apiOrigin.debug=http://127.0.0.1:5173
 # [拉取依赖所需] Mapbox Maven 仓库下载密钥（具备 DOWNLOADS:READ 权限的 sk.eyJ1... 密钥）
 # 也可不写在此文件，改用环境变量 MAPBOX_DOWNLOADS_TOKEN 或全局 ~/.gradle/gradle.properties 配置
 MAPBOX_DOWNLOADS_TOKEN=sk.eyJ1Ijoi...
+
+# [可选] Release 签名配置（也可放在 android/keystore.properties，或通过 -P / OURTRIPS_SIGNING_* 环境变量提供）
+# 四项全部省略时将输出未签名 Release 包（不会回退 debug 签名）；仅配置部分项时构建会直接报错
+ourtrips.signing.storeFile=keystore/release.jks
+ourtrips.signing.storePassword=<your-store-password>
+ourtrips.signing.keyAlias=ourtrips
+ourtrips.signing.keyPassword=<your-key-password>
 ```
 
 ### 3. 构建与运行
@@ -114,6 +121,40 @@ cd android && ./gradlew :app:installDebug
 
 # Windows PowerShell
 Set-Location android; .\gradlew.bat :app:installDebug
+```
+
+### 4. Release 打包与签名
+
+Release 构建默认开启 **AGP 9 完整 R8 代码优化与资源缩减**（自定义保留规则位于 `app/src/main/keepRules/rules.keep`）、强制禁用明文 HTTP（`usesCleartextTraffic="false"`），并在备份规则中排除了 Android Keystore 绑定的 Tink Keyset 与 DataStore 加密令牌。
+
+签名与版本配置按 `Gradle 属性 (-P)` > `环境变量` > `android/keystore.properties` > `android/local.properties` 优先级解析：
+
+| 配置项 | 环境变量 | 说明 |
+| --- | --- | --- |
+| `ourtrips.apiOrigin` | `OURTRIPS_API_ORIGIN` | 正式后端 HTTPS Origin（必填） |
+| `ourtrips.signing.storeFile` | `OURTRIPS_SIGNING_STORE_FILE` | Keystore 路径（相对路径基于 `android/` 解析） |
+| `ourtrips.signing.storePassword` | `OURTRIPS_SIGNING_STORE_PASSWORD` | Keystore 密码 |
+| `ourtrips.signing.keyAlias` | `OURTRIPS_SIGNING_KEY_ALIAS` | 密钥别名 |
+| `ourtrips.signing.keyPassword` | `OURTRIPS_SIGNING_KEY_PASSWORD` | 密钥密码 |
+| `ourtrips.versionCode` | `OURTRIPS_VERSION_CODE` | 可选，正整数版本号覆盖（默认 `1`） |
+| `ourtrips.versionName` | `OURTRIPS_VERSION_NAME` | 可选，展示版本名覆盖（默认 `1.0`） |
+
+> 密钥文件（`*.jks`、`*.keystore`、`android/keystore/`、`android/keystore.properties`、`android/local.properties`）均已加入 `.gitignore`，请务必离线妥善备份发布用 Keystore 与密码，避免后续无法覆盖安装升级。
+
+```bash
+# 构建 Release APK（输出至 android/app/build/outputs/apk/release/）
+cd android && ./gradlew :app:assembleRelease
+
+# 构建 Google Play App Bundle (AAB)（输出至 android/app/build/outputs/bundle/release/）
+cd android && ./gradlew :app:bundleRelease
+
+# 构建时临时覆盖版本号与版本名
+cd android && ./gradlew :app:assembleRelease \
+  -Pourtrips.versionCode=2 \
+  -Pourtrips.versionName=1.1.0
+
+# Windows PowerShell
+Set-Location android; .\gradlew.bat :app:assembleRelease
 ```
 
 ## 双地图引擎与降级机制

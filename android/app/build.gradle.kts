@@ -1,3 +1,4 @@
+import java.io.File
 import java.net.URI
 import java.util.Properties
 
@@ -9,15 +10,24 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// 后端地址在构建期固定，通过 android/local.properties 或 Gradle 属性提供
-//   ourtrips.apiOrigin：正式地址，release 构建使用，必须是 HTTPS
-//   ourtrips.apiOrigin.debug：可选的调试覆盖，debug 构建使用；不填则沿用正式地址
+// 后端地址与发布签名配置在构建期解析，优先级：
+//   Gradle 属性 (-P...) > 环境变量 > android/keystore.properties > android/local.properties
+//   ourtrips.apiOrigin / OURTRIPS_API_ORIGIN：正式地址，release 构建使用，必须是 HTTPS
+//   ourtrips.apiOrigin.debug / OURTRIPS_API_ORIGIN_DEBUG：可选的调试覆盖，debug 构建使用；不填则沿用正式地址
+//   ourtrips.signing.* / OURTRIPS_SIGNING_*：可选的 release 签名配置；全部省略时输出未签名包，缺项时直接报错
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
 }
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
+}
 
-fun apiOriginProperty(name: String): String =
-    (providers.gradleProperty(name).orNull ?: localProperties.getProperty(name)).orEmpty().trim()
+fun configProperty(name: String, envName: String? = null): String = (
+    providers.gradleProperty(name).orNull
+        ?: envName?.let { providers.environmentVariable(it).orNull }
+        ?: keystoreProperties.getProperty(name)
+        ?: localProperties.getProperty(name)
+    ).orEmpty().trim()
 
 fun validateApiOrigin(origin: String, name: String, requireHttps: Boolean): String {
     if (origin.isEmpty()) {
@@ -37,16 +47,71 @@ fun validateApiOrigin(origin: String, name: String, requireHttps: Boolean): Stri
     return origin
 }
 
+data class ReleaseSigningCredentials(
+    val storeFile: File,
+    val storePassword: String,
+    val keyAlias: String,
+    val keyPassword: String,
+)
+
+fun resolveReleaseSigning(): ReleaseSigningCredentials? {
+    val storeFilePath = configProperty("ourtrips.signing.storeFile", "OURTRIPS_SIGNING_STORE_FILE")
+    val storePassword = configProperty("ourtrips.signing.storePassword", "OURTRIPS_SIGNING_STORE_PASSWORD")
+    val keyAlias = configProperty("ourtrips.signing.keyAlias", "OURTRIPS_SIGNING_KEY_ALIAS")
+    val keyPassword = configProperty("ourtrips.signing.keyPassword", "OURTRIPS_SIGNING_KEY_PASSWORD")
+
+    val entries = mapOf(
+        "ourtrips.signing.storeFile" to storeFilePath,
+        "ourtrips.signing.storePassword" to storePassword,
+        "ourtrips.signing.keyAlias" to keyAlias,
+        "ourtrips.signing.keyPassword" to keyPassword,
+    )
+    if (entries.values.all { it.isEmpty() }) {
+        return null
+    }
+    val missing = entries.filterValues { it.isEmpty() }.keys
+    if (missing.isNotEmpty()) {
+        throw GradleException(
+            "Incomplete release signing config; missing: ${missing.joinToString(", ")}. " +
+                "Set all four ourtrips.signing.* properties (or OURTRIPS_SIGNING_* env vars), " +
+                "or omit all of them to build an unsigned release package.",
+        )
+    }
+    val resolvedStoreFile = File(storeFilePath).let { file ->
+        if (file.isAbsolute) file else rootProject.file(storeFilePath)
+    }
+    if (!resolvedStoreFile.isFile) {
+        throw GradleException(
+            "Release keystore file not found at ${resolvedStoreFile.path} " +
+                "(from ourtrips.signing.storeFile=$storeFilePath).",
+        )
+    }
+    return ReleaseSigningCredentials(
+        storeFile = resolvedStoreFile,
+        storePassword = storePassword,
+        keyAlias = keyAlias,
+        keyPassword = keyPassword,
+    )
+}
+
 val releaseApiOrigin = validateApiOrigin(
-    origin = apiOriginProperty("ourtrips.apiOrigin"),
+    origin = configProperty("ourtrips.apiOrigin", "OURTRIPS_API_ORIGIN"),
     name = "ourtrips.apiOrigin",
     requireHttps = true,
 )
 val debugApiOrigin = validateApiOrigin(
-    origin = apiOriginProperty("ourtrips.apiOrigin.debug").ifEmpty { releaseApiOrigin },
+    origin = configProperty("ourtrips.apiOrigin.debug", "OURTRIPS_API_ORIGIN_DEBUG").ifEmpty { releaseApiOrigin },
     name = "ourtrips.apiOrigin.debug",
     requireHttps = false,
 )
+val appVersionCode = configProperty("ourtrips.versionCode", "OURTRIPS_VERSION_CODE")
+    .ifEmpty { "1" }
+    .toIntOrNull()
+    ?.takeIf { it > 0 }
+    ?: throw GradleException("ourtrips.versionCode must be a positive integer.")
+val appVersionName = configProperty("ourtrips.versionName", "OURTRIPS_VERSION_NAME")
+    .ifEmpty { "1.0" }
+val releaseSigning = resolveReleaseSigning()
 
 // 网页深链的 App Links host。
 val appLinkHost = URI(releaseApiOrigin).host
@@ -61,11 +126,22 @@ android {
         applicationId = "cn.yokumi.ourtrips"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLinkHost"] = appLinkHost
+    }
+
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = releaseSigning.storeFile
+                storePassword = releaseSigning.storePassword
+                keyAlias = releaseSigning.keyAlias
+                keyPassword = releaseSigning.keyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -74,9 +150,11 @@ android {
         }
         release {
             buildConfigField("String", "OURTRIPS_API_ORIGIN", "\"$releaseApiOrigin\"")
+            if (releaseSigning != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -87,6 +165,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
     }
 }
 

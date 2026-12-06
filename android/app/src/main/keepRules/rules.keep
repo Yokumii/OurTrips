@@ -1,12 +1,9 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# OurTrips Release R8 keep rules.
+# AGP 9 automatically combines src/main/keepRules/*.keep with default Android R8 optimization rules.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# MapboxTravelMap.compositeMapViewAnnotations identifies Mapbox compass, scale bar, logo, and
+# attribution decorative views via child.javaClass.name so they are excluded from share screenshots.
+-keepnames class com.mapbox.maps.plugin.compass.**
+-keepnames class com.mapbox.maps.plugin.scalebar.**
+-keepnames class com.mapbox.maps.plugin.logo.**
+-keepnames class com.mapbox.maps.plugin.attribution.**

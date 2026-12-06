@@ -1,13 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 11 及以下（API < 31）自动备份规则：
+    排除绑定本机 Android Keystore 的 Tink 密钥集与保存加密登录令牌的 DataStore，
+    避免跨设备恢复后触发解密异常或泄漏凭据。
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="cn.yokumi.ourtrips.session.keyset.xml" />
+    <exclude domain="file" path="datastore/ourtrips_preferences.preferences_pb" />
 </full-backup-content>
