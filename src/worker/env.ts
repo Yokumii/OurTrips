@@ -9,6 +9,7 @@ export interface WorkerEnv {
   ALLOW_REGISTRATION?: string;
   APPLE_APP_ID?: string;
   APPLE_TEAM_ID?: string;
+  GITHUB_TOKEN?: string;
 }
 
 interface SpaceContext {

@@ -105,6 +105,7 @@ enum MapDetailSelection: Identifiable, Hashable {
 @MainActor
 final class AppState {
     let api: APIClient
+    let updates = AppUpdateStore()
 
     // Server & Auth
     let serverOrigin: String

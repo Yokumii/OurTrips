@@ -1,0 +1,36 @@
+name: 问题反馈
+description: 反馈 Web、iOS 客户端或后端的 Bug
+labels:
+  - bug
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 所属平台
+      options:
+        - Web 前端
+        - iOS 客户端
+        - Cloudflare Worker 后端
+        - 构建与部署
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本与环境
+      placeholder: 例如：v0.1.8 / iOS 26.0 / Chrome 135
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 问题描述与复现步骤
+      placeholder: 请简述遇到的问题及复现方式
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 日志或截图（可选）
+      placeholder: 可粘贴报错信息、截图或录屏

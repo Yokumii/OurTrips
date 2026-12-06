@@ -1,4 +1,6 @@
 // Copy to Backend.local.xcconfig. $() keeps // from starting an xcconfig comment.
-OURTRIPS_API_ORIGIN = https:/$()/trips.yokumi.cn
+OURTRIPS_API_ORIGIN = https:/$()/trips.example.com
+// Optional Universal Links domain override:
+// OURTRIPS_ASSOCIATED_DOMAIN = trips.example.com
 // Debug-only local development example:
 // OURTRIPS_API_ORIGIN = http:/$()/localhost:5173

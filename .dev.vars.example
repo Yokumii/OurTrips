@@ -3,3 +3,5 @@
 MAPBOX_TOKEN=
 # 是否允许自由注册（true / invite_only）
 ALLOW_REGISTRATION=true
+# 可选：GitHub Token（提升 /api/updates/ios 请求 GitHub Releases 的限额）
+GITHUB_TOKEN=

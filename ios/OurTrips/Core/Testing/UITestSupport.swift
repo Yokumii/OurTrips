@@ -21,6 +21,14 @@
             ProcessInfo.processInfo.arguments.contains("-UITestExpireOnSave")
         }
 
+        static var updateScenario: String? {
+            let args = ProcessInfo.processInfo.arguments
+            guard let index = args.firstIndex(of: "-UITestUpdateScenario"), args.indices.contains(index + 1) else {
+                return nil
+            }
+            return args[index + 1]
+        }
+
         static var initialOpenURL: URL? {
             let args = ProcessInfo.processInfo.arguments
             guard let idx = args.firstIndex(of: "-UITestOpenURL"), args.indices.contains(idx + 1) else {
@@ -451,6 +459,33 @@
 
             let method = (request.httpMethod ?? "GET").uppercased()
             let path = request.url?.path ?? ""
+
+            if method == "GET",
+                path == "/api/updates/ios" || path == "/repos/Yokumii/OurTrips/releases/latest"
+            {
+                let scenario = UITestSupport.updateScenario
+                if scenario == "failed" || (scenario == "fallback" && path == "/api/updates/ios") {
+                    return errorJSON(503, "Update source unavailable")
+                }
+                if scenario == "invalid-primary", path == "/api/updates/ios" {
+                    return (200, "application/json", Data("{}".utf8))
+                }
+                let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                let tag = scenario == "current" ? "v\(installed)" : "v9999.0.0"
+                return json(
+                    200,
+                    AppRelease(
+                        tagName: tag,
+                        body: path.hasPrefix("/repos/")
+                            ? "GitHub fallback release notes" : "OurTrips update release notes",
+                        htmlURL: URL(string: "https://github.com/Yokumii/OurTrips/releases/tag/\(tag)")!,
+                        publishedAt: "2026-11-29T00:00:00Z",
+                        draft: false,
+                        prerelease: false,
+                        assets: [.init(name: "OurTrips-unsigned.ipa", state: "uploaded")]
+                    )
+                )
+            }
 
             // Media GET
             if method == "GET", path.contains("/media/") {

@@ -1,0 +1,4 @@
+// Managed by release-please. Keep in sync with package.json.
+// x-release-please-start-version
+MARKETING_VERSION = 0.1.9
+// x-release-please-end

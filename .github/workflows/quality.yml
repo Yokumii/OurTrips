@@ -2,15 +2,99 @@ name: Quality
 
 on:
   pull_request:
-  push:
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Quality Gate
+  changes:
+    name: Detect Changed Scope
     runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      docs: ${{ steps.filter.outputs.docs }}
+      tokens: ${{ steps.filter.outputs.tokens }}
+      ios: ${{ steps.filter.outputs.ios }}
+      deps: ${{ steps.filter.outputs.deps }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
 
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            {
+              echo "web=true"
+              echo "docs=true"
+              echo "tokens=true"
+              echo "ios=true"
+              echo "deps=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
+            CHANGED="$(git diff --name-only HEAD^1 HEAD)"
+          else
+            CHANGED="$(git diff --name-only HEAD~1 HEAD)"
+          fi
+
+          echo "Changed files:"
+          printf '%s\n' "$CHANGED"
+
+          web=false
+          docs=false
+          tokens=false
+          ios=false
+          deps=false
+
+          while IFS= read -r file; do
+            [[ -z "$file" ]] && continue
+            if [[ "$file" != "CHANGELOG.md" && "$file" =~ ^([^/]+\.md|docs/.*\.md|ios/[^/]+\.md|\.markdownlint.*|scripts/check-horizontal-rules\.sh)$ ]]; then
+              docs=true
+            fi
+            if [[ "$file" =~ ^(src/client/styles/tokens\.css|DESIGN\.md|scripts/check-token-consistency\.mjs)$ ]]; then
+              tokens=true
+            fi
+            if [[ ! "$file" =~ ^ios/[^/]+\.md$ && "$file" =~ ^(ios/|src/client/styles/tokens\.css$|src/shared/geo\.ts$|public/map/cities\.json$|package\.json$|\.release-please-manifest\.json$|scripts/check-ios-quality\.mjs$) ]]; then
+              ios=true
+            fi
+            if [[ "$file" =~ ^(package\.json|pnpm-lock\.yaml|scripts/check-dependencies\.mjs)$ ]]; then
+              deps=true
+            fi
+            if [[ "$file" =~ ^(src/|test/|migrations/|public/|index\.html$|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vite\.config\.|vitest\.config\.|wrangler\.jsonc$|biome\.json$|knip\.json$|scripts/|release-please-config\.json$|\.release-please-manifest\.json$|\.github/workflows/quality\.yml$) ]]; then
+              web=true
+            fi
+          done <<< "$CHANGED"
+
+          {
+            echo "web=$web"
+            echo "docs=$docs"
+            echo "tokens=$tokens"
+            echo "ios=$ios"
+            echo "deps=$deps"
+          } >> "$GITHUB_OUTPUT"
+
+  web-worker:
+    name: Web & Worker CI
+    needs: changes
+    if: >-
+      needs.changes.outputs.web == 'true' ||
+      needs.changes.outputs.docs == 'true' ||
+      needs.changes.outputs.tokens == 'true' ||
+      needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -27,16 +111,60 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run quality checks
-        run: pnpm check:ci
+      - name: Biome lint & format check
+        if: needs.changes.outputs.web == 'true'
+        run: pnpm exec biome check .
+
+      - name: Markdown & horizontal rule checks
+        if: needs.changes.outputs.docs == 'true' || needs.changes.outputs.web == 'true'
+        run: |
+          pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" "ios/*.md"
+          bash ./scripts/check-horizontal-rules.sh *.md docs/*.md ios/*.md
+
+      - name: Design token consistency check
+        if: needs.changes.outputs.tokens == 'true'
+        run: pnpm check:tokens
+
+      - name: Typecheck
+        if: needs.changes.outputs.web == 'true'
+        run: pnpm typecheck
+
+      - name: Unit & integration tests
+        if: needs.changes.outputs.web == 'true'
+        run: pnpm test
+
+      - name: Dependency & dead-code checks
+        if: needs.changes.outputs.deps == 'true' || needs.changes.outputs.web == 'true'
+        run: pnpm check:deps:ci
+
+      - name: Production build
+        if: needs.changes.outputs.web == 'true'
+        run: pnpm build
+
+  ios:
+    name: iOS Quality Gate
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.13.1
+
+      - name: Run iOS quality gate
+        run: node ./scripts/check-ios-quality.mjs
 
   dependency-review:
     name: Dependency Review
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && github.event.repository.private == false && needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -45,3 +173,33 @@ jobs:
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+
+  verify:
+    name: Quality Gate
+    needs:
+      - changes
+      - web-worker
+      - ios
+      - dependency-review
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required checks passed
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WEB_RESULT: ${{ needs.web-worker.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          DEPS_RESULT: ${{ needs.dependency-review.result }}
+        run: |
+          echo "changes=$CHANGES_RESULT web-worker=$WEB_RESULT ios=$IOS_RESULT dependency-review=$DEPS_RESULT"
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::Changed-scope detection failed."
+            exit 1
+          fi
+          for result in "$WEB_RESULT" "$IOS_RESULT" "$DEPS_RESULT"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::One or more scoped CI checks failed or were cancelled."
+              exit 1
+            fi
+          done
