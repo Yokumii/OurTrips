@@ -98,9 +98,10 @@ object PhotoPreprocessor {
             ?: throw IOException("Unable to open image URI")
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
+        val boundsStream = resolver.openInputStream(uri) ?: throw IOException("Unable to open image URI")
+        boundsStream.use { stream ->
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: throw IOException("Unable to open image URI")
+        }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw IOException("Unable to decode image bounds")
         }
