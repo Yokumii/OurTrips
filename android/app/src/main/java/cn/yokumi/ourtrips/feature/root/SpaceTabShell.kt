@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.BrandIcon
+import cn.yokumi.ourtrips.core.designsystem.BrandIconStyle
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
@@ -93,12 +94,13 @@ internal fun SpaceTabShell(
             snapshot == null -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
+                    BrandIcon(
+                        size = 52.dp,
+                        style = BrandIconStyle.Mark,
+                        animated = true,
+                        looping = true,
                     )
                     Text(
                         text = stringResource(R.string.main_loading_space),

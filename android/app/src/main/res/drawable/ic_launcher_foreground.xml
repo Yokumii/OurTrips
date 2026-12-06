@@ -1,30 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
-        <aapt:attr name="android:fillColor">
+    <!-- Subtle dashed meridian guide circle -->
+    <path
+        android:pathData="M73.72,54A19.72,19.72 0 0,1 73.62,55.96 M73.05,59.1A19.72,19.72 0 0,1 72.45,60.97 M71.08,63.86A19.72,19.72 0 0,1 70.01,65.51 M67.94,67.94A19.72,19.72 0 0,1 66.49,69.26 M63.86,71.08A19.72,19.72 0 0,1 62.12,71.97 M59.1,73.05A19.72,19.72 0 0,1 57.19,73.46 M54,73.72A19.72,19.72 0 0,1 52.04,73.62 M48.9,73.05A19.72,19.72 0 0,1 47.03,72.45 M44.14,71.08A19.72,19.72 0 0,1 42.49,70.01 M40.06,67.94A19.72,19.72 0 0,1 38.74,66.49 M36.92,63.86A19.72,19.72 0 0,1 36.03,62.12 M34.95,59.1A19.72,19.72 0 0,1 34.54,57.19 M34.28,54A19.72,19.72 0 0,1 34.38,52.04 M34.95,48.9A19.72,19.72 0 0,1 35.55,47.03 M36.92,44.14A19.72,19.72 0 0,1 37.99,42.49 M40.06,40.06A19.72,19.72 0 0,1 41.51,38.74 M44.14,36.92A19.72,19.72 0 0,1 45.88,36.03 M48.9,34.95A19.72,19.72 0 0,1 50.81,34.54 M54,34.28A19.72,19.72 0 0,1 55.96,34.38 M59.1,34.95A19.72,19.72 0 0,1 60.97,35.55 M63.86,36.92A19.72,19.72 0 0,1 65.51,37.99 M67.94,40.06A19.72,19.72 0 0,1 69.26,41.51 M71.08,44.14A19.72,19.72 0 0,1 71.97,45.88 M73.05,48.9A19.72,19.72 0 0,1 73.46,50.81"
+        android:strokeColor="#24F6F5F0"
+        android:strokeWidth="1.16"
+        android:strokeLineCap="butt" />
+    <!-- Twin broken orbital arcs forming stylized "O" -->
+    <path
+        android:pathData="M34.71,58.1A19.72,19.72 0 0,1 58.1,34.71"
+        android:strokeColor="#F5F6F5F0"
+        android:strokeWidth="5.57"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M73.29,49.9A19.72,19.72 0 0,1 49.9,73.29"
+        android:strokeColor="#F5F6F5F0"
+        android:strokeWidth="5.57"
+        android:strokeLineCap="round" />
+    <!-- Emerald-to-cobalt shared journey S-curve -->
+    <path
+        android:pathData="M40.08,67.92C42.4,48.78 65.6,59.22 67.92,40.08"
+        android:strokeWidth="4.76"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
             <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
+                android:startX="40.08"
+                android:startY="67.92"
+                android:endX="67.92"
+                android:endY="40.08"
                 android:type="linear">
-                <item
-                    android:color="#44000000"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00000000"
-                    android:offset="1.0" />
+                <item android:color="#FF10B981" android:offset="0.0" />
+                <item android:color="#FF38BDF8" android:offset="0.5" />
+                <item android:color="#FF3B82F6" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+    <!-- Origin companion waypoint (emerald) -->
+    <path android:fillColor="#FF10B981" android:pathData="M33.93,67.92a6.15,6.15 0 1,0 12.3,0a6.15,6.15 0 1,0 -12.3,0z" />
+    <path android:fillColor="#FF1A1916" android:pathData="M37.76,67.92a2.32,2.32 0 1,0 4.64,0a2.32,2.32 0 1,0 -4.64,0z" />
+    <!-- Destination companion waypoint (cobalt) -->
+    <path android:fillColor="#FF3B82F6" android:pathData="M61.19,40.08a6.73,6.73 0 1,0 13.46,0a6.73,6.73 0 1,0 -13.46,0z" />
+    <path android:fillColor="#FF1A1916" android:pathData="M65.37,40.08a2.55,2.55 0 1,0 5.1,0a2.55,2.55 0 1,0 -5.1,0z" />
 </vector>

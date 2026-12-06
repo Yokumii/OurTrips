@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Twin orbital arcs -->
+    <path
+        android:pathData="M36.04,57.82A18.36,18.36 0 0,1 57.82,36.04"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.51"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M71.96,50.18A18.36,18.36 0 0,1 50.18,71.96"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.51"
+        android:strokeLineCap="round" />
+    <!-- Journey S-curve -->
+    <path
+        android:pathData="M41.04,66.96C43.2,49.14 64.8,58.86 66.96,41.04"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.64"
+        android:strokeLineCap="round" />
+    <!-- Origin & destination companion waypoint rings (evenOdd cutouts) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M35.32,66.96a5.72,5.72 0 1,0 11.45,0a5.72,5.72 0 1,0 -11.45,0z M38.88,66.96a2.16,2.16 0 1,0 4.32,0a2.16,2.16 0 1,0 -4.32,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M60.7,41.04a6.26,6.26 0 1,0 12.53,0a6.26,6.26 0 1,0 -12.53,0z M64.58,41.04a2.38,2.38 0 1,0 4.75,0a2.38,2.38 0 1,0 -4.75,0z" />
+</vector>

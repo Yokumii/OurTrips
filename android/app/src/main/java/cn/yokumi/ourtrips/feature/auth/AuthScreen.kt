@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,13 +51,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.designsystem.BrandIcon
+import cn.yokumi.ourtrips.core.designsystem.BrandIconStyle
 import cn.yokumi.ourtrips.core.designsystem.EditorialLabeledTextField
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.designsystem.brandBadgeShape
 import cn.yokumi.ourtrips.core.state.SessionState
+
+private val AUTH_BRAND_BADGE_SIZE = 40.dp
 
 /** 输入框的测试标签；仅测试使用，不参与界面文案。 */
 private const val EMAIL_FIELD_TAG = "auth.email"
@@ -117,15 +124,32 @@ internal fun AuthScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.widthIn(max = 420.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    BrandIcon(
+                        size = AUTH_BRAND_BADGE_SIZE,
+                        style = BrandIconStyle.Badge,
+                        animated = true,
+                        modifier = Modifier.shadow(
+                            elevation = 8.dp,
+                            shape = brandBadgeShape(AUTH_BRAND_BADGE_SIZE),
+                            ambientColor = Color.Black.copy(alpha = 0.16f),
+                            spotColor = Color.Black.copy(alpha = 0.22f),
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.4).sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
                 Text(
                     text = stringResource(R.string.auth_tagline),
                     style = MaterialTheme.typography.bodyMedium,

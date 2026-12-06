@@ -9,4 +9,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Cold-launch splash theme for API 24-30; API 31+ overrides via values-v31/themes.xml. -->
+    <style name="Theme.OurTrips.Starting" parent="Theme.OurTrips">
+        <item name="android:windowBackground">@drawable/launch_screen_background</item>
+    </style>
 </resources>

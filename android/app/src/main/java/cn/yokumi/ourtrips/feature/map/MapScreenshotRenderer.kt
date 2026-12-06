@@ -16,6 +16,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.BrandMarkCanvas
 import cn.yokumi.ourtrips.core.designsystem.CharcoalBackground
 import cn.yokumi.ourtrips.core.designsystem.CharcoalBorder
 import cn.yokumi.ourtrips.core.designsystem.CharcoalInk
@@ -339,7 +340,13 @@ object MapScreenshotRenderer {
         attribution: String,
     ) {
         val iconSize = dp(14f)
-        drawBrandMark(canvas, startX + iconSize / 2f, centerY, iconSize / 2f, inkMuted)
+        BrandMarkCanvas.drawMonochromeOrbit(
+            canvas = canvas,
+            cx = startX + iconSize / 2f,
+            cy = centerY,
+            size = iconSize,
+            color = inkMuted,
+        )
 
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = inkMuted
@@ -357,29 +364,6 @@ object MapScreenshotRenderer {
         }
         val attrBaseline = centerY - (attrPaint.ascent() + attrPaint.descent()) / 2f
         canvas.drawText(attribution, endX, attrBaseline, attrPaint)
-    }
-
-    /** 简约单色指南针/足迹品牌徽标（对齐 iOS `BrandIconView(style: .monochrome)`）。 */
-    internal fun drawBrandMark(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int) {
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            this.color = color
-            strokeWidth = radius * 0.24f
-        }
-        canvas.drawCircle(cx, cy, radius * 0.86f, stroke)
-
-        val diamond = Path().apply {
-            moveTo(cx, cy - radius * 0.52f)
-            lineTo(cx + radius * 0.26f, cy)
-            lineTo(cx, cy + radius * 0.52f)
-            lineTo(cx - radius * 0.26f, cy)
-            close()
-        }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            this.color = color
-        }
-        canvas.drawPath(diamond, fill)
     }
 
     private fun buildStaticLayout(text: String, paint: TextPaint, widthPx: Int): StaticLayout =

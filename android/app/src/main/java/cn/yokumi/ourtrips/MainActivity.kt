@@ -1,7 +1,11 @@
 package cn.yokumi.ourtrips
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +17,8 @@ import cn.yokumi.ourtrips.feature.root.OurTripsApp
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
+private const val SYSTEM_SPLASH_EXIT_DURATION_MS = 220L
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
@@ -20,7 +26,10 @@ class MainActivity : ComponentActivity() {
     lateinit var sessionManager: SessionManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // API 24-30 切回正式窗口主题，避免冷启动图标留在底层窗口背景上。
+        setTheme(R.style.Theme_OurTrips)
         super.onCreate(savedInstanceState)
+        configureSystemSplashExit()
         enableEdgeToEdge()
         setContent {
             OurTripsTheme {
@@ -28,6 +37,31 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleDeepLinkIntent(intent)
+    }
+
+    private fun configureSystemSplashExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setOnExitAnimationListener { splashView ->
+            var removed = false
+            fun removeOnce() {
+                if (!removed) {
+                    removed = true
+                    splashView.remove()
+                }
+            }
+            splashView.animate()
+                .alpha(0f)
+                .setDuration(SYSTEM_SPLASH_EXIT_DURATION_MS)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) = removeOnce()
+
+                        override fun onAnimationCancel(animation: Animator) = removeOnce()
+                    },
+                )
+                .start()
+        }
     }
 
     // 冷启动路径里 intent 在 onCreate 与 onResume 之间可能被更新，再进行一次处理。

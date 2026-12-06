@@ -19,6 +19,7 @@ import android.text.TextUtils
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
+import cn.yokumi.ourtrips.core.designsystem.BrandMarkCanvas
 import cn.yokumi.ourtrips.core.designsystem.Danger
 import cn.yokumi.ourtrips.core.designsystem.Good
 import cn.yokumi.ourtrips.core.designsystem.Ink
@@ -37,7 +38,6 @@ import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.core.ui.tripColor
-import cn.yokumi.ourtrips.feature.map.MapScreenshotRenderer
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.ceil
@@ -192,11 +192,11 @@ object ReviewLongImageRenderer {
         val ellipsized = TextUtils.ellipsize(subtitle, subPaint, maxSubW, TextUtils.TruncateAt.END).toString()
         canvas.drawText(ellipsized, x, baselineForCenter(centerY, subPaint), subPaint)
 
-        MapScreenshotRenderer.drawBrandMark(
+        BrandMarkCanvas.drawMonochromeOrbit(
             canvas = canvas,
             cx = x + w - brandWidth - dp(4f) - iconSize / 2f,
             cy = centerY,
-            radius = iconSize / 2f,
+            size = iconSize,
             color = ink3,
         )
         canvas.drawText(brandText, x + w, baselineForCenter(centerY, brandPaint), brandPaint)

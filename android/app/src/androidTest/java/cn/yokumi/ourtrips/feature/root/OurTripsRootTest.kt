@@ -79,7 +79,20 @@ class OurTripsRootTest {
     fun bootingShowsTheLaunchScreen() {
         setContent(SessionState(isBooting = true))
 
+        composeRule.onNodeWithText(context.getString(R.string.app_name)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.launch_syncing)).assertIsDisplayed()
+    }
+
+    @Test
+    fun launchScreenShowsBrandTaglineBeforeSyncCaption() {
+        composeRule.setContent {
+            OurTripsTheme {
+                LaunchScreen(showSyncCaption = false)
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.app_name)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.launch_tagline)).assertIsDisplayed()
     }
 
     @Test

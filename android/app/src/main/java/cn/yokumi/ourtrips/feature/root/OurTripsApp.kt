@@ -1,5 +1,11 @@
 package cn.yokumi.ourtrips.feature.root
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,7 +19,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.designsystem.isSystemReducedMotion
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
@@ -41,9 +51,15 @@ import cn.yokumi.ourtrips.feature.map.MapViewModel
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+
+private const val COLD_LAUNCH_SPLASH_MIN_MS = 1120L
+private const val COLD_LAUNCH_SPLASH_REDUCED_MOTION_MS = 320L
+private const val SPLASH_EXIT_DURATION_MS = 360
 
 /**
  * 应用根界面：收集会话与空间状态，推导当前阶段并同步到根导航图，全局提示转成 Snackbar。
@@ -63,6 +79,7 @@ fun OurTripsApp(modifier: Modifier = Modifier, viewModel: RootViewModel = hiltVi
         onRetrySpace = viewModel::retrySpaceLoad,
         onLogout = viewModel::logout,
         onSwitchSpace = viewModel::selectSpace,
+        holdSplashIntro = true,
         modifier = modifier,
     )
 }
@@ -80,6 +97,8 @@ internal fun OurTripsRoot(
     onLogout: () -> Unit,
     onSwitchSpace: (String) -> Unit,
     modifier: Modifier = Modifier,
+    // 生产冷启动保留一次完整 Orbit 动效节拍并平滑淡出至目标页；测试与预览默认关闭以保持确定性。
+    holdSplashIntro: Boolean = false,
     // 登录页的内容槽：默认用 Hilt 接线的 AuthViewModel；测试环境没有 Hilt 宿主，可传入替身。
     authContent: @Composable () -> Unit = {
         val viewModel: AuthViewModel = hiltViewModel()
@@ -232,6 +251,23 @@ internal fun OurTripsRoot(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val reduceMotion = remember(context) { isSystemReducedMotion(context) }
+    var splashIntroCompleted by rememberSaveable { mutableStateOf(!holdSplashIntro) }
+    var splashDismissed by rememberSaveable { mutableStateOf(!holdSplashIntro) }
+
+    LaunchedEffect(holdSplashIntro, reduceMotion) {
+        if (!holdSplashIntro || splashIntroCompleted) return@LaunchedEffect
+        val minMs = if (reduceMotion) COLD_LAUNCH_SPLASH_REDUCED_MOTION_MS else COLD_LAUNCH_SPLASH_MIN_MS
+        delay(minMs.milliseconds)
+        splashIntroCompleted = true
+    }
+
+    LaunchedEffect(holdSplashIntro, splashIntroCompleted, sessionState.isBooting) {
+        if (holdSplashIntro && splashIntroCompleted && !sessionState.isBooting && !splashDismissed) {
+            splashDismissed = true
+        }
+    }
+
     LaunchedEffect(messages) {
         messages.collect { message ->
             snackbarHostState.showSnackbar(
@@ -241,7 +277,9 @@ internal fun OurTripsRoot(
         }
     }
 
-    // 外层只承担全局 Snackbar；窗口边距由内部界面各自处理（顶栏/底栏/imePadding）。
+    val showSplashOverlay = holdSplashIntro && (!splashDismissed || sessionState.isBooting)
+
+    // 外层承载根导航、冷启动闪屏覆盖层与全局 Snackbar；窗口边距由内部界面各自处理。
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -249,7 +287,16 @@ internal fun OurTripsRoot(
             modifier = Modifier.fillMaxSize(),
         ) {
             composable<LaunchRoute> {
-                LaunchScreen()
+                if (holdSplashIntro) {
+                    // 闪屏内容由上层平滑淡出覆盖层统一绘制，避免底图重复叠加。
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                    )
+                } else {
+                    LaunchScreen(showSyncCaption = true)
+                }
             }
             composable<AuthRoute> {
                 authContent()
@@ -258,6 +305,18 @@ internal fun OurTripsRoot(
                 // 路由参数（会话代序）变化时导航会重建本条目，主界面及其模态、各 Tab 状态随之重置。
                 mainShellContent()
             }
+        }
+        AnimatedVisibility(
+            visible = showSplashOverlay,
+            enter = EnterTransition.None,
+            exit = fadeOut(animationSpec = tween(SPLASH_EXIT_DURATION_MS)) +
+                scaleOut(
+                    targetScale = if (reduceMotion) 1f else 1.04f,
+                    animationSpec = tween(SPLASH_EXIT_DURATION_MS),
+                ),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LaunchScreen(showSyncCaption = splashIntroCompleted && sessionState.isBooting)
         }
         SnackbarHost(
             hostState = snackbarHostState,
