@@ -107,6 +107,7 @@ internal fun MapTabScreen(
     bindings: MapTabBindings,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
     allowMapbox: Boolean = true,
     onOpenTripDetail: (String) -> Unit = {},
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit = { _, _ -> },
@@ -123,14 +124,16 @@ internal fun MapTabScreen(
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
-        SpaceTabShell(
-            space = space,
-            icon = Icons.Filled.Layers,
-            title = stringResource(R.string.tab_map),
-            summary = null,
-            onRetry = onRetry,
-            modifier = modifier,
-        )
+        if (isActive) {
+            SpaceTabShell(
+                space = space,
+                icon = Icons.Filled.Layers,
+                title = stringResource(R.string.tab_map),
+                summary = null,
+                onRetry = onRetry,
+                modifier = modifier,
+            )
+        }
         return
     }
 
@@ -254,7 +257,9 @@ internal fun MapTabScreen(
                 availableYears = indexes?.availableYears.orEmpty(),
                 settings = bindings.settings,
                 fogWeights = bindings.fogResult?.weights.orEmpty(),
-                showUserLocationPuck = locationController.hasLocatedOnce && locationController.hasLocationPermission(),
+                showUserLocationPuck = isActive &&
+                    locationController.hasLocatedOnce &&
+                    locationController.hasLocationPermission(),
                 telemetryEnabled = telemetryEnabled,
                 onTelemetryStateRead = { telemetryEnabled = it },
                 selectedPlaceId = selectedPlaceId,
@@ -309,173 +314,176 @@ internal fun MapTabScreen(
         }
 
         // 地图悬浮控件随底图深浅自适应对比度（对齐 iOS `.environment(\.colorScheme, isMapCanvasDark)`）。
-        OurTripsTheme(darkTheme = isMapCanvasDark) {
-            val colors = OurTripsThemeDefaults.colors
-            Box(modifier = Modifier.fillMaxSize()) {
-                // 选点模式顶部提示横幅，或未配置 Mapbox 公开令牌时的矢量降级状态提示。
-                if (isPickingCoordinate) {
-                    CoordinatePickBanner(
-                        onCancel = { onCancelPickCoordinate?.invoke() },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = topChromeInset + 8.dp, start = 16.dp, end = 16.dp),
-                    )
-                } else if (!useMapboxEngine) {
-                    FallbackStatusChip(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = topChromeInset + 8.dp),
-                    )
-                }
+        // 切至其他 Tab 时挂起覆盖层与弹窗，仅保活底层地图画布，避免语义泄漏或弹窗覆盖其他页面。
+        if (isActive) {
+            OurTripsTheme(darkTheme = isMapCanvasDark) {
+                val colors = OurTripsThemeDefaults.colors
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // 选点模式顶部提示横幅，或未配置 Mapbox 公开令牌时的矢量降级状态提示。
+                    if (isPickingCoordinate) {
+                        CoordinatePickBanner(
+                            onCancel = { onCancelPickCoordinate?.invoke() },
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topChromeInset + 8.dp, start = 16.dp, end = 16.dp),
+                        )
+                    } else if (!useMapboxEngine) {
+                        FallbackStatusChip(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topChromeInset + 8.dp),
+                        )
+                    }
 
-                // 空空间欢迎卡（选点模式下隐藏）。
-                if (snapshot.places.isEmpty() && !isPickingCoordinate) {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        shadowElevation = 12.dp,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 28.dp),
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(20.dp),
+                    // 空空间欢迎卡（选点模式下隐藏）。
+                    if (snapshot.places.isEmpty() && !isPickingCoordinate) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 12.dp,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 28.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.map_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(R.string.map_empty_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (onSeedDemo != null) {
-                                EditorialSecondaryButton(
-                                    onClick = onSeedDemo,
-                                    enabled = !isSeedingDemo,
-                                    shape = CircleShape,
-                                    height = 38.dp,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                ) {
-                                    if (isSeedingDemo) {
-                                        CircularProgressIndicator(
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoAwesome,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = if (isSeedingDemo) {
-                                            stringResource(R.string.space_settings_seeding_demo)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(20.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.map_empty_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.map_empty_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (onSeedDemo != null) {
+                                    EditorialSecondaryButton(
+                                        onClick = onSeedDemo,
+                                        enabled = !isSeedingDemo,
+                                        shape = CircleShape,
+                                        height = 38.dp,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    ) {
+                                        if (isSeedingDemo) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
                                         } else {
-                                            stringResource(R.string.map_empty_seed_demo)
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Medium,
-                                    )
+                                            Icon(
+                                                imageVector = Icons.Filled.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                        }
+                                        Text(
+                                            text = if (isSeedingDemo) {
+                                                stringResource(R.string.space_settings_seeding_demo)
+                                            } else {
+                                                stringResource(R.string.map_empty_seed_demo)
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // 底部控制行：选中地点/旅程弹出详情抽屉或进入选点模式时淡出让位（对齐 iOS `bottomControlsBar`）。
-                val hasDetailSelection = selectedPlaceId != null || selectedTripId != null
-                AnimatedVisibility(
-                    visible = !hasDetailSelection && !isPickingCoordinate,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(
-                            start = MAP_OVERLAY_PADDING,
-                            end = MAP_OVERLAY_PADDING,
-                            bottom = controlsBottomInset + MAP_OVERLAY_PADDING,
-                        ),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    // 底部控制行：选中地点/旅程弹出详情抽屉或进入选点模式时淡出让位（对齐 iOS `bottomControlsBar`）。
+                    val hasDetailSelection = selectedPlaceId != null || selectedTripId != null
+                    AnimatedVisibility(
+                        visible = !hasDetailSelection && !isPickingCoordinate,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(
+                                start = MAP_OVERLAY_PADDING,
+                                end = MAP_OVERLAY_PADDING,
+                                bottom = controlsBottomInset + MAP_OVERLAY_PADDING,
+                            ),
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f),
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            if (bindings.settings.showFog) {
-                                bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                if (bindings.settings.showFog) {
+                                    bindings.fogResult?.let { FogStatsBadge(fogResult = it) }
+                                }
+                                val years = indexes?.availableYears.orEmpty()
+                                if (years.isNotEmpty()) {
+                                    EditorialYearFilterBar(
+                                        years = years,
+                                        selectedYear = bindings.selectedYear,
+                                        allLabel = stringResource(R.string.map_year_all),
+                                        showYearDots = true,
+                                        allowToggleOff = true,
+                                        floating = true,
+                                        onSelectYear = bindings.onSetYear,
+                                    )
+                                }
                             }
-                            val years = indexes?.availableYears.orEmpty()
-                            if (years.isNotEmpty()) {
-                                EditorialYearFilterBar(
-                                    years = years,
-                                    selectedYear = bindings.selectedYear,
-                                    allLabel = stringResource(R.string.map_year_all),
-                                    showYearDots = true,
-                                    allowToggleOff = true,
-                                    floating = true,
-                                    onSelectYear = bindings.onSetYear,
+
+                            // 右侧垂直地图工具列：回初始视图 / 定位 / 地图设置 / 刷新
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                FloatingMapButton(
+                                    icon = Icons.Filled.Home,
+                                    contentDescription = stringResource(R.string.map_reset_view),
+                                    onClick = {
+                                        selectedPlaceId = null
+                                        selectedTripId = null
+                                        cameraTarget = MapCameraTarget.FitAll
+                                        cameraRevision += 1
+                                    },
+                                )
+                                FloatingMapButton(
+                                    icon = Icons.Filled.MyLocation,
+                                    contentDescription = stringResource(R.string.map_locate_me),
+                                    isLoading = locationController.isLocating,
+                                    highlighted = locationController.hasLocatedOnce,
+                                    onClick = {
+                                        locationController.requestCurrentLocation(
+                                            launchPermissionRequest = launchLocationPermission,
+                                            onLocated = { coord ->
+                                                cameraTarget = MapCameraTarget.UserLocation(coord)
+                                                cameraRevision += 1
+                                            },
+                                            onError = bindings.onShowMessage,
+                                        )
+                                    },
+                                )
+                                FloatingMapButton(
+                                    icon = Icons.Filled.Layers,
+                                    contentDescription = stringResource(R.string.map_settings_open),
+                                    onClick = { showSettingsSheet = true },
+                                )
+                                FloatingMapButton(
+                                    icon = Icons.Filled.Refresh,
+                                    contentDescription = stringResource(R.string.map_refresh),
+                                    isLoading = space.isRefreshing,
+                                    onClick = onRetry,
                                 )
                             }
-                        }
-
-                        // 右侧垂直地图工具列：回初始视图 / 定位 / 地图设置 / 刷新
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            FloatingMapButton(
-                                icon = Icons.Filled.Home,
-                                contentDescription = stringResource(R.string.map_reset_view),
-                                onClick = {
-                                    selectedPlaceId = null
-                                    selectedTripId = null
-                                    cameraTarget = MapCameraTarget.FitAll
-                                    cameraRevision += 1
-                                },
-                            )
-                            FloatingMapButton(
-                                icon = Icons.Filled.MyLocation,
-                                contentDescription = stringResource(R.string.map_locate_me),
-                                isLoading = locationController.isLocating,
-                                highlighted = locationController.hasLocatedOnce,
-                                onClick = {
-                                    locationController.requestCurrentLocation(
-                                        launchPermissionRequest = launchLocationPermission,
-                                        onLocated = { coord ->
-                                            cameraTarget = MapCameraTarget.UserLocation(coord)
-                                            cameraRevision += 1
-                                        },
-                                        onError = bindings.onShowMessage,
-                                    )
-                                },
-                            )
-                            FloatingMapButton(
-                                icon = Icons.Filled.Layers,
-                                contentDescription = stringResource(R.string.map_settings_open),
-                                onClick = { showSettingsSheet = true },
-                            )
-                            FloatingMapButton(
-                                icon = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.map_refresh),
-                                isLoading = space.isRefreshing,
-                                onClick = onRetry,
-                            )
                         }
                     }
                 }
@@ -491,7 +499,7 @@ internal fun MapTabScreen(
         }
         val isOrganization = snapshot.space.type == SpaceType.ORGANIZATION
         val isAdmin = snapshot.space.isAdmin
-        if (indexes != null && !isPickingCoordinate && (activePlace != null || activeTrip != null)) {
+        if (isActive && indexes != null && !isPickingCoordinate && (activePlace != null || activeTrip != null)) {
             val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             EditorialModalBottomSheet(
                 onDismissRequest = {
@@ -564,7 +572,7 @@ internal fun MapTabScreen(
         }
 
         // 地图设置底部抽屉（完整对齐 iOS `MapSettingsSheet`）。
-        if (showSettingsSheet) {
+        if (isActive && showSettingsSheet) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             EditorialModalBottomSheet(
                 onDismissRequest = { showSettingsSheet = false },

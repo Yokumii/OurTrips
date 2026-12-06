@@ -3,6 +3,8 @@ package cn.yokumi.ourtrips.feature.root
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -51,8 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +92,8 @@ private val FLOATING_TOP_BAR_CLEARANCE = 56.dp
 private val FLOATING_BOTTOM_DOCK_HEIGHT = 58.dp
 private val FLOATING_BOTTOM_DOCK_MARGIN = 10.dp
 private val FLOATING_BOTTOM_DOCK_CLEARANCE = FLOATING_BOTTOM_DOCK_HEIGHT + FLOATING_BOTTOM_DOCK_MARGIN + 10.dp
+private const val TAB_ENTER_TRANSITION_MS = 180
+private const val TAB_EXIT_TRANSITION_MS = 150
 
 /** 四个 Tab 的清单；选中/未选中图标对齐 iOS MainTabView 的 SF Symbols（map / journey / calendar / sparkles）。 */
 private data class MainTabSpec(
@@ -189,179 +195,215 @@ internal fun MainShell(
         navController.popBackStack(CalendarHomeRoute, inclusive = false)
     }
 
-    val floatingChromeInsets = when {
-        !isTopLevel -> PaddingValues(0.dp)
-        isMapHome -> PaddingValues(top = FLOATING_TOP_BAR_CLEARANCE, bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
-        else -> PaddingValues(bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
+    val mapFloatingChromeInsets = remember {
+        PaddingValues(top = FLOATING_TOP_BAR_CLEARANCE, bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
     }
+    val nonMapFloatingChromeInsets = remember {
+        PaddingValues(bottom = FLOATING_BOTTOM_DOCK_CLEARANCE)
+    }
+    val detailChromeInsets = remember { PaddingValues(0.dp) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // 非地图顶层 Tab 使用紧凑的暖纸细描边顶栏（避免占满地图空间，也避免 M3 TopAppBar 的沉重感）。
-            if (isTopLevel && !isMapHome) {
-                EditorialTopChromeBar(
-                    session = session,
+        // 地图层常驻在底层保活，切 Tab 或进入详情页时不销毁底层 MapView，避免再次切回时重载黑屏并保留相机视角。
+        CompositionLocalProvider(LocalFloatingChromeInsets provides mapFloatingChromeInsets) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (isMapHome) Modifier else Modifier.clearAndSetSemantics {}),
+            ) {
+                MapTabScreen(
                     space = space,
-                    onSwitchSpace = onSwitchSpace,
-                    onLogout = onLogout,
-                    onOpenTripEditor = actions.onOpenTripEditor?.let { open -> { open(null) } },
-                    onOpenBillEditor = actions.onOpenBillEditor?.let { open -> { open(null) } },
-                    onOpenSpaceSettings = actions.onOpenSpaceSettings,
+                    indexes = indexes,
+                    bindings = mapTab,
+                    onRetry = onRetrySpace,
+                    isActive = isMapHome,
+                    onOpenTripDetail = { tripId -> navController.navigate(MapTripDetailRoute(tripId)) },
+                    onOpenLightbox = actions.onOpenLightbox,
+                    isSeedingDemo = actions.isSeedingDemo,
+                    onSeedDemo = actions.onSeedDemo,
+                    isPickingCoordinate = isPickingCoordinate,
+                    onPickCoordinate = actions.onPickCoordinate,
+                    onCancelPickCoordinate = actions.onCancelPickCoordinate,
+                    currentUserId = session.user?.id.orEmpty(),
+                    onAddMomentAtPlace = actions.onOpenNewMoment,
+                    onDeletePlace = actions.onDeletePlace,
+                    onEditMoment = actions.onEditMoment,
+                    onDeleteMoment = actions.onDeleteMoment,
                 )
             }
+        }
 
-            CompositionLocalProvider(LocalFloatingChromeInsets provides floatingChromeInsets) {
-                NavHost(
-                    navController = navController,
-                    startDestination = MapTabRoute,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    navigation<MapTabRoute>(startDestination = MapHomeRoute) {
-                        composable<MapHomeRoute> {
-                            MapTabScreen(
-                                space = space,
-                                indexes = indexes,
-                                bindings = mapTab,
-                                onRetry = onRetrySpace,
-                                onOpenTripDetail = { tripId -> navController.navigate(MapTripDetailRoute(tripId)) },
-                                onOpenLightbox = actions.onOpenLightbox,
-                                isSeedingDemo = actions.isSeedingDemo,
-                                onSeedDemo = actions.onSeedDemo,
-                                isPickingCoordinate = isPickingCoordinate,
-                                onPickCoordinate = actions.onPickCoordinate,
-                                onCancelPickCoordinate = actions.onCancelPickCoordinate,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onAddMomentAtPlace = actions.onOpenNewMoment,
-                                onDeletePlace = actions.onDeletePlace,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                            )
-                        }
-                        composable<MapTripDetailRoute> { entry ->
-                            val detail = entry.toRoute<MapTripDetailRoute>()
-                            TripDetailScreen(
-                                space = space,
-                                indexes = indexes,
-                                tripId = detail.tripId,
-                                onBack = {
-                                    if (navController.currentDestination?.hasRoute<MapTripDetailRoute>() == true) {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onOpenLightbox = actions.onOpenLightbox,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = actions.onOpenBillEditor,
-                                onDeleteBill = actions.onDeleteBill,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                                onEditTrip = actions.onOpenTripEditor,
-                            )
-                        }
+        // NavHost 始终占满全屏，各非地图顶层页面自带顶部栏，切换 Tab 时不会因外部顶栏增删导致布局跳变。
+        NavHost(
+            navController = navController,
+            startDestination = MapTabRoute,
+            enterTransition = { fadeIn(tween(TAB_ENTER_TRANSITION_MS)) },
+            exitTransition = { fadeOut(tween(TAB_EXIT_TRANSITION_MS)) },
+            popEnterTransition = { fadeIn(tween(TAB_ENTER_TRANSITION_MS)) },
+            popExitTransition = { fadeOut(tween(TAB_EXIT_TRANSITION_MS)) },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            navigation<MapTabRoute>(startDestination = MapHomeRoute) {
+                composable<MapHomeRoute> {
+                    // 透明占位：由底层常驻的 MapTabScreen 承接画面与手势。
+                    Box(modifier = Modifier.fillMaxSize())
+                }
+                composable<MapTripDetailRoute> { entry ->
+                    val detail = entry.toRoute<MapTripDetailRoute>()
+                    OpaqueDetailContainer(chromeInsets = detailChromeInsets) {
+                        TripDetailScreen(
+                            space = space,
+                            indexes = indexes,
+                            tripId = detail.tripId,
+                            onBack = {
+                                if (navController.currentDestination?.hasRoute<MapTripDetailRoute>() == true) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onOpenLightbox = actions.onOpenLightbox,
+                            currentUserId = session.user?.id.orEmpty(),
+                            onAddBill = actions.onOpenBillEditor,
+                            onDeleteBill = actions.onDeleteBill,
+                            onEditMoment = actions.onEditMoment,
+                            onDeleteMoment = actions.onDeleteMoment,
+                            onEditTrip = actions.onOpenTripEditor,
+                        )
                     }
-                    navigation<TripsTabRoute>(startDestination = TripsHomeRoute) {
-                        composable<TripsHomeRoute> {
-                            TripsTabScreen(
-                                space = space,
-                                indexes = indexes,
-                                onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
-                                onRefresh = onRetrySpace,
-                                onCreateTrip = actions.onOpenTripEditor?.let { open -> { open(null) } },
-                                isSyncingRoutes = actions.isSyncingRoutes,
-                                onSyncRoutes = actions.onSyncRoutes,
-                            )
-                        }
-                        composable<TripDetailRoute> { entry ->
-                            val detail = entry.toRoute<TripDetailRoute>()
-                            TripDetailScreen(
-                                space = space,
-                                indexes = indexes,
-                                tripId = detail.tripId,
-                                onBack = {
-                                    if (navController.currentDestination?.hasRoute<TripDetailRoute>() == true) {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onOpenLightbox = actions.onOpenLightbox,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = actions.onOpenBillEditor,
-                                onDeleteBill = actions.onDeleteBill,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                                onEditTrip = actions.onOpenTripEditor,
-                            )
-                        }
+                }
+            }
+            navigation<TripsTabRoute>(startDestination = TripsHomeRoute) {
+                composable<TripsHomeRoute> {
+                    NonMapTabContainer(
+                        session = session,
+                        space = space,
+                        onSwitchSpace = onSwitchSpace,
+                        onLogout = onLogout,
+                        actions = actions,
+                        chromeInsets = nonMapFloatingChromeInsets,
+                    ) {
+                        TripsTabScreen(
+                            space = space,
+                            indexes = indexes,
+                            onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
+                            onRefresh = onRetrySpace,
+                            onCreateTrip = actions.onOpenTripEditor?.let { open -> { open(null) } },
+                            isSyncingRoutes = actions.isSyncingRoutes,
+                            onSyncRoutes = actions.onSyncRoutes,
+                        )
                     }
-                    navigation<CalendarTabRoute>(startDestination = CalendarHomeRoute) {
-                        composable<CalendarHomeRoute> {
-                            CalendarTabScreen(
-                                space = space,
-                                indexes = indexes,
-                                onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
-                                onRefresh = onRetrySpace,
-                                focusRequest = calendarFocusRequest,
-                                onOpenLightbox = actions.onOpenLightbox,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onDeleteBill = actions.onDeleteBill,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                            )
-                        }
-                        composable<CalendarTripDetailRoute> { entry ->
-                            val detail = entry.toRoute<CalendarTripDetailRoute>()
-                            TripDetailScreen(
-                                space = space,
-                                indexes = indexes,
-                                tripId = detail.tripId,
-                                onBack = {
-                                    if (navController.currentDestination?.hasRoute<CalendarTripDetailRoute>() == true) {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onOpenLightbox = actions.onOpenLightbox,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = actions.onOpenBillEditor,
-                                onDeleteBill = actions.onDeleteBill,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                                onEditTrip = actions.onOpenTripEditor,
-                            )
-                        }
+                }
+                composable<TripDetailRoute> { entry ->
+                    val detail = entry.toRoute<TripDetailRoute>()
+                    OpaqueDetailContainer(chromeInsets = detailChromeInsets) {
+                        TripDetailScreen(
+                            space = space,
+                            indexes = indexes,
+                            tripId = detail.tripId,
+                            onBack = {
+                                if (navController.currentDestination?.hasRoute<TripDetailRoute>() == true) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onOpenLightbox = actions.onOpenLightbox,
+                            currentUserId = session.user?.id.orEmpty(),
+                            onAddBill = actions.onOpenBillEditor,
+                            onDeleteBill = actions.onDeleteBill,
+                            onEditMoment = actions.onEditMoment,
+                            onDeleteMoment = actions.onDeleteMoment,
+                            onEditTrip = actions.onOpenTripEditor,
+                        )
                     }
-                    navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {
-                        composable<ReviewHomeRoute> {
-                            reviewTabContent(
-                                space,
-                                { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
-                                ::openCalendarDate,
-                                onRetrySpace,
-                            )
-                        }
-                        composable<ReviewTripDetailRoute> { entry ->
-                            val detail = entry.toRoute<ReviewTripDetailRoute>()
-                            TripDetailScreen(
-                                space = space,
-                                indexes = indexes,
-                                tripId = detail.tripId,
-                                onBack = {
-                                    if (navController.currentDestination?.hasRoute<ReviewTripDetailRoute>() == true) {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onOpenLightbox = actions.onOpenLightbox,
-                                currentUserId = session.user?.id.orEmpty(),
-                                onAddBill = actions.onOpenBillEditor,
-                                onDeleteBill = actions.onDeleteBill,
-                                onEditMoment = actions.onEditMoment,
-                                onDeleteMoment = actions.onDeleteMoment,
-                                onEditTrip = actions.onOpenTripEditor,
-                            )
-                        }
+                }
+            }
+            navigation<CalendarTabRoute>(startDestination = CalendarHomeRoute) {
+                composable<CalendarHomeRoute> {
+                    NonMapTabContainer(
+                        session = session,
+                        space = space,
+                        onSwitchSpace = onSwitchSpace,
+                        onLogout = onLogout,
+                        actions = actions,
+                        chromeInsets = nonMapFloatingChromeInsets,
+                    ) {
+                        CalendarTabScreen(
+                            space = space,
+                            indexes = indexes,
+                            onOpenTrip = { tripId -> navController.navigate(CalendarTripDetailRoute(tripId)) },
+                            onRefresh = onRetrySpace,
+                            focusRequest = calendarFocusRequest,
+                            onOpenLightbox = actions.onOpenLightbox,
+                            currentUserId = session.user?.id.orEmpty(),
+                            onDeleteBill = actions.onDeleteBill,
+                            onEditMoment = actions.onEditMoment,
+                            onDeleteMoment = actions.onDeleteMoment,
+                        )
+                    }
+                }
+                composable<CalendarTripDetailRoute> { entry ->
+                    val detail = entry.toRoute<CalendarTripDetailRoute>()
+                    OpaqueDetailContainer(chromeInsets = detailChromeInsets) {
+                        TripDetailScreen(
+                            space = space,
+                            indexes = indexes,
+                            tripId = detail.tripId,
+                            onBack = {
+                                if (navController.currentDestination?.hasRoute<CalendarTripDetailRoute>() == true) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onOpenLightbox = actions.onOpenLightbox,
+                            currentUserId = session.user?.id.orEmpty(),
+                            onAddBill = actions.onOpenBillEditor,
+                            onDeleteBill = actions.onDeleteBill,
+                            onEditMoment = actions.onEditMoment,
+                            onDeleteMoment = actions.onDeleteMoment,
+                            onEditTrip = actions.onOpenTripEditor,
+                        )
+                    }
+                }
+            }
+            navigation<ReviewTabRoute>(startDestination = ReviewHomeRoute) {
+                composable<ReviewHomeRoute> {
+                    NonMapTabContainer(
+                        session = session,
+                        space = space,
+                        onSwitchSpace = onSwitchSpace,
+                        onLogout = onLogout,
+                        actions = actions,
+                        chromeInsets = nonMapFloatingChromeInsets,
+                    ) {
+                        reviewTabContent(
+                            space,
+                            { tripId -> navController.navigate(ReviewTripDetailRoute(tripId)) },
+                            ::openCalendarDate,
+                            onRetrySpace,
+                        )
+                    }
+                }
+                composable<ReviewTripDetailRoute> { entry ->
+                    val detail = entry.toRoute<ReviewTripDetailRoute>()
+                    OpaqueDetailContainer(chromeInsets = detailChromeInsets) {
+                        TripDetailScreen(
+                            space = space,
+                            indexes = indexes,
+                            tripId = detail.tripId,
+                            onBack = {
+                                if (navController.currentDestination?.hasRoute<ReviewTripDetailRoute>() == true) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onOpenLightbox = actions.onOpenLightbox,
+                            currentUserId = session.user?.id.orEmpty(),
+                            onAddBill = actions.onOpenBillEditor,
+                            onDeleteBill = actions.onDeleteBill,
+                            onEditMoment = actions.onEditMoment,
+                            onDeleteMoment = actions.onDeleteMoment,
+                            onEditTrip = actions.onOpenTripEditor,
+                        )
                     }
                 }
             }
@@ -466,6 +508,59 @@ internal fun MainShell(
             currentPlaces = space.snapshot?.places.orEmpty(),
             availableYears = indexes?.availableYears.orEmpty(),
         )
+    }
+}
+
+/** 非地图顶层页面容器：自带暖纸细描边顶栏与不透明背景，避免切 Tab 时的顶栏跳变并阻断触摸穿透至底层地图。 */
+@Composable
+private fun NonMapTabContainer(
+    session: SessionState,
+    space: ActiveSpaceState,
+    onSwitchSpace: (String) -> Unit,
+    onLogout: () -> Unit,
+    actions: ShellContentActions,
+    chromeInsets: PaddingValues,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(Unit) {},
+    ) {
+        EditorialTopChromeBar(
+            session = session,
+            space = space,
+            onSwitchSpace = onSwitchSpace,
+            onLogout = onLogout,
+            onOpenTripEditor = actions.onOpenTripEditor?.let { open -> { open(null) } },
+            onOpenBillEditor = actions.onOpenBillEditor?.let { open -> { open(null) } },
+            onOpenSpaceSettings = actions.onOpenSpaceSettings,
+        )
+        CompositionLocalProvider(LocalFloatingChromeInsets provides chromeInsets) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/** 详情子页不透明容器：遮盖底层常驻地图并阻断手势穿透。 */
+@Composable
+private fun OpaqueDetailContainer(chromeInsets: PaddingValues, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalFloatingChromeInsets provides chromeInsets) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(Unit) {},
+        ) {
+            content()
+        }
     }
 }
 

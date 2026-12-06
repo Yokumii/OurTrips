@@ -6,10 +6,15 @@ import android.graphics.Color as AndroidColor
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +62,7 @@ import com.mapbox.maps.RenderedQueryOptions
 import com.mapbox.maps.Style
 import com.mapbox.maps.ViewAnnotationAnchor
 import com.mapbox.maps.ViewAnnotationAnchorConfig
+import com.mapbox.maps.extension.compose.ComposeMapInitOptions
 import com.mapbox.maps.extension.compose.MapEffect
 import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
@@ -106,6 +112,8 @@ private const val LIGHT_TICK_INTERVAL_MS = 60_000L
 private const val PITCH_EASE_DURATION_MS = 450L
 private const val CAMERA_EASE_DURATION_MS = 650L
 private const val PLACE_CAMERA_EASE_DURATION_MS = 600L
+private const val FIRST_FRAME_FADE_OUT_MS = 220
+private const val FIRST_FRAME_FALLBACK_TIMEOUT_MS = 2_500L
 
 /**
  * Mapbox Maps SDK v11 Compose 地图宿主，全面对齐 iOS `MapboxTravelMapView`：
@@ -237,6 +245,7 @@ internal fun MapboxTravelMap(
     var pitchedByHand by remember { mutableStateOf(false) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var styleReadyRevision by remember { mutableIntStateOf(0) }
+    var isFirstFrameReady by remember { mutableStateOf(false) }
     var initializedSpaceKey by remember { mutableStateOf<String?>(null) }
 
     val latestSettings by rememberUpdatedState(settings)
@@ -362,10 +371,27 @@ internal fun MapboxTravelMap(
         }
     }
 
+    // 首次加载兜底超时：弱网或离线时避免主题色遮罩长时间停留。
+    LaunchedEffect(mapViewRef != null) {
+        if (mapViewRef == null || isFirstFrameReady) return@LaunchedEffect
+        delay(FIRST_FRAME_FALLBACK_TIMEOUT_MS.milliseconds)
+        isFirstFrameReady = true
+    }
+
     DisposableEffect(mapViewRef) {
         val mapView = mapViewRef ?: return@DisposableEffect onDispose {}
+        var hasStyleLoaded = false
         val styleLoadedCancelable = mapView.mapboxMap.subscribeStyleLoaded {
+            hasStyleLoaded = true
             styleReadyRevision += 1
+        }
+        val mapLoadedCancelable = mapView.mapboxMap.subscribeMapLoaded {
+            isFirstFrameReady = true
+        }
+        val frameFinishedCancelable = mapView.mapboxMap.subscribeRenderFrameFinished {
+            if (hasStyleLoaded && !isFirstFrameReady) {
+                isFirstFrameReady = true
+            }
         }
         val shoveListener = object : OnShoveListener {
             override fun onShoveBegin(detector: ShoveGestureDetector) {
@@ -391,181 +417,210 @@ internal fun MapboxTravelMap(
         mapView.gestures.addOnScaleListener(scaleListener)
         onDispose {
             styleLoadedCancelable.cancel()
+            mapLoadedCancelable.cancel()
+            frameFinishedCancelable.cancel()
             mapView.gestures.removeOnShoveListener(shoveListener)
             mapView.gestures.removeOnScaleListener(scaleListener)
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onSizeChanged { mapSize = it },
-    ) {
-        MapboxMap(
-            modifier = Modifier.fillMaxSize(),
-            compass = {
-                Compass(
-                    alignment = Alignment.TopEnd,
-                    contentPadding = PaddingValues(end = 14.dp, top = topChromeInset + 10.dp),
-                )
-            },
-            scaleBar = {
-                ScaleBar(
-                    alignment = Alignment.TopStart,
-                    contentPadding = PaddingValues(start = 14.dp, top = topChromeInset + 10.dp),
-                )
-            },
-            logo = {
-                Logo(
-                    alignment = Alignment.BottomStart,
-                    contentPadding = PaddingValues(start = 14.dp, bottom = bottomChromeInset + 8.dp),
-                )
-            },
-            attribution = {
-                // 画布上隐藏默认归属图标（对齐 iOS），归属信息与遥测开关统一放入地图设置面板。
-            },
-            mapViewportState = mapViewportState,
-            onMapClickListener = { point ->
-                if (latestIsPicking) {
-                    latestOnPickCoordinate?.invoke(LatLng(latitude = point.latitude(), longitude = point.longitude()))
-                    return@MapboxMap true
-                }
-                val mapView = mapViewRef ?: return@MapboxMap false
-                val pixel = mapView.mapboxMap.pixelForCoordinate(point)
-                mapView.mapboxMap.queryRenderedFeatures(
-                    RenderedQueryGeometry(pixel),
-                    RenderedQueryOptions(listOf(ROUTES_SOLID_LAYER_ID, ROUTES_DASHED_LAYER_ID), null),
-                ) { expected ->
-                    val hitTripId = expected.value
-                        ?.firstOrNull()
-                        ?.queriedFeature
-                        ?.feature
-                        ?.getStringProperty("tripId")
-                    if (!hitTripId.isNullOrEmpty()) {
-                        latestOnSelectTrip(hitTripId)
-                    }
-                }
-                false
-            },
-            style = { MapStyle(style = styleUri) },
+    val composeMapInitOptions = remember(density) {
+        // 使用 TextureView 避免 SurfaceView 初始化挖洞黑屏以及与上层 Compose Tab 转场叠层时的 z-order 闪烁。
+        ComposeMapInitOptions(
+            pixelRatio = density.density,
+            textureView = true,
+        )
+    }
+
+    OurTripsTheme(darkTheme = isMapDark) {
+        val canvasBackground = MaterialTheme.colorScheme.background
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(canvasBackground)
+                .onSizeChanged { mapSize = it },
         ) {
-            // 绑定 MapView 引用并读取初始遥测状态。
-            MapEffect(Unit) { mapView ->
-                mapViewRef = mapView
-                runCatching {
-                    val telemetry = mapView.attribution.getMapAttributionDelegate().telemetry()
-                    onTelemetryStateRead(telemetry.userTelemetryRequestState)
-                }
-            }
-
-            // 同步 Standard 样式配置 / Classic 标签中文化 / 投影模式。
-            MapEffect(
-                styleReadyRevision,
-                styleUri,
-                settings.style,
-                settings.light,
-                clockHour,
-                systemDark,
-                settings.showBuildings,
-                settings.showRoads,
-                settings.showPOIs,
-                settings.showTransit,
-                settings.showLandmarks,
-                settings.projection,
-            ) { mapView ->
-                mapView.mapboxMap.getStyle { style ->
-                    applyBasemapConfig(
-                        style = style,
-                        settings = settings,
-                        systemDark = systemDark,
-                        clockHour = clockHour,
+            MapboxMap(
+                modifier = Modifier.fillMaxSize(),
+                composeMapInitOptions = composeMapInitOptions,
+                compass = {
+                    Compass(
+                        alignment = Alignment.TopEnd,
+                        contentPadding = PaddingValues(end = 14.dp, top = topChromeInset + 10.dp),
                     )
-                }
-            }
-
-            // 同步城市级迷雾图层（`ourtrips-fog`）。
-            MapEffect(styleReadyRevision, settings.showFog, fogWeights, isMapDark, settings.style) { mapView ->
-                mapView.mapboxMap.getStyle { style ->
-                    syncFogLayer(
-                        style = style,
-                        showFog = settings.showFog,
-                        fogWeights = fogWeights,
-                        isMapDark = isMapDark,
-                        isStandard3D = settings.style.isStandard3D,
+                },
+                scaleBar = {
+                    ScaleBar(
+                        alignment = Alignment.TopStart,
+                        contentPadding = PaddingValues(start = 14.dp, top = topChromeInset + 10.dp),
                     )
-                }
-            }
-
-            // 同步旅程路线图层（`ourtrips-routes-solid` / `ourtrips-routes-dashed`）。
-            MapEffect(styleReadyRevision, routeFeatureCollection, settings.style) { mapView ->
-                mapView.mapboxMap.getStyle { style ->
-                    syncRouteLayers(
-                        style = style,
-                        featureCollection = routeFeatureCollection,
-                        isStandard3D = settings.style.isStandard3D,
+                },
+                logo = {
+                    Logo(
+                        alignment = Alignment.BottomStart,
+                        contentPadding = PaddingValues(start = 14.dp, bottom = bottomChromeInset + 8.dp),
                     )
-                }
-            }
-
-            // 同步用户 2D 定位蓝点（按需开启）。
-            MapEffect(showUserLocationPuck) { mapView ->
-                mapView.location.updateSettings {
-                    enabled = showUserLocationPuck
-                    pulsingEnabled = showUserLocationPuck
-                    puckBearingEnabled = true
-                    if (showUserLocationPuck) {
-                        locationPuck = createDefault2DPuck(withBearing = true)
+                },
+                attribution = {
+                    // 画布上隐藏默认归属图标（对齐 iOS），归属信息与遥测开关统一放入地图设置面板。
+                },
+                mapViewportState = mapViewportState,
+                onMapClickListener = { point ->
+                    if (latestIsPicking) {
+                        latestOnPickCoordinate?.invoke(
+                            LatLng(latitude = point.latitude(), longitude = point.longitude()),
+                        )
+                        return@MapboxMap true
+                    }
+                    val mapView = mapViewRef ?: return@MapboxMap false
+                    val pixel = mapView.mapboxMap.pixelForCoordinate(point)
+                    mapView.mapboxMap.queryRenderedFeatures(
+                        RenderedQueryGeometry(pixel),
+                        RenderedQueryOptions(listOf(ROUTES_SOLID_LAYER_ID, ROUTES_DASHED_LAYER_ID), null),
+                    ) { expected ->
+                        val hitTripId = expected.value
+                            ?.firstOrNull()
+                            ?.queriedFeature
+                            ?.feature
+                            ?.getStringProperty("tripId")
+                        if (!hitTripId.isNullOrEmpty()) {
+                            latestOnSelectTrip(hitTripId)
+                        }
+                    }
+                    false
+                },
+                style = { MapStyle(style = styleUri) },
+            ) {
+                // 绑定 MapView 引用并读取初始遥测状态。
+                MapEffect(Unit) { mapView ->
+                    mapViewRef = mapView
+                    runCatching {
+                        val telemetry = mapView.attribution.getMapAttributionDelegate().telemetry()
+                        onTelemetryStateRead(telemetry.userTelemetryRequestState)
                     }
                 }
-            }
 
-            // 同步 Mapbox 遥测开关状态。
-            MapEffect(telemetryEnabled) { mapView ->
-                runCatching {
-                    mapView.attribution
-                        .getMapAttributionDelegate()
-                        .telemetry().userTelemetryRequestState = telemetryEnabled
+                // 同步 Standard 样式配置 / Classic 标签中文化 / 投影模式。
+                MapEffect(
+                    styleReadyRevision,
+                    styleUri,
+                    settings.style,
+                    settings.light,
+                    clockHour,
+                    systemDark,
+                    settings.showBuildings,
+                    settings.showRoads,
+                    settings.showPOIs,
+                    settings.showTransit,
+                    settings.showLandmarks,
+                    settings.projection,
+                ) { mapView ->
+                    mapView.mapboxMap.getStyle { style ->
+                        applyBasemapConfig(
+                            style = style,
+                            settings = settings,
+                            systemDark = systemDark,
+                            clockHour = clockHour,
+                        )
+                    }
                 }
-            }
 
-            // 渲染地点标记（照片相框 / 分类圆标 + 年份色点 + 记录数徽章 + 名称标签）。
-            for (place in visiblePlaces) {
-                key(place.id) {
-                    val isDimmed = selectedYear != null && place.id !in activePlaceIds
-                    val accentColor = placeYearColor(
-                        placeId = place.id,
-                        moments = moments,
-                        trips = trips,
-                        allYears = availableYears,
-                        selectedYear = selectedYear,
-                    )
-                    ViewAnnotation(
-                        options = viewAnnotationOptions {
-                            geometry(Point.fromLngLat(place.longitude, place.latitude))
-                            allowOverlap(true)
-                            allowOverlapWithPuck(true)
-                            variableAnchors(
-                                listOf(
-                                    ViewAnnotationAnchorConfig.Builder()
-                                        .anchor(ViewAnnotationAnchor.BOTTOM)
-                                        .build(),
-                                ),
-                            )
-                        },
-                    ) {
-                        OurTripsTheme(darkTheme = isMapDark) {
-                            PlacePin(
-                                place = place,
-                                coverMedia = coverMediaByPlace[place.id],
-                                momentCount = momentCountByPlace[place.id] ?: 0,
-                                accentColor = accentColor,
-                                isSelected = selectedPlaceId == place.id,
-                                isDimmed = isDimmed,
-                                onClick = { onSelectPlace(place.id) },
-                            )
+                // 同步城市级迷雾图层（`ourtrips-fog`）。
+                MapEffect(styleReadyRevision, settings.showFog, fogWeights, isMapDark, settings.style) { mapView ->
+                    mapView.mapboxMap.getStyle { style ->
+                        syncFogLayer(
+                            style = style,
+                            showFog = settings.showFog,
+                            fogWeights = fogWeights,
+                            isMapDark = isMapDark,
+                            isStandard3D = settings.style.isStandard3D,
+                        )
+                    }
+                }
+
+                // 同步旅程路线图层（`ourtrips-routes-solid` / `ourtrips-routes-dashed`）。
+                MapEffect(styleReadyRevision, routeFeatureCollection, settings.style) { mapView ->
+                    mapView.mapboxMap.getStyle { style ->
+                        syncRouteLayers(
+                            style = style,
+                            featureCollection = routeFeatureCollection,
+                            isStandard3D = settings.style.isStandard3D,
+                        )
+                    }
+                }
+
+                // 同步用户 2D 定位蓝点（按需开启）。
+                MapEffect(showUserLocationPuck) { mapView ->
+                    mapView.location.updateSettings {
+                        enabled = showUserLocationPuck
+                        pulsingEnabled = showUserLocationPuck
+                        puckBearingEnabled = true
+                        if (showUserLocationPuck) {
+                            locationPuck = createDefault2DPuck(withBearing = true)
                         }
                     }
                 }
+
+                // 同步 Mapbox 遥测开关状态。
+                MapEffect(telemetryEnabled) { mapView ->
+                    runCatching {
+                        mapView.attribution
+                            .getMapAttributionDelegate()
+                            .telemetry().userTelemetryRequestState = telemetryEnabled
+                    }
+                }
+
+                // 渲染地点标记（照片相框 / 分类圆标 + 年份色点 + 记录数徽章 + 名称标签）。
+                for (place in visiblePlaces) {
+                    key(place.id) {
+                        val isDimmed = selectedYear != null && place.id !in activePlaceIds
+                        val accentColor = placeYearColor(
+                            placeId = place.id,
+                            moments = moments,
+                            trips = trips,
+                            allYears = availableYears,
+                            selectedYear = selectedYear,
+                        )
+                        ViewAnnotation(
+                            options = viewAnnotationOptions {
+                                geometry(Point.fromLngLat(place.longitude, place.latitude))
+                                allowOverlap(true)
+                                allowOverlapWithPuck(true)
+                                variableAnchors(
+                                    listOf(
+                                        ViewAnnotationAnchorConfig.Builder()
+                                            .anchor(ViewAnnotationAnchor.BOTTOM)
+                                            .build(),
+                                    ),
+                                )
+                            },
+                        ) {
+                            OurTripsTheme(darkTheme = isMapDark) {
+                                PlacePin(
+                                    place = place,
+                                    coverMedia = coverMediaByPlace[place.id],
+                                    momentCount = momentCountByPlace[place.id] ?: 0,
+                                    accentColor = accentColor,
+                                    isSelected = selectedPlaceId == place.id,
+                                    isDimmed = isDimmed,
+                                    onClick = { onSelectPlace(place.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 首帧渲染完成前覆盖与底图明暗一致的暖纸/炭墨画布，避免冷启动首帧闪烁。
+            AnimatedVisibility(
+                visible = !isFirstFrameReady,
+                exit = fadeOut(tween(FIRST_FRAME_FADE_OUT_MS)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(canvasBackground),
+                )
             }
         }
     }
