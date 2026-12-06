@@ -237,41 +237,43 @@ object ReviewLongImageRenderer {
         }
 
         val textRect = RectF(x, y, x + min(w, textPaint.measureText(text) + dp(8f)), y + h)
-        val saveId = canvas.saveLayer(textRect, null)
-        // 绘制拼贴照片网格（饱和度微提至 1.1x）
-        val maxCols = if (state.isLife) 4 else 5
-        val rows = if (collageBitmaps.size <= 2) 1 else 2
-        val cols = when {
-            collageBitmaps.size <= 1 -> 1
-            collageBitmaps.size == 2 -> 2
-            else -> ceil(collageBitmaps.size / 2.0).toInt().coerceIn(2, maxCols)
-        }
-        val cellW = textRect.width() / cols
-        val cellH = textRect.height() / rows
-        val satPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.1f) })
-        }
-        var idx = 0
-        for (r in 0 until rows) {
-            for (c in 0 until cols) {
-                val bmp = collageBitmaps[idx % collageBitmaps.size]
-                idx += 1
-                val dst = RectF(
-                    textRect.left + c * cellW,
-                    textRect.top + r * cellH,
-                    textRect.left + (c + 1) * cellW,
-                    textRect.top + (r + 1) * cellH,
-                )
-                drawBitmapCenterCrop(canvas, bmp, dst, satPaint)
+        val outerSaveId = canvas.saveLayer(textRect, null)
+        try {
+            // 先绘制不透明实心字形作为目标遮罩，避免 DST_IN 仅覆盖字形局部区域导致外部残留。
+            canvas.drawText(text, x, baseline, textPaint)
+
+            // 在独立图层完整绘制拼贴照片网格（饱和度微提至 1.1x），再以 SRC_IN 合成到字形内。
+            val srcInPaint = Paint().apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
             }
+            val collageSaveId = canvas.saveLayer(textRect, srcInPaint)
+            try {
+                val (rows, cols) = cutoutGridDimensions(collageBitmaps.size, isLife = state.isLife)
+                val cellW = textRect.width() / cols
+                val cellH = textRect.height() / rows
+                val satPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.1f) })
+                }
+                var idx = 0
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val bmp = collageBitmaps[idx % collageBitmaps.size]
+                        idx += 1
+                        val dst = RectF(
+                            textRect.left + c * cellW,
+                            textRect.top + r * cellH,
+                            textRect.left + (c + 1) * cellW,
+                            textRect.top + (r + 1) * cellH,
+                        )
+                        drawBitmapCenterCrop(canvas, bmp, dst, satPaint)
+                    }
+                }
+            } finally {
+                canvas.restoreToCount(collageSaveId)
+            }
+        } finally {
+            canvas.restoreToCount(outerSaveId)
         }
-        // 使用 DST_IN 以巨型文字字形镂空裁切拼贴网格
-        val maskPaint = TextPaint(textPaint).apply {
-            color = Ink.toArgb()
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        }
-        canvas.drawText(text, x, baseline, maskPaint)
-        canvas.restoreToCount(saveId)
         return h
     }
 

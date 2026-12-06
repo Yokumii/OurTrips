@@ -1,7 +1,6 @@
 package cn.yokumi.ourtrips.feature.review
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,27 +27,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.R
@@ -62,8 +61,6 @@ import kotlin.math.roundToInt
 
 private val HeroSaturationFilter: ColorFilter =
     ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.1f) })
-
-private data class MeasuredCutoutTitle(val style: TextStyle, val maskLayout: TextLayoutResult)
 
 /**
  * 回顾顶部区域：副标题 + 巨型照片拼贴镂空标题（[HeroCutoutTitle]）+ 多币种统计网格。
@@ -131,7 +128,8 @@ internal fun ReviewHeroSection(state: ReviewUiState, modifier: Modifier = Modifi
 /**
  * 巨型照片拼贴镂空标题（对齐 iOS `HeroCutoutTitleView`）：
  * 网格行列按照片数自适应（`<=1` 1×1、`2` 1×2、`>=3` 2×cols，人生最多 4 列、单年最多 5 列），
- * 在离屏层用 `BlendMode.DstIn` 以巨型黑体字形裁切拼贴网格；无照片时直出墨色文字。
+ * 在离屏层先绘制巨型黑体字形作为遮罩，再以 `BlendMode.SrcIn` 合成整层拼贴网格，
+ * 仅保留笔画范围内的照片像素；无照片时直出墨色文字。
  */
 @Composable
 internal fun HeroCutoutTitle(
@@ -150,7 +148,7 @@ internal fun HeroCutoutTitle(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val maxWidthPx = with(density) { maxWidth.toPx().roundToInt().coerceAtLeast(1) }
-        val measuredTitle = remember(
+        val fittedStyle = remember(
             text,
             baseFontSizeSp,
             letterSpacingSp,
@@ -171,7 +169,7 @@ internal fun HeroCutoutTitle(
             )
             var bestLayout = textMeasurer.measure(
                 text = text,
-                style = bestStyle.copy(color = Color.Black),
+                style = bestStyle,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -186,29 +184,18 @@ internal fun HeroCutoutTitle(
                 )
                 bestLayout = textMeasurer.measure(
                     text = text,
-                    style = bestStyle.copy(color = Color.Black),
+                    style = bestStyle,
                     maxLines = 1,
                     softWrap = false,
                 )
             }
-            val clippedMaskLayout = if (bestLayout.size.width > maxWidthPx) {
-                textMeasurer.measure(
-                    text = text,
-                    style = bestStyle.copy(color = Color.Black),
-                    maxLines = 1,
-                    softWrap = false,
-                    constraints = Constraints(maxWidth = maxWidthPx),
-                )
-            } else {
-                bestLayout
-            }
-            MeasuredCutoutTitle(style = bestStyle, maskLayout = clippedMaskLayout)
+            bestStyle
         }
 
         if (media.isEmpty()) {
             Text(
                 text = text,
-                style = measuredTitle.style,
+                style = fittedStyle,
                 color = fallbackInk,
                 maxLines = 1,
                 softWrap = false,
@@ -217,27 +204,32 @@ internal fun HeroCutoutTitle(
             )
         } else {
             val (gridRows, gridCols) = cutoutGridDimensions(media.size, isLife = isLife)
+            val srcInPaint = remember { Paint().apply { blendMode = BlendMode.SrcIn } }
             Box(
                 modifier = Modifier
                     .wrapContentSize(Alignment.CenterStart)
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
             ) {
-                // 不可见文本锚定精确文字边界，同时保留无障碍与 UI 测试语义。
+                // 不透明黑字锚定精确文字边界并作为 SrcIn 目标遮罩，同时保留无障碍与 UI 测试语义。
                 Text(
                     text = text,
-                    style = measuredTitle.style,
-                    color = fallbackInk,
+                    style = fittedStyle,
+                    color = Color.Black,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier
-                        .alpha(0f)
-                        .testTag("review.heroTitle"),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("review.heroTitle"),
                 )
 
-                // 紧贴文字外接矩形的照片拼贴网格。
+                // 紧贴文字外接矩形的照片拼贴网格：独立离屏绘制后以 SrcIn 合成，仅保留字形内像素。
                 Box(
                     modifier = Modifier
                         .matchParentSize()
+                        .drawWithContent {
+                            drawContext.canvas.withSaveLayer(Rect(Offset.Zero, size), srcInPaint) {
+                                drawContent()
+                            }
+                        }
                         .background(fallbackInk),
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -264,14 +256,6 @@ internal fun HeroCutoutTitle(
                             }
                         }
                     }
-                }
-
-                // 复用已缓存的字形排版结果，使用 DstIn 混合模式仅保留笔画范围内的照片像素。
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    drawText(
-                        textLayoutResult = measuredTitle.maskLayout,
-                        blendMode = BlendMode.DstIn,
-                    )
                 }
             }
         }
