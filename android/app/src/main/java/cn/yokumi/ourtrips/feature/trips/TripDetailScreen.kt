@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,8 +71,19 @@ internal fun TripDetailScreen(
     onDeleteBill: ((String) -> Unit)? = null,
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
+    onEditTrip: ((TripDTO) -> Unit)? = null,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
+    val isAdmin = space.snapshot?.space?.isAdmin == true
+    val editTripAction: (() -> Unit)? = if (
+        trip != null &&
+        onEditTrip != null &&
+        (isAdmin || (currentUserId.isNotEmpty() && trip.createdBy == currentUserId))
+    ) {
+        { onEditTrip(trip) }
+    } else {
+        null
+    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(
@@ -82,6 +94,7 @@ internal fun TripDetailScreen(
         TripDetailTopBar(
             title = trip?.title ?: stringResource(R.string.trips_detail_deleted_title),
             onBack = onBack,
+            onEditTrip = editTripAction,
             onAddBill = if (trip != null && onAddBill != null) {
                 { onAddBill(trip.id) }
             } else {
@@ -130,8 +143,14 @@ internal fun TripDetailScreen(
 }
 
 @Composable
-private fun TripDetailTopBar(title: String, onBack: () -> Unit, onAddBill: (() -> Unit)? = null) {
+private fun TripDetailTopBar(
+    title: String,
+    onBack: () -> Unit,
+    onEditTrip: (() -> Unit)? = null,
+    onAddBill: (() -> Unit)? = null,
+) {
     val backDesc = stringResource(R.string.trips_detail_back)
+    val editTripDesc = stringResource(R.string.trip_editor_title_edit)
     val addBillDesc = stringResource(R.string.user_menu_add_bill)
     Column(
         modifier = Modifier
@@ -176,6 +195,28 @@ private fun TripDetailTopBar(title: String, onBack: () -> Unit, onAddBill: (() -
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (onEditTrip != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .semantics { contentDescription = editTripDesc }
+                        .clickable(role = Role.Button, onClick = onEditTrip),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
             if (onAddBill != null) {
                 Surface(
                     shape = CircleShape,

@@ -14,13 +14,16 @@ import cn.yokumi.ourtrips.core.media.PhotoPreprocessor
 import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateMomentRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
+import cn.yokumi.ourtrips.core.model.CreateTripRequest
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.network.ApiError
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
 import cn.yokumi.ourtrips.core.state.AppMessages
@@ -32,6 +35,7 @@ import cn.yokumi.ourtrips.feature.editor.MomentDraftBuilder
 import cn.yokumi.ourtrips.feature.editor.MomentDraftUiState
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
+import cn.yokumi.ourtrips.feature.editor.TripEditorUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
@@ -69,8 +73,12 @@ data class ShellUiState(
     val billEditor: BillEditorUiState? = null,
     /** 非空且未挂起选点时由 [ModalHost] 弹出"记一笔"底部抽屉。 */
     val momentDraft: MomentDraftUiState? = null,
+    /** 非空时由 [ModalHost] 弹出"创建/编辑旅程"底部抽屉。 */
+    val tripEditor: TripEditorUiState? = null,
     /** 空空间导入演示旅程的全局加载态（供地图欢迎卡与设置抽屉共用）。 */
     val isSeedingDemo: Boolean = false,
+    /** 一键同步当前空间旅程路线的加载态。 */
+    val isSyncingRoutes: Boolean = false,
 ) {
     /** 正在地图上点击拾取新建地点坐标。 */
     val isPickingCoordinate: Boolean
@@ -538,6 +546,146 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            }
+        }
+    }
+
+    /** 打开新建或编辑旅程抽屉。 */
+    fun openTripEditor(editingTrip: TripDTO? = null) {
+        if (!activeSpaceStore.isActiveSpaceReady) return
+        _uiState.update { it.copy(tripEditor = TripEditorUiState(editingTrip = editingTrip)) }
+    }
+
+    /** 关闭旅程编辑器抽屉。 */
+    fun dismissTripEditor() {
+        _uiState.update { it.copy(tripEditor = null) }
+    }
+
+    /** 提交新建旅程并刷新空间快照。 */
+    fun createTrip(payload: CreateTripRequest) {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.tripEditor?.isSaving == true) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(tripEditor = it.tripEditor?.copy(isSaving = true, error = null)) }
+            try {
+                spaceRepository.createTrip(slug = slug, payload = payload)
+                activeSpaceStore.refresh()
+                appMessages.emit(AppMessage.Resource(R.string.toast_trip_created))
+                dismissTripEditor()
+            } catch (error: ApiError) {
+                if (error.isUnauthorized) {
+                    dismissTripEditor()
+                } else {
+                    _uiState.update {
+                        it.copy(tripEditor = it.tripEditor?.copy(isSaving = false, error = error.userMessage))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        tripEditor = it.tripEditor?.copy(
+                            isSaving = false,
+                            error = AppMessage.Plain(error.message.orEmpty()),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 提交更新旅程并刷新空间快照。 */
+    fun updateTrip(tripId: String, payload: UpdateTripRequest) {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.tripEditor?.isSaving == true) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(tripEditor = it.tripEditor?.copy(isSaving = true, error = null)) }
+            try {
+                spaceRepository.updateTrip(slug = slug, tripId = tripId, payload = payload)
+                activeSpaceStore.refresh()
+                appMessages.emit(AppMessage.Resource(R.string.toast_trip_updated))
+                dismissTripEditor()
+            } catch (error: ApiError) {
+                if (error.isUnauthorized) {
+                    dismissTripEditor()
+                } else {
+                    _uiState.update {
+                        it.copy(tripEditor = it.tripEditor?.copy(isSaving = false, error = error.userMessage))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        tripEditor = it.tripEditor?.copy(
+                            isSaving = false,
+                            error = AppMessage.Plain(error.message.orEmpty()),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 删除指定旅程并刷新空间快照。 */
+    fun deleteTrip(tripId: String) {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(tripEditor = it.tripEditor?.copy(isSaving = true, error = null)) }
+            try {
+                spaceRepository.deleteTrip(slug = slug, tripId = tripId)
+                dismissTripEditor()
+                activeSpaceStore.refresh()
+                appMessages.emit(AppMessage.Resource(R.string.toast_trip_deleted))
+            } catch (error: ApiError) {
+                if (error.isUnauthorized) {
+                    dismissTripEditor()
+                } else {
+                    _uiState.update {
+                        it.copy(tripEditor = it.tripEditor?.copy(isSaving = false, error = error.userMessage))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        tripEditor = it.tripEditor?.copy(
+                            isSaving = false,
+                            error = AppMessage.Plain(error.message.orEmpty()),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 同步当前空间缺失的真实路网轨迹并刷新快照。 */
+    fun syncRoutes() {
+        val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.isSyncingRoutes) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingRoutes = true) }
+            try {
+                val res = spaceRepository.syncRoutes(slug)
+                activeSpaceStore.refresh()
+                appMessages.emit(
+                    if (res.fetched > 0) {
+                        AppMessage.Resource(R.string.toast_routes_synced, res.fetched)
+                    } else {
+                        AppMessage.Resource(R.string.toast_routes_up_to_date)
+                    },
+                )
+            } catch (error: ApiError) {
+                if (!error.isUnauthorized) appMessages.emit(error.userMessage)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            } finally {
+                _uiState.update { it.copy(isSyncingRoutes = false) }
             }
         }
     }

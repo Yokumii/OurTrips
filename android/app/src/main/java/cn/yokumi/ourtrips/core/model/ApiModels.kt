@@ -127,6 +127,34 @@ data class UpdateMomentRequest(
 data class UploadMediaResponse(val media: MediaDTO)
 
 @Serializable
+data class CreateTripRequest(
+    val title: String,
+    val startDate: String,
+    val endDate: String,
+    val description: String,
+    val color: String? = null,
+    val straightLegs: List<StraightLeg> = emptyList(),
+    val waypoints: List<String> = emptyList(),
+)
+
+@Serializable
+data class CreateTripResponse(val id: String, val slug: String)
+
+/** 更新旅程的 PATCH 载荷，支持三态字段局部更新。 */
+data class UpdateTripRequest(
+    val title: PatchField<String> = PatchField.Unchanged,
+    val startDate: PatchField<String> = PatchField.Unchanged,
+    val endDate: PatchField<String> = PatchField.Unchanged,
+    val description: PatchField<String> = PatchField.Unchanged,
+    val color: PatchField<String> = PatchField.Unchanged,
+    val straightLegs: PatchField<List<StraightLeg>> = PatchField.Unchanged,
+    val waypoints: PatchField<List<String>> = PatchField.Unchanged,
+)
+
+@Serializable
+data class RouteSyncResponse(val fetched: Int = 0, val failed: Int = 0)
+
+@Serializable
 data class CreateIdResponse(val id: String)
 
 @Serializable

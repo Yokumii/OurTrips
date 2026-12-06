@@ -7,15 +7,19 @@ import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateMomentRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.CreateTripRequest
+import cn.yokumi.ourtrips.core.model.CreateTripResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.RouteSyncResponse
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 
 /** OurTrips 后端 API（认证、空间快照与空间协作写接口）。 */
 interface ApiClient {
@@ -83,4 +87,12 @@ interface ApiClient {
 
     /** 尽力清理未绑定到时刻的临时上传媒体，失败时忽略。 */
     suspend fun deleteUnboundMedia(slug: String, mediaId: String)
+
+    suspend fun createTrip(slug: String, payload: CreateTripRequest): CreateTripResponse
+
+    suspend fun updateTrip(slug: String, tripId: String, payload: UpdateTripRequest)
+
+    suspend fun deleteTrip(slug: String, tripId: String)
+
+    suspend fun syncRoutes(slug: String): RouteSyncResponse
 }

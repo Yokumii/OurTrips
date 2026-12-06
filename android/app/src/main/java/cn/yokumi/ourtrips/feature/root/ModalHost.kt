@@ -22,6 +22,9 @@ import cn.yokumi.ourtrips.feature.editor.PhotoLightboxDialog
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsSheetContent
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
+import cn.yokumi.ourtrips.feature.editor.TripEditorActions
+import cn.yokumi.ourtrips.feature.editor.TripEditorSheetContent
+import cn.yokumi.ourtrips.feature.editor.TripEditorUiState
 
 /**
  * 全局模态的渲染层，对应 iOS 的 appGlobalModals modifier：
@@ -50,6 +53,9 @@ internal fun ModalHost(
     momentDraft: MomentDraftUiState? = null,
     currentPlaces: List<PlaceDTO> = emptyList(),
     momentEditorActions: MomentEditorActions = MomentEditorActions(),
+    tripEditor: TripEditorUiState? = null,
+    availableYears: List<Int> = emptyList(),
+    tripEditorActions: TripEditorActions = TripEditorActions(),
 ) {
     if (invite != null) {
         EditorialModalBottomSheet(
@@ -106,6 +112,26 @@ internal fun ModalHost(
                 places = currentPlaces,
                 trips = currentTrips,
                 actions = momentEditorActions,
+            )
+        }
+    }
+
+    if (tripEditor != null) {
+        val editingTrip = tripEditor.editingTrip
+        val canDeleteTrip = editingTrip != null && (
+            currentSpace?.isAdmin == true ||
+                (currentUser != null && editingTrip.createdBy == currentUser.id)
+            )
+        EditorialModalBottomSheet(
+            onDismissRequest = { if (!tripEditor.isSaving) tripEditorActions.onDismiss() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            TripEditorSheetContent(
+                state = tripEditor,
+                places = currentPlaces,
+                availableYears = availableYears,
+                canDelete = canDeleteTrip,
+                actions = tripEditorActions,
             )
         }
     }

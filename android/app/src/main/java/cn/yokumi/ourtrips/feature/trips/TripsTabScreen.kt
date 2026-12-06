@@ -24,7 +24,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,6 +73,9 @@ internal fun TripsTabScreen(
     onOpenTrip: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onCreateTrip: (() -> Unit)? = null,
+    isSyncingRoutes: Boolean = false,
+    onSyncRoutes: (() -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null || indexes == null) {
@@ -125,6 +131,9 @@ internal fun TripsTabScreen(
                         onYearChange = { selectedYear = it },
                         query = query,
                         onQueryChange = { query = it },
+                        onCreateTrip = onCreateTrip,
+                        isSyncingRoutes = isSyncingRoutes,
+                        onSyncRoutes = onSyncRoutes,
                     )
                 }
 
@@ -184,22 +193,90 @@ private fun TripsSummaryHeader(
     onYearChange: (Int?) -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
+    onCreateTrip: (() -> Unit)?,
+    isSyncingRoutes: Boolean,
+    onSyncRoutes: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = if (totalKm > 0) {
-                stringResource(R.string.trips_summary_km, count, totalDays, totalKm)
-            } else {
-                stringResource(R.string.trips_summary, count, totalDays)
-            },
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                fontFeatureSettings = "tnum",
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = if (totalKm > 0) {
+                    stringResource(R.string.trips_summary_km, count, totalDays, totalKm)
+                } else {
+                    stringResource(R.string.trips_summary, count, totalDays)
+                },
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (onSyncRoutes != null) {
+                Surface(
+                    onClick = onSyncRoutes,
+                    enabled = !isSyncingRoutes,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        if (isSyncingRoutes) {
+                            CircularProgressIndicator(strokeWidth = 1.8.dp, modifier = Modifier.size(13.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.trips_sync_routes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            if (onCreateTrip != null) {
+                Surface(
+                    onClick = onCreateTrip,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.trips_new_button),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+            }
+        }
 
         EditorialSearchField(
             value = query,

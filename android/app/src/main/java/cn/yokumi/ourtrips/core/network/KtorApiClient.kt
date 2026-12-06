@@ -14,6 +14,8 @@ import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceResponse
 import cn.yokumi.ourtrips.core.model.CreateSpaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.CreateTripRequest
+import cn.yokumi.ourtrips.core.model.CreateTripResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.InvitesListResponse
 import cn.yokumi.ourtrips.core.model.LoginRequest
@@ -22,6 +24,7 @@ import cn.yokumi.ourtrips.core.model.OkResponse
 import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RegisterRequest
+import cn.yokumi.ourtrips.core.model.RouteSyncResponse
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
@@ -29,6 +32,7 @@ import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpacesListResponse
 import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.model.UploadMediaResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
@@ -276,6 +280,41 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
             // 临时上传媒体的清理属于尽力而为，失败不阻断界面流转。
         }
     }
+
+    override suspend fun createTrip(slug: String, payload: CreateTripRequest): CreateTripResponse = request(
+        method = HttpMethod.Post,
+        path = "/api/spaces/${encodePathSegment(slug)}/trips",
+        body = json.encodeToString(payload),
+    )
+
+    override suspend fun updateTrip(slug: String, tripId: String, payload: UpdateTripRequest) {
+        val patchBody = buildJsonObject {
+            putPatch("title", payload.title)
+            putPatch("startDate", payload.startDate)
+            putPatch("endDate", payload.endDate)
+            putPatch("description", payload.description)
+            putPatch("color", payload.color)
+            putPatch("straightLegs", payload.straightLegs)
+            putPatch("waypoints", payload.waypoints)
+        }
+        request<OkResponse>(
+            method = HttpMethod.Patch,
+            path = "/api/spaces/${encodePathSegment(slug)}/trips/${encodePathSegment(tripId)}",
+            body = patchBody.toString(),
+        )
+    }
+
+    override suspend fun deleteTrip(slug: String, tripId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/trips/${encodePathSegment(tripId)}",
+        )
+    }
+
+    override suspend fun syncRoutes(slug: String): RouteSyncResponse = request(
+        method = HttpMethod.Post,
+        path = "/api/spaces/${encodePathSegment(slug)}/routes/sync",
+    )
 
     private inline fun <reified V> JsonObjectBuilder.putPatch(key: String, field: PatchField<V>) {
         when (field) {

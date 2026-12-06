@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,7 @@ internal fun UserAvatarMenu(
     modifier: Modifier = Modifier,
     floating: Boolean = false,
     isActiveSpaceReady: Boolean = true,
+    onOpenTripEditor: (() -> Unit)? = null,
     onOpenBillEditor: (() -> Unit)? = null,
     onOpenSpaceSettings: (() -> Unit)? = null,
 ) {
@@ -78,6 +80,30 @@ internal fun UserAvatarMenu(
                 enabled = false,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            if (onOpenTripEditor != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.user_menu_new_trip),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Route,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    enabled = isActiveSpaceReady,
+                    onClick = {
+                        expanded = false
+                        onOpenTripEditor()
+                    },
+                )
+            }
             if (onOpenBillEditor != null) {
                 DropdownMenuItem(
                     text = {
@@ -125,7 +151,7 @@ internal fun UserAvatarMenu(
                     },
                 )
             }
-            if (onOpenBillEditor != null || onOpenSpaceSettings != null) {
+            if (onOpenTripEditor != null || onOpenBillEditor != null || onOpenSpaceSettings != null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
             DropdownMenuItem(

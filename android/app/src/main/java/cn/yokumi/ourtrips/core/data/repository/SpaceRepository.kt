@@ -6,14 +6,18 @@ import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateMomentRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.CreateTripRequest
+import cn.yokumi.ourtrips.core.model.CreateTripResponse
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.RouteSyncResponse
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.network.ApiClient
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,6 +78,16 @@ class SpaceRepository @Inject constructor(private val api: ApiClient, private va
 
     suspend fun deleteUnboundMedia(slug: String, mediaId: String) =
         api.deleteUnboundMedia(slug = slug, mediaId = mediaId)
+
+    suspend fun createTrip(slug: String, payload: CreateTripRequest): CreateTripResponse =
+        api.createTrip(slug = slug, payload = payload)
+
+    suspend fun updateTrip(slug: String, tripId: String, payload: UpdateTripRequest) =
+        api.updateTrip(slug = slug, tripId = tripId, payload = payload)
+
+    suspend fun deleteTrip(slug: String, tripId: String) = api.deleteTrip(slug = slug, tripId = tripId)
+
+    suspend fun syncRoutes(slug: String): RouteSyncResponse = api.syncRoutes(slug)
 
     suspend fun cachedSnapshot(userId: String, slug: String): SpaceSnapshotDTO? =
         snapshotCache.load(origin, userId, slug)

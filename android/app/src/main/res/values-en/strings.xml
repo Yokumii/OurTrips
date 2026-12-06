@@ -440,4 +440,40 @@
     <string name="toast_moment_updated">Moment updated</string>
     <string name="toast_moment_deleted">Moment deleted</string>
     <string name="toast_place_deleted">Place deleted</string>
+
+    <!-- Trip editor & route sync -->
+    <string name="user_menu_new_trip">New Trip</string>
+    <string name="trips_new_button">New</string>
+    <string name="trips_sync_routes">Sync Routes</string>
+    <string name="trip_editor_title_new">New Trip</string>
+    <string name="trip_editor_title_edit">Edit Trip</string>
+    <string name="trip_editor_invalid_dates">End date cannot be earlier than start date</string>
+    <string name="trip_editor_section_basic">Details</string>
+    <string name="trip_editor_name_label">Trip Title</string>
+    <string name="trip_editor_name_hint">e.g. Kyoto Autumn 5 Days</string>
+    <string name="trip_editor_start_date">Start Date</string>
+    <string name="trip_editor_end_date">End Date</string>
+    <string name="trip_editor_desc_label">Description (optional)</string>
+    <string name="trip_editor_desc_hint">Highlights or travel companions</string>
+    <string name="trip_editor_section_color">Route Color</string>
+    <string name="trip_editor_section_waypoints">Ordered Waypoints (optional)</string>
+    <string name="trip_editor_waypoints_hint">Leave empty to auto-connect moments chronologically, or define a custom stop order.</string>
+    <string name="trip_editor_add_waypoint">Add Waypoint</string>
+    <string name="trip_editor_move_up">Move up</string>
+    <string name="trip_editor_move_down">Move down</string>
+    <string name="trip_editor_remove_stop">Remove stop</string>
+    <string name="trip_editor_section_legs">Special Transport Legs</string>
+    <string name="trip_editor_add_leg">Add Transport Leg (Flight / Rail / Ferry)</string>
+    <string name="trip_editor_remove_leg">Remove leg</string>
+    <string name="trip_editor_mode_plane">Flight</string>
+    <string name="trip_editor_mode_train">Rail</string>
+    <string name="trip_editor_mode_ferry">Ferry</string>
+    <string name="trip_delete_action">Delete Trip</string>
+    <string name="trip_delete_confirm_title">Delete Trip</string>
+    <string name="trip_delete_confirm_body">Delete \"%1$s\"? Existing moments will remain without a linked trip.</string>
+    <string name="toast_trip_created">Trip created</string>
+    <string name="toast_trip_updated">Trip updated</string>
+    <string name="toast_trip_deleted">Trip deleted</string>
+    <string name="toast_routes_synced">Synced %1$d route segments</string>
+    <string name="toast_routes_up_to_date">All trip routes are up to date</string>
 </resources>

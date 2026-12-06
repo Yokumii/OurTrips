@@ -11,9 +11,12 @@ import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateMomentRequest
 import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.CreateTripRequest
+import cn.yokumi.ourtrips.core.model.CreateTripResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.RouteSyncResponse
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
@@ -22,6 +25,7 @@ import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiClient
 import cn.yokumi.ourtrips.core.security.SessionStore
@@ -188,6 +192,11 @@ class FakeApiClient : ApiClient {
         )
     }
     var onDeleteUnboundMedia: suspend (slug: String, mediaId: String) -> Unit = { _, _ -> }
+    var onCreateTrip: suspend (slug: String, payload: CreateTripRequest) -> CreateTripResponse =
+        { _, _ -> CreateTripResponse(id = "trp_1", slug = "trip-1") }
+    var onUpdateTrip: suspend (slug: String, tripId: String, payload: UpdateTripRequest) -> Unit = { _, _, _ -> }
+    var onDeleteTrip: suspend (slug: String, tripId: String) -> Unit = { _, _ -> }
+    var onSyncRoutes: suspend (slug: String) -> RouteSyncResponse = { RouteSyncResponse(fetched = 0, failed = 0) }
 
     val calls = mutableListOf<String>()
     val requestedSlugs = mutableListOf<String>()
@@ -329,5 +338,25 @@ class FakeApiClient : ApiClient {
     override suspend fun deleteUnboundMedia(slug: String, mediaId: String) {
         calls += "deleteUnboundMedia:$slug:$mediaId"
         onDeleteUnboundMedia(slug, mediaId)
+    }
+
+    override suspend fun createTrip(slug: String, payload: CreateTripRequest): CreateTripResponse {
+        calls += "createTrip:$slug"
+        return onCreateTrip(slug, payload)
+    }
+
+    override suspend fun updateTrip(slug: String, tripId: String, payload: UpdateTripRequest) {
+        calls += "updateTrip:$slug:$tripId"
+        onUpdateTrip(slug, tripId, payload)
+    }
+
+    override suspend fun deleteTrip(slug: String, tripId: String) {
+        calls += "deleteTrip:$slug:$tripId"
+        onDeleteTrip(slug, tripId)
+    }
+
+    override suspend fun syncRoutes(slug: String): RouteSyncResponse {
+        calls += "syncRoutes:$slug"
+        return onSyncRoutes(slug)
     }
 }

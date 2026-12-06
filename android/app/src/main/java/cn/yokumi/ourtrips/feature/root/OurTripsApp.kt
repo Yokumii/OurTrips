@@ -35,6 +35,7 @@ import cn.yokumi.ourtrips.feature.auth.AuthViewModel
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
 import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
+import cn.yokumi.ourtrips.feature.editor.TripEditorActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
@@ -133,6 +134,14 @@ internal fun OurTripsRoot(
                 onDismiss = shellViewModel::dismissMomentEditor,
             )
         }
+        val tripEditorActions = remember(shellViewModel) {
+            TripEditorActions(
+                onCreate = shellViewModel::createTrip,
+                onUpdate = shellViewModel::updateTrip,
+                onDelete = shellViewModel::deleteTrip,
+                onDismiss = shellViewModel::dismissTripEditor,
+            )
+        }
         MainShell(
             session = sessionState,
             space = spaceState,
@@ -166,6 +175,11 @@ internal fun OurTripsRoot(
                 shellViewModel.finishMapCoordinatePick(latLng.latitude, latLng.longitude)
             },
             onCancelPickCoordinate = shellViewModel::cancelMapCoordinatePick,
+            tripEditor = shellState.tripEditor,
+            tripEditorActions = tripEditorActions,
+            onOpenTripEditor = shellViewModel::openTripEditor,
+            isSyncingRoutes = shellState.isSyncingRoutes,
+            onSyncRoutes = shellViewModel::syncRoutes,
             isSeedingDemo = shellState.isSeedingDemo,
             onSeedDemo = { shellViewModel.seedDemo(dismissSettingsOnSuccess = false) },
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->

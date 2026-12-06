@@ -76,6 +76,7 @@ import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceDTO
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -88,6 +89,8 @@ import cn.yokumi.ourtrips.feature.editor.MomentEditorActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
+import cn.yokumi.ourtrips.feature.editor.TripEditorActions
+import cn.yokumi.ourtrips.feature.editor.TripEditorUiState
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
@@ -174,6 +177,11 @@ internal fun MainShell(
     onDeletePlace: ((String) -> Unit)? = null,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
     onCancelPickCoordinate: (() -> Unit)? = null,
+    tripEditor: TripEditorUiState? = null,
+    tripEditorActions: TripEditorActions = TripEditorActions(),
+    onOpenTripEditor: ((TripDTO?) -> Unit)? = null,
+    isSyncingRoutes: Boolean = false,
+    onSyncRoutes: (() -> Unit)? = null,
     isSeedingDemo: Boolean = false,
     onSeedDemo: (() -> Unit)? = null,
     reviewTabContent: @Composable (
@@ -243,6 +251,7 @@ internal fun MainShell(
                     space = space,
                     onSwitchSpace = onSwitchSpace,
                     onLogout = onLogout,
+                    onOpenTripEditor = onOpenTripEditor?.let { open -> { open(null) } },
                     onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
                     onOpenSpaceSettings = onOpenSpaceSettings,
                 )
@@ -294,6 +303,7 @@ internal fun MainShell(
                                 onDeleteBill = onDeleteBill,
                                 onEditMoment = onEditMoment,
                                 onDeleteMoment = onDeleteMoment,
+                                onEditTrip = onOpenTripEditor,
                             )
                         }
                     }
@@ -304,6 +314,9 @@ internal fun MainShell(
                                 indexes = indexes,
                                 onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
                                 onRefresh = onRetrySpace,
+                                onCreateTrip = onOpenTripEditor?.let { open -> { open(null) } },
+                                isSyncingRoutes = isSyncingRoutes,
+                                onSyncRoutes = onSyncRoutes,
                             )
                         }
                         composable<TripDetailRoute> { entry ->
@@ -323,6 +336,7 @@ internal fun MainShell(
                                 onDeleteBill = onDeleteBill,
                                 onEditMoment = onEditMoment,
                                 onDeleteMoment = onDeleteMoment,
+                                onEditTrip = onOpenTripEditor,
                             )
                         }
                     }
@@ -358,6 +372,7 @@ internal fun MainShell(
                                 onDeleteBill = onDeleteBill,
                                 onEditMoment = onEditMoment,
                                 onDeleteMoment = onDeleteMoment,
+                                onEditTrip = onOpenTripEditor,
                             )
                         }
                     }
@@ -387,6 +402,7 @@ internal fun MainShell(
                                 onDeleteBill = onDeleteBill,
                                 onEditMoment = onEditMoment,
                                 onDeleteMoment = onDeleteMoment,
+                                onEditTrip = onOpenTripEditor,
                             )
                         }
                     }
@@ -450,6 +466,7 @@ internal fun MainShell(
                             onLogout = onLogout,
                             floating = true,
                             isActiveSpaceReady = space.isActiveSpaceReady,
+                            onOpenTripEditor = onOpenTripEditor?.let { open -> { open(null) } },
                             onOpenBillEditor = onOpenBillEditor?.let { open -> { open(null) } },
                             onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
                                 { open(SpaceSettingsTab.GENERAL) }
@@ -502,6 +519,9 @@ internal fun MainShell(
             momentDraft = momentDraft,
             currentPlaces = space.snapshot?.places.orEmpty(),
             momentEditorActions = momentEditorActions,
+            tripEditor = tripEditor,
+            availableYears = indexes?.availableYears.orEmpty(),
+            tripEditorActions = tripEditorActions,
         )
     }
 }
@@ -513,6 +533,7 @@ private fun EditorialTopChromeBar(
     space: ActiveSpaceState,
     onSwitchSpace: (String) -> Unit,
     onLogout: () -> Unit,
+    onOpenTripEditor: (() -> Unit)? = null,
     onOpenBillEditor: (() -> Unit)? = null,
     onOpenSpaceSettings: ((SpaceSettingsTab) -> Unit)? = null,
 ) {
@@ -543,6 +564,7 @@ private fun EditorialTopChromeBar(
                     onLogout = onLogout,
                     floating = false,
                     isActiveSpaceReady = space.isActiveSpaceReady,
+                    onOpenTripEditor = onOpenTripEditor,
                     onOpenBillEditor = onOpenBillEditor,
                     onOpenSpaceSettings = onOpenSpaceSettings?.let { open ->
                         { open(SpaceSettingsTab.GENERAL) }

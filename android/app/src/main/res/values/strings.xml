@@ -440,4 +440,40 @@
     <string name="toast_moment_updated">记录已更新</string>
     <string name="toast_moment_deleted">记录已删除</string>
     <string name="toast_place_deleted">地点已删除</string>
+
+    <!-- 旅程编辑器与路线同步 -->
+    <string name="user_menu_new_trip">创建新旅程</string>
+    <string name="trips_new_button">新建</string>
+    <string name="trips_sync_routes">同步路线</string>
+    <string name="trip_editor_title_new">创建新旅程</string>
+    <string name="trip_editor_title_edit">编辑旅程</string>
+    <string name="trip_editor_invalid_dates">结束日期不能早于开始日期</string>
+    <string name="trip_editor_section_basic">基本信息</string>
+    <string name="trip_editor_name_label">旅程名称</string>
+    <string name="trip_editor_name_hint">如：国庆东北自驾、京都赏枫五日</string>
+    <string name="trip_editor_start_date">开始日期</string>
+    <string name="trip_editor_end_date">结束日期</string>
+    <string name="trip_editor_desc_label">简介（可选）</string>
+    <string name="trip_editor_desc_hint">记录这段旅程的主题与同行人</string>
+    <string name="trip_editor_section_color">路线主题色</string>
+    <string name="trip_editor_section_waypoints">途经站点顺序（可选）</string>
+    <string name="trip_editor_waypoints_hint">留空时按记录发生时间自动串连路线，也可手动指定顺序。</string>
+    <string name="trip_editor_add_waypoint">添加途经站点</string>
+    <string name="trip_editor_move_up">上移</string>
+    <string name="trip_editor_move_down">下移</string>
+    <string name="trip_editor_remove_stop">移除站点</string>
+    <string name="trip_editor_section_legs">特殊交通段</string>
+    <string name="trip_editor_add_leg">添加特殊交通段（飞机 / 铁路 / 轮渡）</string>
+    <string name="trip_editor_remove_leg">移除交通段</string>
+    <string name="trip_editor_mode_plane">飞机</string>
+    <string name="trip_editor_mode_train">铁路</string>
+    <string name="trip_editor_mode_ferry">轮渡</string>
+    <string name="trip_delete_action">删除旅程</string>
+    <string name="trip_delete_confirm_title">删除旅程</string>
+    <string name="trip_delete_confirm_body">确定删除旅程「%1$s」吗？（已有旅行记录不会被删除，仅取消旅程关联）</string>
+    <string name="toast_trip_created">旅程已创建</string>
+    <string name="toast_trip_updated">旅程已更新</string>
+    <string name="toast_trip_deleted">旅程已删除</string>
+    <string name="toast_routes_synced">已同步 %1$d 段路网轨迹</string>
+    <string name="toast_routes_up_to_date">所有旅程路线已是最新</string>
 </resources>
