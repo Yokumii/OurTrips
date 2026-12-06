@@ -87,6 +87,46 @@ data class CreateBillRequest(
 )
 
 @Serializable
+data class CreatePlaceRequest(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val kind: String,
+    val province: String = "",
+    val city: String = "",
+    val district: String = "",
+    val note: String = "",
+)
+
+@Serializable
+data class CreatePlaceResponse(val place: PlaceDTO)
+
+@Serializable
+data class CreateMomentRequest(
+    val tripId: String? = null,
+    val placeId: String? = null,
+    val kind: MomentKind,
+    val occurredAt: String,
+    val text: String,
+    val cost: CostInfo? = null,
+    val mediaIds: List<String> = emptyList(),
+)
+
+/** 更新时刻的 PATCH 载荷，支持显式清空 `tripId`、`placeId` 或 `cost`。 */
+data class UpdateMomentRequest(
+    val tripId: PatchField<String> = PatchField.Unchanged,
+    val placeId: PatchField<String> = PatchField.Unchanged,
+    val kind: PatchField<MomentKind> = PatchField.Unchanged,
+    val occurredAt: PatchField<String> = PatchField.Unchanged,
+    val text: PatchField<String> = PatchField.Unchanged,
+    val cost: PatchField<CostInfo> = PatchField.Unchanged,
+    val mediaIds: PatchField<List<String>> = PatchField.Unchanged,
+)
+
+@Serializable
+data class UploadMediaResponse(val media: MediaDTO)
+
+@Serializable
 data class CreateIdResponse(val id: String)
 
 @Serializable

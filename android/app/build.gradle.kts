@@ -107,6 +107,7 @@ dependencies {
     implementation(libs.ktor.client.logging)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.tink.android)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidsvg)
     implementation(libs.mapbox.maps)
     implementation(libs.mapbox.maps.compose)

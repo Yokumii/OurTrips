@@ -8,14 +8,19 @@ import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
 import cn.yokumi.ourtrips.core.model.CreateBillRequest
+import cn.yokumi.ourtrips.core.model.CreateMomentRequest
+import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
+import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceRole
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
+import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import cn.yokumi.ourtrips.core.model.UserDTO
 import cn.yokumi.ourtrips.core.network.ApiClient
@@ -150,6 +155,39 @@ class FakeApiClient : ApiClient {
     var onSeedDemo: suspend (slug: String) -> SeedDemoResponse = { SeedDemoResponse(ok = true) }
     var onCreateBill: suspend (slug: String, payload: CreateBillRequest) -> String = { _, _ -> "bill_1" }
     var onDeleteBill: suspend (slug: String, billId: String) -> Unit = { _, _ -> }
+    var onCreatePlace: suspend (slug: String, payload: CreatePlaceRequest) -> PlaceDTO = { _, payload ->
+        PlaceDTO(
+            id = "plc_1",
+            spaceId = "spc_1",
+            name = payload.name,
+            latitude = payload.latitude,
+            longitude = payload.longitude,
+            kind = payload.kind,
+            province = payload.province,
+            city = payload.city,
+            district = payload.district,
+            note = payload.note,
+            createdBy = Fixtures.userId,
+            updatedAt = "2026-01-01T00:00:00.000Z",
+        )
+    }
+    var onDeletePlace: suspend (slug: String, placeId: String) -> Unit = { _, _ -> }
+    var onCreateMoment: suspend (slug: String, payload: CreateMomentRequest) -> String = { _, _ -> "mom_1" }
+    var onUpdateMoment: suspend (slug: String, momentId: String, payload: UpdateMomentRequest) -> Unit =
+        { _, _, _ -> }
+    var onDeleteMoment: suspend (slug: String, momentId: String) -> Unit = { _, _ -> }
+    var onUploadMedia: suspend (slug: String, width: Int, height: Int) -> MediaDTO = { slug, width, height ->
+        MediaDTO(
+            id = "med_1",
+            url = "/api/spaces/$slug/media/med_1",
+            thumbUrl = "/api/spaces/$slug/media/med_1?variant=thumb",
+            mimeType = "image/jpeg",
+            width = width,
+            height = height,
+            sortOrder = 0,
+        )
+    }
+    var onDeleteUnboundMedia: suspend (slug: String, mediaId: String) -> Unit = { _, _ -> }
 
     val calls = mutableListOf<String>()
     val requestedSlugs = mutableListOf<String>()
@@ -250,5 +288,46 @@ class FakeApiClient : ApiClient {
     override suspend fun deleteBill(slug: String, billId: String) {
         calls += "deleteBill:$slug:$billId"
         onDeleteBill(slug, billId)
+    }
+
+    override suspend fun createPlace(slug: String, payload: CreatePlaceRequest): PlaceDTO {
+        calls += "createPlace:$slug"
+        return onCreatePlace(slug, payload)
+    }
+
+    override suspend fun deletePlace(slug: String, placeId: String) {
+        calls += "deletePlace:$slug:$placeId"
+        onDeletePlace(slug, placeId)
+    }
+
+    override suspend fun createMoment(slug: String, payload: CreateMomentRequest): String {
+        calls += "createMoment:$slug"
+        return onCreateMoment(slug, payload)
+    }
+
+    override suspend fun updateMoment(slug: String, momentId: String, payload: UpdateMomentRequest) {
+        calls += "updateMoment:$slug:$momentId"
+        onUpdateMoment(slug, momentId, payload)
+    }
+
+    override suspend fun deleteMoment(slug: String, momentId: String) {
+        calls += "deleteMoment:$slug:$momentId"
+        onDeleteMoment(slug, momentId)
+    }
+
+    override suspend fun uploadMedia(
+        slug: String,
+        mainJpeg: ByteArray,
+        thumbJpeg: ByteArray?,
+        width: Int,
+        height: Int,
+    ): MediaDTO {
+        calls += "uploadMedia:$slug"
+        return onUploadMedia(slug, width, height)
+    }
+
+    override suspend fun deleteUnboundMedia(slug: String, mediaId: String) {
+        calls += "deleteUnboundMedia:$slug:$mediaId"
+        onDeleteUnboundMedia(slug, mediaId)
     }
 }

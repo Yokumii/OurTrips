@@ -3,11 +3,16 @@ package cn.yokumi.ourtrips.core.data.repository
 import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
 import cn.yokumi.ourtrips.core.model.CreateBillRequest
+import cn.yokumi.ourtrips.core.model.CreateMomentRequest
+import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
+import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
+import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import cn.yokumi.ourtrips.core.network.ApiClient
 import javax.inject.Inject
@@ -41,6 +46,34 @@ class SpaceRepository @Inject constructor(private val api: ApiClient, private va
     suspend fun createBill(slug: String, payload: CreateBillRequest): String = api.createBill(slug, payload)
 
     suspend fun deleteBill(slug: String, billId: String) = api.deleteBill(slug = slug, billId = billId)
+
+    suspend fun createPlace(slug: String, payload: CreatePlaceRequest): PlaceDTO = api.createPlace(slug, payload)
+
+    suspend fun deletePlace(slug: String, placeId: String) = api.deletePlace(slug = slug, placeId = placeId)
+
+    suspend fun createMoment(slug: String, payload: CreateMomentRequest): String = api.createMoment(slug, payload)
+
+    suspend fun updateMoment(slug: String, momentId: String, payload: UpdateMomentRequest) =
+        api.updateMoment(slug = slug, momentId = momentId, payload = payload)
+
+    suspend fun deleteMoment(slug: String, momentId: String) = api.deleteMoment(slug = slug, momentId = momentId)
+
+    suspend fun uploadMedia(
+        slug: String,
+        mainJpeg: ByteArray,
+        thumbJpeg: ByteArray?,
+        width: Int,
+        height: Int,
+    ): MediaDTO = api.uploadMedia(
+        slug = slug,
+        mainJpeg = mainJpeg,
+        thumbJpeg = thumbJpeg,
+        width = width,
+        height = height,
+    )
+
+    suspend fun deleteUnboundMedia(slug: String, mediaId: String) =
+        api.deleteUnboundMedia(slug = slug, mediaId = mediaId)
 
     suspend fun cachedSnapshot(userId: String, slug: String): SpaceSnapshotDTO? =
         snapshotCache.load(origin, userId, slug)

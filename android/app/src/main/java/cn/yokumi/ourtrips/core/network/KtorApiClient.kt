@@ -9,26 +9,37 @@ import cn.yokumi.ourtrips.core.model.CreateBillRequest
 import cn.yokumi.ourtrips.core.model.CreateIdResponse
 import cn.yokumi.ourtrips.core.model.CreateInviteRequest
 import cn.yokumi.ourtrips.core.model.CreateInviteResponse
+import cn.yokumi.ourtrips.core.model.CreateMomentRequest
+import cn.yokumi.ourtrips.core.model.CreatePlaceRequest
+import cn.yokumi.ourtrips.core.model.CreatePlaceResponse
 import cn.yokumi.ourtrips.core.model.CreateSpaceRequest
 import cn.yokumi.ourtrips.core.model.CreateSpaceResponse
 import cn.yokumi.ourtrips.core.model.InvitePreviewDTO
 import cn.yokumi.ourtrips.core.model.InvitesListResponse
 import cn.yokumi.ourtrips.core.model.LoginRequest
+import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.OkResponse
+import cn.yokumi.ourtrips.core.model.PatchField
+import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RegisterRequest
 import cn.yokumi.ourtrips.core.model.SeedDemoResponse
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.model.SpacesListResponse
+import cn.yokumi.ourtrips.core.model.UpdateMomentRequest
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
+import cn.yokumi.ourtrips.core.model.UploadMediaResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -39,7 +50,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 /** 基于 Ktor 的 [ApiClient] 实现。 */
@@ -169,6 +182,152 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
             method = HttpMethod.Delete,
             path = "/api/spaces/${encodePathSegment(slug)}/bills/${encodePathSegment(billId)}",
         )
+    }
+
+    override suspend fun createPlace(slug: String, payload: CreatePlaceRequest): PlaceDTO =
+        request<CreatePlaceResponse>(
+            method = HttpMethod.Post,
+            path = "/api/spaces/${encodePathSegment(slug)}/places",
+            body = json.encodeToString(payload),
+        ).place
+
+    override suspend fun deletePlace(slug: String, placeId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/places/${encodePathSegment(placeId)}",
+        )
+    }
+
+    override suspend fun createMoment(slug: String, payload: CreateMomentRequest): String = request<CreateIdResponse>(
+        method = HttpMethod.Post,
+        path = "/api/spaces/${encodePathSegment(slug)}/moments",
+        body = json.encodeToString(payload),
+    ).id
+
+    override suspend fun updateMoment(slug: String, momentId: String, payload: UpdateMomentRequest) {
+        val patchBody = buildJsonObject {
+            putPatch("tripId", payload.tripId)
+            putPatch("placeId", payload.placeId)
+            putPatch("kind", payload.kind)
+            putPatch("occurredAt", payload.occurredAt)
+            putPatch("text", payload.text)
+            putPatch("cost", payload.cost)
+            putPatch("mediaIds", payload.mediaIds)
+        }
+        request<OkResponse>(
+            method = HttpMethod.Patch,
+            path = "/api/spaces/${encodePathSegment(slug)}/moments/${encodePathSegment(momentId)}",
+            body = patchBody.toString(),
+        )
+    }
+
+    override suspend fun deleteMoment(slug: String, momentId: String) {
+        request<OkResponse>(
+            method = HttpMethod.Delete,
+            path = "/api/spaces/${encodePathSegment(slug)}/moments/${encodePathSegment(momentId)}",
+        )
+    }
+
+    override suspend fun uploadMedia(
+        slug: String,
+        mainJpeg: ByteArray,
+        thumbJpeg: ByteArray?,
+        width: Int,
+        height: Int,
+    ): MediaDTO {
+        val multipart = MultiPartFormDataContent(
+            formData {
+                append(
+                    key = "file",
+                    value = mainJpeg,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
+                        append(HttpHeaders.ContentDisposition, "filename=\"photo.jpg\"")
+                    },
+                )
+                if (thumbJpeg != null) {
+                    append(
+                        key = "thumb",
+                        value = thumbJpeg,
+                        headers = Headers.build {
+                            append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
+                            append(HttpHeaders.ContentDisposition, "filename=\"thumb.jpg\"")
+                        },
+                    )
+                }
+                append("width", width.toString())
+                append("height", height.toString())
+            },
+        )
+        return executeMultipart<UploadMediaResponse>(
+            path = "/api/spaces/${encodePathSegment(slug)}/media",
+            content = multipart,
+        ).media
+    }
+
+    override suspend fun deleteUnboundMedia(slug: String, mediaId: String) {
+        try {
+            request<OkResponse>(
+                method = HttpMethod.Delete,
+                path = "/api/spaces/${encodePathSegment(slug)}/media/${encodePathSegment(mediaId)}",
+                notifyUnauthorized = false,
+            )
+        } catch (_: ApiError) {
+            // 临时上传媒体的清理属于尽力而为，失败不阻断界面流转。
+        }
+    }
+
+    private inline fun <reified V> JsonObjectBuilder.putPatch(key: String, field: PatchField<V>) {
+        when (field) {
+            PatchField.Unchanged -> Unit
+            PatchField.Clear -> put(key, JsonNull)
+            is PatchField.Value -> put(key, json.encodeToJsonElement(field.value))
+        }
+    }
+
+    private suspend inline fun <reified T> executeMultipart(path: String, content: MultiPartFormDataContent): T {
+        val builder = HttpRequestBuilder()
+        builder.method = HttpMethod.Post
+        builder.url("${ServerConfig.currentOrigin}$path")
+        builder.headers.append(HttpHeaders.Accept, ContentType.Application.Json.toString())
+        val tokenUsed = bearerToken
+        if (tokenUsed != null) {
+            builder.headers.append(HttpHeaders.Authorization, "Bearer $tokenUsed")
+        }
+        builder.setBody(content)
+
+        val response = try {
+            client.request(builder)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw ApiError.Network(error.message ?: error::class.java.simpleName)
+        }
+
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            if (
+                response.status == HttpStatusCode.Unauthorized &&
+                tokenUsed != null &&
+                tokenUsed == bearerToken
+            ) {
+                unauthorizedHandler?.invoke()
+            }
+            val serverMessage = try {
+                json.decodeFromString<ApiErrorBody>(text).error
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            throw ApiError.Http(response.status.value, serverMessage)
+        }
+
+        return try {
+            json.decodeFromString<T>(text)
+        } catch (error: SerializationException) {
+            throw ApiError.Decoding(error.message ?: error::class.java.simpleName)
+        }
     }
 
     private suspend inline fun <reified T> request(
