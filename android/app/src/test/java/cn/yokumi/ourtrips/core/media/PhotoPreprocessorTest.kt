@@ -41,6 +41,19 @@ class PhotoPreprocessorTest {
     }
 
     @Test
+    fun convertExifDateToIsoUsesPhotoDateForDstOffset() {
+        val losAngeles = TimeZone.getTimeZone("America/Los_Angeles")
+        assertEquals(
+            "2026-07-15T10:00:00-07:00",
+            PhotoPreprocessor.convertExifDateToIso("2026:07:15 10:00:00", null, losAngeles),
+        )
+        assertEquals(
+            "2026-01-15T10:00:00-08:00",
+            PhotoPreprocessor.convertExifDateToIso("2026:01:15 10:00:00", null, losAngeles),
+        )
+    }
+
+    @Test
     fun validateLatLngRejectsInvalidAndNullIsland() {
         assertEquals(30.25 to 120.15, PhotoPreprocessor.validateLatLng(30.25, 120.15))
         assertNull(PhotoPreprocessor.validateLatLng(0.0, 0.0))

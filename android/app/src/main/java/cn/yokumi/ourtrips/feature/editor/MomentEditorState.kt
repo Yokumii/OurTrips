@@ -10,6 +10,7 @@ import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.MomentKind
 import cn.yokumi.ourtrips.core.text.CurrencyText
 import cn.yokumi.ourtrips.core.text.DateText
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -18,6 +19,7 @@ import kotlin.math.roundToInt
  * 切去地图选点时仅置 [isSuspendedForMapPick] 为 true，保留全部表单与已上传媒体不丢失。
  */
 data class MomentDraftUiState(
+    val draftId: Long = 0L,
     val editingMoment: MomentDTO? = null,
     val isSuspendedForMapPick: Boolean = false,
     val text: String = "",
@@ -66,6 +68,7 @@ data class MomentEditorActions(
 
 /** 记一笔草稿的纯逻辑构建器（无 Android/Compose 依赖，便于本地 JVM 单测）。 */
 internal object MomentDraftBuilder {
+    private val nextDraftId = AtomicLong(1L)
 
     fun fromContext(
         editingMoment: MomentDTO? = null,
@@ -75,10 +78,12 @@ internal object MomentDraftBuilder {
         todayKey: String = DateText.todayKey(),
         currentHourMinute: Pair<Int, Int> = DateText.currentLocalHourMinute(),
     ): MomentDraftUiState {
+        val draftId = nextDraftId.getAndIncrement()
         if (editingMoment != null) {
             val parsedTime = parseOccurredAtDateTime(editingMoment.occurredAt)
             val cost = editingMoment.cost
             return MomentDraftUiState(
+                draftId = draftId,
                 editingMoment = editingMoment,
                 text = editingMoment.text,
                 kind = editingMoment.kind,
@@ -100,6 +105,7 @@ internal object MomentDraftBuilder {
             )
         }
         return MomentDraftUiState(
+            draftId = draftId,
             dateKey = defaultDateKey ?: todayKey,
             hour = currentHourMinute.first,
             minute = currentHourMinute.second,

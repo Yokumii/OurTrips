@@ -49,12 +49,11 @@ data class CreateSpaceRequest(val name: String, val description: String)
 @Serializable
 data class CreateSpaceResponse(val space: SpaceDTO, val spaces: List<SpaceDTO> = emptyList())
 
-/** 更新空间设置的补丁载荷；[clearMapboxToken] 为 true 时显式发送 `mapboxToken: null` 清空自定义令牌。 */
+/** 更新空间设置的补丁载荷；[mapboxToken] 使用三态字段以区分未修改、清空与写入新令牌。 */
 data class UpdateSpaceRequest(
     val name: String? = null,
     val description: String? = null,
-    val mapboxToken: String? = null,
-    val clearMapboxToken: Boolean = false,
+    val mapboxToken: PatchField<String> = PatchField.Unchanged,
 )
 
 @Serializable

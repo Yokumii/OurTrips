@@ -4,6 +4,7 @@ import cn.yokumi.ourtrips.core.model.CreateTripRequest
 import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.StraightLeg
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.network.KtorApiClient
 import cn.yokumi.ourtrips.core.network.OurTripsJson
@@ -30,6 +31,68 @@ class TripEditorTest {
         assertEquals(listOf("p1", "p3", "p2"), moveWaypoint(list, 1, +1))
         assertEquals(list, moveWaypoint(list, 0, -1))
         assertEquals(list, moveWaypoint(list, 2, +1))
+    }
+
+    @Test
+    fun normalizeStraightLegCoercesCarToPlane() {
+        val carLeg = StraightLeg(from = "p1", to = "p2", mode = RouteMode.CAR)
+        val trainLeg = StraightLeg(from = "p1", to = "p2", mode = RouteMode.TRAIN)
+        assertEquals(RouteMode.PLANE, normalizeStraightLeg(carLeg).mode)
+        assertEquals(RouteMode.TRAIN, normalizeStraightLeg(trainLeg).mode)
+    }
+
+    @Test
+    fun buildTripUpdateRequestSendsOnlyChangedFieldsAndPreservesAutoColor() {
+        val existing = TripDTO(
+            id = "trp_1",
+            spaceId = "spc_1",
+            slug = "spring",
+            title = "春游",
+            startDate = "2026-04-01",
+            endDate = "2026-04-03",
+            description = "杭州",
+            color = null,
+            straightLegs = emptyList(),
+            waypoints = listOf("p1", "p2"),
+            createdBy = "u1",
+            dayCount = 3,
+            placeIds = listOf("p1", "p2"),
+            momentIds = emptyList(),
+            photoCount = 0,
+            drivingKm = 0.0,
+            totalKm = 0.0,
+            segments = emptyList(),
+        )
+
+        val titleOnly = buildTripUpdateRequest(
+            existing = existing,
+            title = "江南春游",
+            startDate = "2026-04-01",
+            endDate = "2026-04-03",
+            description = "杭州",
+            colorHex = "#2563EB",
+            colorDirty = false,
+            straightLegs = emptyList(),
+            waypoints = listOf("p1", "p2"),
+        )
+        assertEquals(PatchField.Value("江南春游"), titleOnly.title)
+        assertEquals(PatchField.Unchanged, titleOnly.startDate)
+        assertEquals(PatchField.Unchanged, titleOnly.color)
+        assertEquals(PatchField.Unchanged, titleOnly.waypoints)
+
+        val colorChanged = buildTripUpdateRequest(
+            existing = existing,
+            title = "春游",
+            startDate = "2026-04-01",
+            endDate = "2026-04-03",
+            description = "杭州",
+            colorHex = "#2563EB",
+            colorDirty = true,
+            straightLegs = emptyList(),
+            waypoints = listOf("p1", "p2"),
+        )
+        assertEquals(PatchField.Unchanged, colorChanged.title)
+        assertEquals(PatchField.Value("#2563EB"), colorChanged.color)
     }
 
     @Test

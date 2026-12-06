@@ -132,10 +132,7 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
         val patchBody = buildJsonObject {
             payload.name?.let { put("name", it) }
             payload.description?.let { put("description", it) }
-            when {
-                payload.clearMapboxToken -> put("mapboxToken", JsonNull)
-                payload.mapboxToken != null -> put("mapboxToken", payload.mapboxToken)
-            }
+            putPatch("mapboxToken", payload.mapboxToken)
         }
         return request<SpacesListResponse>(
             method = HttpMethod.Patch,
@@ -324,50 +321,13 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
         }
     }
 
-    private suspend inline fun <reified T> executeMultipart(path: String, content: MultiPartFormDataContent): T {
-        val builder = HttpRequestBuilder()
-        builder.method = HttpMethod.Post
-        builder.url("${ServerConfig.currentOrigin}$path")
-        builder.headers.append(HttpHeaders.Accept, ContentType.Application.Json.toString())
-        val tokenUsed = bearerToken
-        if (tokenUsed != null) {
-            builder.headers.append(HttpHeaders.Authorization, "Bearer $tokenUsed")
-        }
-        builder.setBody(content)
-
-        val response = try {
-            client.request(builder)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            throw ApiError.Network(error.message ?: error::class.java.simpleName)
-        }
-
-        val text = response.bodyAsText()
-        if (!response.status.isSuccess()) {
-            if (
-                response.status == HttpStatusCode.Unauthorized &&
-                tokenUsed != null &&
-                tokenUsed == bearerToken
-            ) {
-                unauthorizedHandler?.invoke()
-            }
-            val serverMessage = try {
-                json.decodeFromString<ApiErrorBody>(text).error
-            } catch (_: SerializationException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-            throw ApiError.Http(response.status.value, serverMessage)
-        }
-
-        return try {
-            json.decodeFromString<T>(text)
-        } catch (error: SerializationException) {
-            throw ApiError.Decoding(error.message ?: error::class.java.simpleName)
-        }
-    }
+    private suspend inline fun <reified T> executeMultipart(path: String, content: MultiPartFormDataContent): T =
+        executeRequest(
+            method = HttpMethod.Post,
+            path = path,
+            notifyUnauthorized = true,
+            configureBody = { setBody(content) },
+        )
 
     private suspend inline fun <reified T> request(
         method: HttpMethod,
@@ -375,6 +335,25 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
         body: String? = null,
         extraHeaders: Map<String, String> = emptyMap(),
         notifyUnauthorized: Boolean = true,
+    ): T = executeRequest(
+        method = method,
+        path = path,
+        extraHeaders = extraHeaders,
+        notifyUnauthorized = notifyUnauthorized,
+        configureBody = {
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        },
+    )
+
+    private suspend inline fun <reified T> executeRequest(
+        method: HttpMethod,
+        path: String,
+        extraHeaders: Map<String, String> = emptyMap(),
+        notifyUnauthorized: Boolean = true,
+        configureBody: HttpRequestBuilder.() -> Unit,
     ): T {
         val builder = HttpRequestBuilder()
         builder.method = method
@@ -387,24 +366,21 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
         for ((name, value) in extraHeaders) {
             builder.headers.append(name, value)
         }
-        if (body != null) {
-            builder.contentType(ContentType.Application.Json)
-            builder.setBody(body)
-        }
+        builder.configureBody()
 
-        val response = try {
-            client.request(builder)
+        val (status, text) = try {
+            val response = client.request(builder)
+            response.status to response.bodyAsText()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             throw ApiError.Network(error.message ?: error::class.java.simpleName)
         }
 
-        val text = response.bodyAsText()
-        if (!response.status.isSuccess()) {
+        if (!status.isSuccess()) {
             // 只在"发出去的令牌仍是当前令牌"时才视为会话失效。
             if (
-                response.status == HttpStatusCode.Unauthorized &&
+                status == HttpStatusCode.Unauthorized &&
                 notifyUnauthorized &&
                 tokenUsed != null &&
                 tokenUsed == bearerToken
@@ -413,12 +389,12 @@ class KtorApiClient @Inject constructor(private val client: HttpClient, private 
             }
             val serverMessage = try {
                 json.decodeFromString<ApiErrorBody>(text).error
-            } catch (error: SerializationException) {
+            } catch (_: SerializationException) {
                 null
-            } catch (error: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 null
             }
-            throw ApiError.Http(response.status.value, serverMessage)
+            throw ApiError.Http(status.value, serverMessage)
         }
 
         return try {

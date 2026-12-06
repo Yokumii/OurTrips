@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.common.ApplicationScope
 import cn.yokumi.ourtrips.core.common.IoDispatcher
 import cn.yokumi.ourtrips.core.data.repository.AuthRepository
 import cn.yokumi.ourtrips.core.data.repository.SpaceRepository
@@ -41,7 +42,9 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,6 +100,7 @@ class AppShellViewModel @Inject constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val appMessages: AppMessages,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     val sessionState: StateFlow<SessionState> = sessionManager.state
 
@@ -106,6 +110,7 @@ class AppShellViewModel @Inject constructor(
     private var previewJob: Job? = null
     private var invitesJob: Job? = null
     private var momentUploadJob: Job? = null
+    private val inFlightOperations = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -206,6 +211,8 @@ class AppShellViewModel @Inject constructor(
     /** 删除指定账单并刷新空间快照。 */
     fun deleteBill(billId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        val opKey = "bill:$billId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             try {
                 spaceRepository.deleteBill(slug = slug, billId = billId)
@@ -219,6 +226,8 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
@@ -283,27 +292,32 @@ class AppShellViewModel @Inject constructor(
         val draft = _uiState.value.momentDraft ?: return
         if (uris.isEmpty() || draft.isSaving) return
 
+        val targetDraftId = draft.draftId
         val appContext = context.applicationContext
         momentUploadJob?.cancel()
         momentUploadJob = viewModelScope.launch {
-            updateMomentDraft { it.copy(isUploading = true, error = null) }
+            val thisJob = currentCoroutineContext()[Job]
+            updateMomentDraftIf(targetDraftId) { it.copy(isUploading = true, error = null) }
             var detectedTime = false
             var detectedGps = false
 
             try {
                 for (uri in uris) {
-                    val current = _uiState.value.momentDraft ?: break
+                    val current = _uiState.value.momentDraft?.takeIf { it.draftId == targetDraftId } ?: break
                     try {
                         val prepared = withContext(ioDispatcher) {
                             PhotoPreprocessor.prepareFromUri(appContext, uri)
                         }
 
-                        if (prepared.takenAtIso != null && !current.isEditing && !current.occurredAtModified &&
-                            !detectedTime
+                        val latestBeforeExif = _uiState.value.momentDraft
+                        if (latestBeforeExif?.draftId != targetDraftId) break
+
+                        if (prepared.takenAtIso != null && !latestBeforeExif.isEditing &&
+                            !latestBeforeExif.occurredAtModified && !detectedTime
                         ) {
                             val parsed = MomentDraftBuilder.parseOccurredAtDateTime(prepared.takenAtIso)
                             if (parsed != null) {
-                                updateMomentDraft {
+                                updateMomentDraftIf(targetDraftId) {
                                     it.copy(
                                         originalOccurredAtIso = prepared.takenAtIso,
                                         dateKey = parsed.first,
@@ -316,9 +330,10 @@ class AppShellViewModel @Inject constructor(
                         }
 
                         if (prepared.latitude != null && prepared.longitude != null &&
-                            current.placeId.isEmpty() && current.newPlaceLat.isEmpty() && !detectedGps
+                            latestBeforeExif.placeId.isEmpty() && latestBeforeExif.newPlaceLat.isEmpty() &&
+                            !detectedGps
                         ) {
-                            updateMomentDraft {
+                            updateMomentDraftIf(targetDraftId) {
                                 it.copy(
                                     creatingPlace = true,
                                     newPlaceLat = String.format(Locale.ROOT, "%.6f", prepared.latitude),
@@ -336,13 +351,15 @@ class AppShellViewModel @Inject constructor(
                             height = prepared.height,
                         )
 
-                        // 上传完成时若草稿已被放弃，立即通知后端清理孤立文件。
-                        if (_uiState.value.momentDraft == null) {
-                            spaceRepository.deleteUnboundMedia(slug = slug, mediaId = uploaded.id)
+                        // 上传完成时若草稿已被放弃或已切换为新草稿，通过应用级作用域清理孤立文件。
+                        if (_uiState.value.momentDraft?.draftId != targetDraftId) {
+                            applicationScope.launch {
+                                spaceRepository.deleteUnboundMedia(slug = slug, mediaId = uploaded.id)
+                            }
                             break
                         }
 
-                        updateMomentDraft {
+                        updateMomentDraftIf(targetDraftId) {
                             it.copy(
                                 uploadedMedia = it.uploadedMedia + uploaded,
                                 newlyUploadedIds = it.newlyUploadedIds + uploaded.id,
@@ -356,10 +373,10 @@ class AppShellViewModel @Inject constructor(
                             dismissMomentEditor()
                             break
                         } else {
-                            updateMomentDraft { it.copy(error = error.userMessage) }
+                            updateMomentDraftIf(targetDraftId) { it.copy(error = error.userMessage) }
                         }
                     } catch (error: Exception) {
-                        updateMomentDraft {
+                        updateMomentDraftIf(targetDraftId) {
                             it.copy(
                                 error = AppMessage.Resource(
                                     R.string.moment_editor_upload_failed,
@@ -376,10 +393,12 @@ class AppShellViewModel @Inject constructor(
                     detectedGps -> AppMessage.Resource(R.string.moment_editor_exif_gps_only)
                     else -> null
                 }
-                updateMomentDraft { current ->
-                    current.copy(isUploading = false, exifHint = hint ?: current.exifHint)
+                if (momentUploadJob === thisJob) {
+                    updateMomentDraftIf(targetDraftId) { current ->
+                        current.copy(isUploading = false, exifHint = hint ?: current.exifHint)
+                    }
+                    momentUploadJob = null
                 }
-                momentUploadJob = null
             }
         }
     }
@@ -398,7 +417,7 @@ class AppShellViewModel @Inject constructor(
             )
         }
         if (wasNewlyUploaded) {
-            viewModelScope.launch { spaceRepository.deleteUnboundMedia(slug = slug, mediaId = media.id) }
+            applicationScope.launch { spaceRepository.deleteUnboundMedia(slug = slug, mediaId = media.id) }
         }
     }
 
@@ -438,6 +457,10 @@ class AppShellViewModel @Inject constructor(
                         ),
                     )
                     finalPlaceId = createdPlace.id
+                    // 建点成功后立即固化到草稿，避免后续提交时刻失败重试时重复创建地点。
+                    updateMomentDraftIf(draft.draftId) {
+                        it.copy(creatingPlace = false, placeId = createdPlace.id)
+                    }
                 }
 
                 val parsedCost = MomentDraftBuilder.buildCostInfo(draft)
@@ -517,6 +540,8 @@ class AppShellViewModel @Inject constructor(
     /** 删除指定时刻并刷新快照。 */
     fun deleteMoment(momentId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        val opKey = "moment:$momentId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             try {
                 spaceRepository.deleteMoment(slug = slug, momentId = momentId)
@@ -528,6 +553,8 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
@@ -535,6 +562,8 @@ class AppShellViewModel @Inject constructor(
     /** 删除指定地点并刷新快照（关联时刻不会被删除，仅取消地点关联）。 */
     fun deletePlace(placeId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        val opKey = "place:$placeId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             try {
                 spaceRepository.deletePlace(slug = slug, placeId = placeId)
@@ -546,6 +575,8 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 appMessages.emit(AppMessage.Plain(error.message.orEmpty()))
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
@@ -632,6 +663,9 @@ class AppShellViewModel @Inject constructor(
     /** 删除指定旅程并刷新空间快照。 */
     fun deleteTrip(tripId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.tripEditor?.isSaving == true) return
+        val opKey = "trip:$tripId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             _uiState.update { it.copy(tripEditor = it.tripEditor?.copy(isSaving = true, error = null)) }
             try {
@@ -658,6 +692,8 @@ class AppShellViewModel @Inject constructor(
                         ),
                     )
                 }
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
@@ -690,13 +726,26 @@ class AppShellViewModel @Inject constructor(
         }
     }
 
+    override fun onCleared() {
+        cleanupMomentDraftOrphans()
+        super.onCleared()
+    }
+
+    private fun updateMomentDraftIf(draftId: Long, transform: (MomentDraftUiState) -> MomentDraftUiState) {
+        _uiState.update { current ->
+            val draft = current.momentDraft ?: return@update current
+            if (draft.draftId != draftId) return@update current
+            current.copy(momentDraft = transform(draft))
+        }
+    }
+
     private fun cleanupMomentDraftOrphans() {
         momentUploadJob?.cancel()
         momentUploadJob = null
         val slug = activeSpaceStore.state.value.slug ?: return
         val orphans = _uiState.value.momentDraft?.newlyUploadedIds.orEmpty().toList()
         if (orphans.isNotEmpty()) {
-            viewModelScope.launch {
+            applicationScope.launch {
                 for (mediaId in orphans) {
                     spaceRepository.deleteUnboundMedia(slug = slug, mediaId = mediaId)
                 }
@@ -712,13 +761,13 @@ class AppShellViewModel @Inject constructor(
         updateSpaceSettings { it.copy(feedback = message, error = null) }
     }
 
-    /** 保存当前空间的名称、简介与自定义 Mapbox Token。 */
-    fun saveSpaceSettings(name: String, description: String, mapboxToken: String) {
+    /** 保存当前空间的名称、简介与自定义 Mapbox Token（仅在用户修改 Token 时提交变更）。 */
+    fun saveSpaceSettings(name: String, description: String, mapboxToken: PatchField<String>) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.spaceSettings?.isSavingGeneral == true) return
         val cleanedName = name.trim()
         if (cleanedName.isEmpty()) return
         val cleanedDesc = description.trim()
-        val cleanedToken = mapboxToken.trim()
 
         viewModelScope.launch {
             updateSpaceSettings { it.copy(isSavingGeneral = true, error = null, feedback = null) }
@@ -728,8 +777,7 @@ class AppShellViewModel @Inject constructor(
                     payload = UpdateSpaceRequest(
                         name = cleanedName,
                         description = cleanedDesc,
-                        mapboxToken = cleanedToken.ifEmpty { null },
-                        clearMapboxToken = cleanedToken.isEmpty(),
+                        mapboxToken = mapboxToken,
                     ),
                 )
                 sessionManager.replaceSpaces(updatedSpaces)
@@ -759,6 +807,7 @@ class AppShellViewModel @Inject constructor(
     /** 生成新组织邀请码并置顶到列表。 */
     fun createInvite(role: String, maxUses: Int?, expiresInDays: Int?) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        if (_uiState.value.spaceSettings?.isCreatingInvite == true) return
         viewModelScope.launch {
             updateSpaceSettings { it.copy(isCreatingInvite = true, error = null, feedback = null) }
             try {
@@ -794,6 +843,8 @@ class AppShellViewModel @Inject constructor(
     /** 撤销指定邀请码。 */
     fun revokeInvite(inviteId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        val opKey = "invite:$inviteId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             updateSpaceSettings { it.copy(error = null, feedback = null) }
             try {
@@ -809,6 +860,8 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 updateSpaceSettings { it.copy(error = AppMessage.Plain(error.message.orEmpty())) }
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
@@ -816,6 +869,8 @@ class AppShellViewModel @Inject constructor(
     /** 移除组织空间中的指定成员并刷新快照。 */
     fun removeMember(userId: String) {
         val slug = activeSpaceStore.state.value.slug ?: return
+        val opKey = "member:$userId"
+        if (!inFlightOperations.add(opKey)) return
         viewModelScope.launch {
             updateSpaceSettings { it.copy(error = null, feedback = null) }
             try {
@@ -834,12 +889,15 @@ class AppShellViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 updateSpaceSettings { it.copy(error = AppMessage.Plain(error.message.orEmpty())) }
+            } finally {
+                inFlightOperations.remove(opKey)
             }
         }
     }
 
     /** 创建新的组织空间并切换过去。 */
     fun createOrganization(name: String, description: String) {
+        if (_uiState.value.spaceSettings?.isCreatingOrg == true) return
         val cleanedName = name.trim()
         if (cleanedName.isEmpty()) return
         val cleanedDesc = description.trim()
@@ -867,6 +925,7 @@ class AppShellViewModel @Inject constructor(
 
     /** 在空间设置内输入邀请码直接加入组织空间。 */
     fun joinOrganizationByCode(rawCode: String) {
+        if (_uiState.value.spaceSettings?.isJoiningOrg == true) return
         val cleaned = rawCode.trim()
         if (cleaned.isEmpty()) return
         viewModelScope.launch {

@@ -338,6 +338,8 @@
     <string name="space_settings_invite_days_label">Valid Days</string>
     <string name="space_settings_invite_max_uses_label">Max Uses</string>
     <string name="space_settings_invite_unlimited">Unlimited</string>
+    <string name="space_settings_invite_invalid_days">Valid days must be between 1 and 365 (leave blank for no expiry)</string>
+    <string name="space_settings_invite_invalid_max_uses">Max uses must be between 1 and 100 (leave blank for unlimited)</string>
     <string name="space_settings_generate_invite">Generate Invite Code</string>
     <string name="space_settings_invite_created">Created invite code: %1$s</string>
     <string name="space_settings_invite_copied">Invite link copied (code: %1$s)</string>
@@ -448,6 +450,7 @@
     <string name="trip_editor_title_new">New Trip</string>
     <string name="trip_editor_title_edit">Edit Trip</string>
     <string name="trip_editor_invalid_dates">End date cannot be earlier than start date</string>
+    <string name="trip_editor_invalid_leg_same_place">Origin and destination of a transit leg must be different places</string>
     <string name="trip_editor_section_basic">Details</string>
     <string name="trip_editor_name_label">Trip Title</string>
     <string name="trip_editor_name_hint">e.g. Kyoto Autumn 5 Days</string>

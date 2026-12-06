@@ -338,6 +338,8 @@
     <string name="space_settings_invite_days_label">有效天数</string>
     <string name="space_settings_invite_max_uses_label">次数上限</string>
     <string name="space_settings_invite_unlimited">不限</string>
+    <string name="space_settings_invite_invalid_days">有效天数需为 1–365 之间的整数（留空为永不过期）</string>
+    <string name="space_settings_invite_invalid_max_uses">次数上限需为 1–100 之间的整数（留空为不限次数）</string>
     <string name="space_settings_generate_invite">生成新邀请码</string>
     <string name="space_settings_invite_created">已生成邀请码：%1$s</string>
     <string name="space_settings_invite_copied">已复制邀请链接（邀请码：%1$s）</string>
@@ -448,6 +450,7 @@
     <string name="trip_editor_title_new">创建新旅程</string>
     <string name="trip_editor_title_edit">编辑旅程</string>
     <string name="trip_editor_invalid_dates">结束日期不能早于开始日期</string>
+    <string name="trip_editor_invalid_leg_same_place">特殊交通段的起点与终点不能为同一地点</string>
     <string name="trip_editor_section_basic">基本信息</string>
     <string name="trip_editor_name_label">旅程名称</string>
     <string name="trip_editor_name_hint">如：国庆东北自驾、京都赏枫五日</string>

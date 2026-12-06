@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.core.network
 
+import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.SpaceRole
 import cn.yokumi.ourtrips.core.model.UpdateSpaceRequest
 import io.ktor.client.HttpClient
@@ -15,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,7 +44,7 @@ class KtorSpaceMutationsTest {
             payload = UpdateSpaceRequest(
                 name = "家庭团",
                 description = "一起旅行",
-                clearMapboxToken = true,
+                mapboxToken = PatchField.Clear,
             ),
         )
 
@@ -50,6 +52,32 @@ class KtorSpaceMutationsTest {
         assertEquals("/api/spaces/org-demo", capturedPath)
         assertTrue(capturedBody.contains(""""name":"家庭团""""))
         assertTrue(capturedBody.contains(""""mapboxToken":null"""))
+    }
+
+    @Test
+    fun updateSpaceOmitsMapboxTokenWhenUnchanged() = runTest {
+        var capturedBody = ""
+
+        val client = mockClient { request ->
+            capturedBody = (request.body as TextContent).text
+            respond(
+                content = """{"spaces":[]}""",
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders(),
+            )
+        }
+
+        client.updateSpace(
+            slug = "org-demo",
+            payload = UpdateSpaceRequest(
+                name = "家庭团",
+                description = "仅改名称",
+                mapboxToken = PatchField.Unchanged,
+            ),
+        )
+
+        assertTrue(capturedBody.contains(""""name":"家庭团""""))
+        assertFalse(capturedBody.contains(""""mapboxToken""""))
     }
 
     @Test

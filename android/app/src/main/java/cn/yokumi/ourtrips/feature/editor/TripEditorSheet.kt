@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,12 +75,31 @@ import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.StraightLeg
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.model.UpdateTripRequest
 import cn.yokumi.ourtrips.core.text.DateText
 import cn.yokumi.ourtrips.core.ui.tripColorHex
 import java.util.TimeZone
 
 private enum class TripDateField { START, END }
+
+private const val LEG_SAVER_SEPARATOR = "\u001F"
+
+private val StraightLegsSaver = listSaver<List<StraightLeg>, String>(
+    save = { legs ->
+        legs.map { leg ->
+            listOf(leg.from, leg.to, leg.mode.name).joinToString(LEG_SAVER_SEPARATOR)
+        }
+    },
+    restore = { encoded ->
+        encoded.mapNotNull { row ->
+            val parts = row.split(LEG_SAVER_SEPARATOR)
+            if (parts.size != 3) return@mapNotNull null
+            val mode = runCatching { RouteMode.valueOf(parts[2]) }.getOrDefault(RouteMode.PLANE)
+            normalizeStraightLeg(StraightLeg(from = parts[0], to = parts[1], mode = mode))
+        }
+    },
+)
 
 /**
  * 旅程编辑器底部抽屉（对齐 iOS `TripEditorSheet`）：
@@ -109,8 +129,11 @@ internal fun TripEditorSheetContent(
             if (editing != null) tripColorHex(editing, availableYears) else YearPaletteHex.first(),
         )
     }
-    var waypoints by remember(tripKey) { mutableStateOf(editing?.waypoints.orEmpty()) }
-    var straightLegs by remember(tripKey) { mutableStateOf(editing?.straightLegs.orEmpty()) }
+    var colorDirty by rememberSaveable(tripKey) { mutableStateOf(false) }
+    var waypoints by rememberSaveable(tripKey) { mutableStateOf(editing?.waypoints.orEmpty()) }
+    var straightLegs by rememberSaveable(tripKey, stateSaver = StraightLegsSaver) {
+        mutableStateOf(editing?.straightLegs.orEmpty().map(::normalizeStraightLeg))
+    }
 
     var localError by remember { mutableStateOf<String?>(null) }
     var pickingDateField by remember { mutableStateOf<TripDateField?>(null) }
@@ -119,6 +142,7 @@ internal fun TripEditorSheetContent(
 
     val placesById = remember(places) { places.associateBy { it.id } }
     val dateRangeErrorMsg = stringResource(R.string.trip_editor_invalid_dates)
+    val samePlaceLegErrorMsg = stringResource(R.string.trip_editor_invalid_leg_same_place)
     val displayError = localError ?: state.error?.resolve(context)
 
     Column(
@@ -160,18 +184,25 @@ internal fun TripEditorSheetContent(
                         localError = dateRangeErrorMsg
                         return@TextButton
                     }
+                    val normalizedLegs = straightLegs.map(::normalizeStraightLeg)
+                    if (normalizedLegs.any { it.from == it.to }) {
+                        localError = samePlaceLegErrorMsg
+                        return@TextButton
+                    }
                     localError = null
                     if (editing != null) {
                         actions.onUpdate(
                             editing.id,
-                            UpdateTripRequest(
-                                title = PatchField.Value(trimmedTitle),
-                                startDate = PatchField.Value(startDate),
-                                endDate = PatchField.Value(endDate),
-                                description = PatchField.Value(description.trim()),
-                                color = PatchField.Value(colorHex),
-                                straightLegs = PatchField.Value(straightLegs),
-                                waypoints = PatchField.Value(waypoints),
+                            buildTripUpdateRequest(
+                                existing = editing,
+                                title = trimmedTitle,
+                                startDate = startDate,
+                                endDate = endDate,
+                                description = description.trim(),
+                                colorHex = colorHex,
+                                colorDirty = colorDirty,
+                                straightLegs = normalizedLegs,
+                                waypoints = waypoints,
                             ),
                         )
                     } else {
@@ -182,7 +213,7 @@ internal fun TripEditorSheetContent(
                                 endDate = endDate,
                                 description = description.trim(),
                                 color = colorHex,
-                                straightLegs = straightLegs,
+                                straightLegs = normalizedLegs,
                                 waypoints = waypoints,
                             ),
                         )
@@ -290,7 +321,10 @@ internal fun TripEditorSheetContent(
                                         color = if (selected) MaterialTheme.colorScheme.onSurface else swatchColor,
                                         shape = CircleShape,
                                     )
-                                    .clickable(role = Role.RadioButton) { colorHex = hex },
+                                    .clickable(role = Role.RadioButton) {
+                                        colorHex = hex
+                                        colorDirty = true
+                                    },
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -437,11 +471,13 @@ internal fun TripEditorSheetContent(
                                 placesById = placesById,
                                 enabled = !state.isSaving,
                                 onChange = { updated ->
+                                    localError = null
                                     straightLegs = straightLegs.mapIndexed { i, item ->
-                                        if (i == index) updated else item
+                                        if (i == index) normalizeStraightLeg(updated) else item
                                     }
                                 },
                                 onRemove = {
+                                    localError = null
                                     straightLegs = straightLegs.filterIndexed { i, _ -> i != index }
                                 },
                             )
@@ -780,3 +816,32 @@ internal fun moveWaypoint(list: List<String>, index: Int, delta: Int): List<Stri
     mutable.add(target, item)
     return mutable
 }
+
+/** 后端特殊交通段仅允许 plane / train / ferry，自动将非法 CAR 归一为 PLANE。 */
+internal fun normalizeStraightLeg(leg: StraightLeg): StraightLeg =
+    if (leg.mode == RouteMode.CAR) leg.copy(mode = RouteMode.PLANE) else leg
+
+/** 对比原旅程字段生成最小化的三态 PATCH 载荷，未修改的字段保持 [PatchField.Unchanged]。 */
+internal fun buildTripUpdateRequest(
+    existing: TripDTO,
+    title: String,
+    startDate: String,
+    endDate: String,
+    description: String,
+    colorHex: String,
+    colorDirty: Boolean,
+    straightLegs: List<StraightLeg>,
+    waypoints: List<String>,
+): UpdateTripRequest = UpdateTripRequest(
+    title = if (title != existing.title) PatchField.Value(title) else PatchField.Unchanged,
+    startDate = if (startDate != existing.startDate) PatchField.Value(startDate) else PatchField.Unchanged,
+    endDate = if (endDate != existing.endDate) PatchField.Value(endDate) else PatchField.Unchanged,
+    description = if (description != existing.description) PatchField.Value(description) else PatchField.Unchanged,
+    color = if (colorDirty && colorHex != existing.color) PatchField.Value(colorHex) else PatchField.Unchanged,
+    straightLegs = if (straightLegs != existing.straightLegs) {
+        PatchField.Value(straightLegs)
+    } else {
+        PatchField.Unchanged
+    },
+    waypoints = if (waypoints != existing.waypoints) PatchField.Value(waypoints) else PatchField.Unchanged,
+)

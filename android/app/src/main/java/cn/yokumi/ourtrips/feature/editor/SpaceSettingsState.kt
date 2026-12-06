@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.feature.editor
 
 import cn.yokumi.ourtrips.core.common.AppMessage
+import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 
 /** 空间设置抽屉的三个标签页（对齐 iOS `SpaceSettingsTab`）。 */
@@ -27,7 +28,7 @@ data class SpaceSettingsUiState(
 /** 空间设置抽屉的纯动作回调包。 */
 data class SpaceSettingsActions(
     val onSelectTab: (SpaceSettingsTab) -> Unit = {},
-    val onSaveGeneral: (name: String, description: String, mapboxToken: String) -> Unit = { _, _, _ -> },
+    val onSaveGeneral: (name: String, description: String, mapboxToken: PatchField<String>) -> Unit = { _, _, _ -> },
     val onCreateInvite: (role: String, maxUses: Int?, expiresInDays: Int?) -> Unit = { _, _, _ -> },
     val onRevokeInvite: (inviteId: String) -> Unit = {},
     val onRemoveMember: (userId: String) -> Unit = {},

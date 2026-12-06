@@ -66,6 +66,7 @@ import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSegmentedControl
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.UserAvatar
+import cn.yokumi.ourtrips.core.model.PatchField
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.SpaceInviteDTO
 import cn.yokumi.ourtrips.core.model.SpaceMemberDTO
@@ -99,16 +100,24 @@ internal fun SpaceSettingsSheetContent(
     var mapboxToken by rememberSaveable(spaceKey, currentSpace?.mapboxToken) {
         mutableStateOf(currentSpace?.mapboxToken.orEmpty())
     }
+    var mapboxTokenDirty by rememberSaveable(spaceKey, currentSpace?.mapboxToken) {
+        mutableStateOf(false)
+    }
 
     var newInviteRole by rememberSaveable { mutableStateOf("member") }
     var newInviteDays by rememberSaveable { mutableStateOf("7") }
     var newInviteMaxUses by rememberSaveable { mutableStateOf("") }
+    var localError by remember(state.selectedTab) { mutableStateOf<String?>(null) }
 
     var newOrgName by rememberSaveable { mutableStateOf("") }
     var newOrgDesc by rememberSaveable { mutableStateOf("") }
     var joinCode by rememberSaveable { mutableStateOf("") }
 
     var pendingRemoveMember by remember { mutableStateOf<SpaceMemberDTO?>(null) }
+
+    val invalidDaysMsg = stringResource(R.string.space_settings_invite_invalid_days)
+    val invalidMaxUsesMsg = stringResource(R.string.space_settings_invite_invalid_max_uses)
+    val displayError = localError ?: state.error?.resolve(context)
 
     Column(
         modifier = modifier
@@ -159,7 +168,7 @@ internal fun SpaceSettingsSheetContent(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            state.error?.let { err ->
+            if (displayError != null) {
                 item(key = "settings-error") {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -168,7 +177,7 @@ internal fun SpaceSettingsSheetContent(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = err.resolve(context),
+                            text = displayError,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.danger,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -220,13 +229,22 @@ internal fun SpaceSettingsSheetContent(
                                     EditorialLabeledTextField(
                                         label = stringResource(R.string.space_settings_mapbox_label),
                                         value = mapboxToken,
-                                        onValueChange = { mapboxToken = it },
+                                        onValueChange = {
+                                            mapboxToken = it
+                                            mapboxTokenDirty = true
+                                        },
                                         placeholder = stringResource(R.string.space_settings_mapbox_placeholder),
                                         enabled = !state.isSavingGeneral,
                                     )
                                     EditorialPrimaryButton(
                                         onClick = {
-                                            actions.onSaveGeneral(spaceName, spaceDesc, mapboxToken)
+                                            val tokenPatch = if (!mapboxTokenDirty) {
+                                                PatchField.Unchanged
+                                            } else {
+                                                val cleaned = mapboxToken.trim()
+                                                if (cleaned.isEmpty()) PatchField.Clear else PatchField.Value(cleaned)
+                                            }
+                                            actions.onSaveGeneral(spaceName, spaceDesc, tokenPatch)
                                         },
                                         enabled = !state.isSavingGeneral && spaceName.trim().isNotEmpty(),
                                         modifier = Modifier
@@ -376,7 +394,10 @@ internal fun SpaceSettingsSheetContent(
                                     EditorialLabeledTextField(
                                         label = stringResource(R.string.space_settings_invite_days_label),
                                         value = newInviteDays,
-                                        onValueChange = { input -> newInviteDays = input.filter { it.isDigit() } },
+                                        onValueChange = { input ->
+                                            localError = null
+                                            newInviteDays = input.filter { it.isDigit() }
+                                        },
                                         placeholder = "7",
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier.weight(1f),
@@ -384,7 +405,10 @@ internal fun SpaceSettingsSheetContent(
                                     EditorialLabeledTextField(
                                         label = stringResource(R.string.space_settings_invite_max_uses_label),
                                         value = newInviteMaxUses,
-                                        onValueChange = { input -> newInviteMaxUses = input.filter { it.isDigit() } },
+                                        onValueChange = { input ->
+                                            localError = null
+                                            newInviteMaxUses = input.filter { it.isDigit() }
+                                        },
                                         placeholder = stringResource(R.string.space_settings_invite_unlimited),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier.weight(1f),
@@ -392,8 +416,29 @@ internal fun SpaceSettingsSheetContent(
                                 }
                                 EditorialPrimaryButton(
                                     onClick = {
-                                        val days = newInviteDays.trim().toIntOrNull()?.takeIf { it > 0 }
-                                        val maxUses = newInviteMaxUses.trim().toIntOrNull()?.takeIf { it > 0 }
+                                        val trimmedDays = newInviteDays.trim()
+                                        val days = if (trimmedDays.isEmpty()) {
+                                            null
+                                        } else {
+                                            val parsed = trimmedDays.toIntOrNull()
+                                            if (parsed == null || parsed !in 1..365) {
+                                                localError = invalidDaysMsg
+                                                return@EditorialPrimaryButton
+                                            }
+                                            parsed
+                                        }
+                                        val trimmedMaxUses = newInviteMaxUses.trim()
+                                        val maxUses = if (trimmedMaxUses.isEmpty()) {
+                                            null
+                                        } else {
+                                            val parsed = trimmedMaxUses.toIntOrNull()
+                                            if (parsed == null || parsed !in 1..100) {
+                                                localError = invalidMaxUsesMsg
+                                                return@EditorialPrimaryButton
+                                            }
+                                            parsed
+                                        }
+                                        localError = null
                                         actions.onCreateInvite(newInviteRole, maxUses, days)
                                     },
                                     enabled = !state.isCreatingInvite,

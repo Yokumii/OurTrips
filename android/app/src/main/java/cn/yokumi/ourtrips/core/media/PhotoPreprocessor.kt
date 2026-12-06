@@ -14,6 +14,8 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
@@ -70,12 +72,30 @@ object PhotoPreprocessor {
     private const val MAIN_JPEG_QUALITY = 85
     private const val THUMB_JPEG_QUALITY = 82
 
-    /** 从 Content URI 读取原始字节并完成预处理；应在后台 IO 线程调用。 */
+    /** 从 Content URI 流式读取 EXIF 并降采样解码预处理；避免整张原图常驻堆内存，应在后台 IO 线程调用。 */
     @Throws(IOException::class)
     fun prepareFromUri(context: Context, uri: Uri): PreparedPhoto {
-        val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        val resolver = context.contentResolver
+        val metadata = resolver.openInputStream(uri)?.use(::extractExifFromStream)
             ?: throw IOException("Unable to open image URI")
-        return prepare(rawBytes)
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: throw IOException("Unable to open image URI")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IOException("Unable to decode image bounds")
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, MAX_LONG_EDGE)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        } ?: throw IOException("Unable to decode image bitmap")
+
+        return processDecodedBitmap(decoded, metadata)
     }
 
     /** 对原始图片字节流执行 EXIF 提取、方向校正与隐私脱敏重编码。 */
@@ -97,36 +117,48 @@ object PhotoPreprocessor {
         val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOptions)
             ?: throw IOException("Unable to decode image bitmap")
 
-        val upright = applyExifOrientation(decoded, metadata.orientation)
-        if (upright !== decoded) decoded.recycle()
+        return processDecodedBitmap(decoded, metadata)
+    }
 
-        val (targetW, targetH) = computeTargetDimensions(upright.width, upright.height, MAX_LONG_EDGE)
-        val mainBitmap = if (upright.width != targetW || upright.height != targetH) {
-            upright.scale(targetW, targetH).also {
-                if (it !== upright) upright.recycle()
+    @Throws(IOException::class)
+    private fun processDecodedBitmap(decoded: Bitmap, metadata: ExtractedExif): PreparedPhoto {
+        var upright: Bitmap? = null
+        var mainBitmap: Bitmap? = null
+        var thumbBitmap: Bitmap? = null
+        try {
+            upright = applyExifOrientation(decoded, metadata.orientation)
+            if (upright !== decoded && !decoded.isRecycled) decoded.recycle()
+
+            val (targetW, targetH) = computeTargetDimensions(upright.width, upright.height, MAX_LONG_EDGE)
+            mainBitmap = if (upright.width != targetW || upright.height != targetH) {
+                upright.scale(targetW, targetH).also { scaled ->
+                    if (scaled !== upright && !upright.isRecycled) upright.recycle()
+                }
+            } else {
+                upright
             }
-        } else {
-            upright
+
+            val mainJpeg = encodeJpeg(mainBitmap, MAIN_JPEG_QUALITY)
+            thumbBitmap = renderSquareThumbnail(mainBitmap, THUMB_SIDE)
+            val thumbJpeg = encodeJpeg(thumbBitmap, THUMB_JPEG_QUALITY)
+            val outWidth = mainBitmap.width
+            val outHeight = mainBitmap.height
+
+            return PreparedPhoto(
+                mainJpeg = mainJpeg,
+                thumbJpeg = thumbJpeg,
+                width = outWidth,
+                height = outHeight,
+                takenAtIso = metadata.takenAtIso,
+                latitude = metadata.latitude,
+                longitude = metadata.longitude,
+            )
+        } finally {
+            if (thumbBitmap != null && !thumbBitmap.isRecycled) thumbBitmap.recycle()
+            if (mainBitmap != null && !mainBitmap.isRecycled) mainBitmap.recycle()
+            if (upright != null && !upright.isRecycled) upright.recycle()
+            if (!decoded.isRecycled) decoded.recycle()
         }
-
-        val mainJpeg = encodeJpeg(mainBitmap, MAIN_JPEG_QUALITY)
-        val thumbBitmap = renderSquareThumbnail(mainBitmap, THUMB_SIDE)
-        val thumbJpeg = encodeJpeg(thumbBitmap, THUMB_JPEG_QUALITY)
-        val outWidth = mainBitmap.width
-        val outHeight = mainBitmap.height
-
-        thumbBitmap.recycle()
-        mainBitmap.recycle()
-
-        return PreparedPhoto(
-            mainJpeg = mainJpeg,
-            thumbJpeg = thumbJpeg,
-            width = outWidth,
-            height = outHeight,
-            takenAtIso = metadata.takenAtIso,
-            latitude = metadata.latitude,
-            longitude = metadata.longitude,
-        )
     }
 
     /** 计算解码降采样倍率（2 的幂次），保证解码后长边仍 >= [maxLongEdge] 以保留清晰度。 */
@@ -171,7 +203,7 @@ object PhotoPreprocessor {
         val offset = when {
             cleanedOffset == "Z" || cleanedOffset == "z" -> "+00:00"
             cleanedOffset != null && cleanedOffset.length >= 5 -> cleanedOffset
-            else -> formatTimeZoneOffset(timeZone)
+            else -> formatTimeZoneOffset(timeZone, datePart, timePart)
         }
         return "${datePart}T$timePart$offset"
     }
@@ -192,8 +224,10 @@ object PhotoPreprocessor {
         val orientation: Int,
     )
 
-    private fun extractExif(rawBytes: ByteArray): ExtractedExif = try {
-        val exif = ExifInterface(ByteArrayInputStream(rawBytes))
+    private fun extractExif(rawBytes: ByteArray): ExtractedExif = extractExifFromStream(ByteArrayInputStream(rawBytes))
+
+    private fun extractExifFromStream(stream: InputStream): ExtractedExif = try {
+        val exif = ExifInterface(stream)
         val rawDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
             ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
         val rawOffset = exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL)
@@ -266,8 +300,25 @@ object PhotoPreprocessor {
         return stream.toByteArray()
     }
 
-    private fun formatTimeZoneOffset(timeZone: TimeZone): String {
-        val offsetMillis = timeZone.getOffset(System.currentTimeMillis())
+    private fun formatTimeZoneOffset(timeZone: TimeZone, datePart: String, timePart: String): String {
+        val dateNums = datePart.split("-").mapNotNull { it.toIntOrNull() }
+        val timeNums = timePart.split(":").mapNotNull { it.toIntOrNull() }
+        val referenceMillis = if (dateNums.size == 3 && timeNums.size >= 2) {
+            Calendar.getInstance(timeZone).apply {
+                clear()
+                set(
+                    dateNums[0],
+                    (dateNums[1] - 1).coerceIn(0, 11),
+                    dateNums[2].coerceIn(1, 31),
+                    timeNums[0].coerceIn(0, 23),
+                    timeNums[1].coerceIn(0, 59),
+                    timeNums.getOrElse(2) { 0 }.coerceIn(0, 59),
+                )
+            }.timeInMillis
+        } else {
+            System.currentTimeMillis()
+        }
+        val offsetMillis = timeZone.getOffset(referenceMillis)
         val sign = if (offsetMillis >= 0) "+" else "-"
         val totalMinutes = abs(offsetMillis) / 60_000
         return String.format(Locale.ROOT, "%s%02d:%02d", sign, totalMinutes / 60, totalMinutes % 60)
