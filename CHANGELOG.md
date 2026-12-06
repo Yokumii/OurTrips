@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.10](https://github.com/Yokumii/OurTrips/compare/v0.1.9...v0.1.10) (2026-12-06)
+
+
+### Features
+
+* **android:** add native Android client ([#4](https://github.com/Yokumii/OurTrips/issues/4)) ([f1d7083](https://github.com/Yokumii/OurTrips/commit/f1d7083e58c75191838e7f464e905213d40734f3))
+
+
+### Bug Fixes
+
+* **deps:** update cloudflare packages to patch ws vulnerability ([#5](https://github.com/Yokumii/OurTrips/issues/5)) ([ae680a5](https://github.com/Yokumii/OurTrips/commit/ae680a5ea27f1857a92380222403a94c748121e1))
+
 ## [0.1.9](https://github.com/Yokumii/OurTrips/compare/ourtrips-v0.1.8...ourtrips-v0.1.9) (2026-11-29)
 
 
