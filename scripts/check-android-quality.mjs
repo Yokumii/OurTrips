@@ -266,12 +266,20 @@ if (!skipSpotless && hasJava && hasAndroidSdk) {
     encoding: "utf8",
   });
 
-  if (res.status !== 0) {
+  if (res.error || res.status !== 0) {
     if (shouldWriteFormat) {
+      if (res.error) {
+        console.error(res.error.message);
+      }
       process.exit(res.status ?? 1);
     }
+    const detail =
+      res.error?.message ||
+      res.stderr ||
+      res.stdout ||
+      `exit code ${res.status}`;
     errors.push(
-      `Kotlin format/lint issues found (run "pnpm format:android" to fix):\n${res.stderr || res.stdout}`,
+      `Kotlin format/lint issues found (run "pnpm format:android" to fix):\n${detail}`,
     );
   }
 }
