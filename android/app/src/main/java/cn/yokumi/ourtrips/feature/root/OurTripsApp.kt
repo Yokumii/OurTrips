@@ -304,6 +304,7 @@ private fun assembleReviewBindings(viewModel: ReviewViewModel): ReviewTabBinding
         reviewState = reviewState,
         cities = cities,
         onSetYear = viewModel::setYear,
+        onShowMessage = viewModel::showMessage,
     )
 }
 

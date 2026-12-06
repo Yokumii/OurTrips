@@ -1,6 +1,7 @@
 package cn.yokumi.ourtrips.feature.map
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,10 +47,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +75,7 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
+import cn.yokumi.ourtrips.core.media.ShareImageHelper
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
@@ -74,6 +83,11 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val MAP_OVERLAY_PADDING = 14.dp
 private val MAP_FLOATING_BUTTON_SIZE = 40.dp
@@ -142,6 +156,69 @@ internal fun MapTabScreen(
     var cameraTarget by remember { mutableStateOf<MapCameraTarget?>(null) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var telemetryEnabled by remember { mutableStateOf(true) }
+    var isCapturingScreenshot by remember { mutableStateOf(false) }
+    var screenshotRequestRevision by remember { mutableIntStateOf(0) }
+    val vectorGraphicsLayer = rememberGraphicsLayer()
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+
+    fun shareCapturedMap(rawBitmap: Bitmap?, isMapbox: Boolean) {
+        scope.launch {
+            try {
+                if (rawBitmap == null) {
+                    bindings.onShowMessage(resources.getString(R.string.map_screenshot_failed))
+                    return@launch
+                }
+                val metadata = MapScreenshotMetadata.fromSnapshot(
+                    snapshot = snapshot,
+                    selectedYear = bindings.selectedYear,
+                    availableYears = indexes?.availableYears.orEmpty(),
+                    showFog = bindings.settings.showFog,
+                    fogResult = bindings.fogResult,
+                    isMapbox = isMapbox,
+                    isDark = isMapCanvasDark,
+                )
+                val labels = MapScreenshotLabels.fromResources(resources)
+                val cardBitmap = withContext(Dispatchers.Default) {
+                    MapScreenshotRenderer.composeCard(
+                        mapBitmap = rawBitmap,
+                        metadata = metadata,
+                        labels = labels,
+                    )
+                } ?: rawBitmap
+                val shared = ShareImageHelper.shareBitmap(
+                    context = context,
+                    bitmap = cardBitmap,
+                    fileNamePrefix = "map_${snapshot.space.slug}",
+                    chooserTitle = resources.getString(R.string.map_screenshot_share_title),
+                )
+                if (!shared) {
+                    bindings.onShowMessage(resources.getString(R.string.map_screenshot_failed))
+                }
+            } finally {
+                isCapturingScreenshot = false
+            }
+        }
+    }
+
+    fun requestMapScreenshot() {
+        if (isCapturingScreenshot) return
+        isCapturingScreenshot = true
+        showSettingsSheet = false
+        scope.launch {
+            // 等待设置抽屉退场，确保地图画布无遮挡。
+            delay(360L.milliseconds)
+            if (useMapboxEngine) {
+                screenshotRequestRevision += 1
+            } else {
+                val captured = runCatching {
+                    vectorGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                }.getOrNull()
+                shareCapturedMap(rawBitmap = captured, isMapbox = false)
+            }
+        }
+    }
 
     val (locationController, launchLocationPermission) = rememberMapLocationController()
     DisposableEffect(locationController) {
@@ -195,6 +272,8 @@ internal fun MapTabScreen(
                 bottomChromeInset = bottomDockInset,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
+                screenshotRequestRevision = screenshotRequestRevision,
+                onScreenshotCaptured = { bitmap -> shareCapturedMap(rawBitmap = bitmap, isMapbox = true) },
             )
         } else {
             VectorFootprintMap(
@@ -222,6 +301,10 @@ internal fun MapTabScreen(
                 bottomControlsInset = controlsBottomInset + 96.dp,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
+                modifier = Modifier.drawWithContent {
+                    vectorGraphicsLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(vectorGraphicsLayer)
+                },
             )
         }
 
@@ -496,6 +579,8 @@ internal fun MapTabScreen(
                     onUpdateSettings = bindings.onUpdateSettings,
                     onResetSettings = bindings.onResetSettings,
                     onDismiss = { showSettingsSheet = false },
+                    isCapturingScreenshot = isCapturingScreenshot,
+                    onRequestScreenshot = ::requestMapScreenshot,
                 )
             }
         }

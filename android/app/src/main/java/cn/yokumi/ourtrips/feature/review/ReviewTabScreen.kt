@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +16,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +29,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +50,9 @@ import cn.yokumi.ourtrips.core.designsystem.EditorialPullToRefreshBox
 import cn.yokumi.ourtrips.core.designsystem.EditorialYearFilterBar
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
+import cn.yokumi.ourtrips.core.media.ShareImageHelper
+import cn.yokumi.ourtrips.core.media.rememberAuthenticatedMediaLoader
+import cn.yokumi.ourtrips.core.media.rememberAvatarMediaLoader
 import cn.yokumi.ourtrips.core.model.CostInfo
 import cn.yokumi.ourtrips.core.model.CostKind
 import cn.yokumi.ourtrips.core.model.CostVerdict
@@ -53,6 +65,9 @@ import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.root.PreviewSamples
 import cn.yokumi.ourtrips.feature.root.SpaceTabShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 年度与生涯回顾 Tab（对齐 iOS `ReviewTabView` 与 `DESIGN.md`）：
@@ -101,8 +116,55 @@ internal fun ReviewTabScreen(
 
     var highlightedCityId by rememberSaveable(state.selectedYear) { mutableStateOf<String?>(null) }
     var fitFootprintToVisited by rememberSaveable { mutableStateOf(true) }
+    var isExporting by remember { mutableStateOf(false) }
     val shellBottom = LocalFloatingChromeInsets.current.calculateBottomPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val isInspection = LocalInspectionMode.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    val mediaLoader = if (isInspection) null else rememberAuthenticatedMediaLoader()
+    val avatarLoader = if (isInspection) null else rememberAvatarMediaLoader()
+
+    fun exportLongImage() {
+        if (isExporting || state.isEmpty || mediaLoader == null || avatarLoader == null) return
+        isExporting = true
+        scope.launch {
+            try {
+                val assets = preloadReviewExportAssets(
+                    state = state,
+                    mediaLoader = mediaLoader,
+                    avatarLoader = avatarLoader,
+                    density = density,
+                )
+                val labels = ReviewLongImageLabels.fromResources(resources)
+                val bitmap = withContext(Dispatchers.Default) {
+                    ReviewLongImageRenderer.render(
+                        state = state,
+                        cities = bindings.cities,
+                        assets = assets,
+                        labels = labels,
+                    )
+                }
+                if (bitmap == null) {
+                    bindings.onShowMessage(resources.getString(R.string.review_export_failed))
+                    return@launch
+                }
+                val shared = ShareImageHelper.shareBitmap(
+                    context = context,
+                    bitmap = bitmap,
+                    fileNamePrefix = reviewExportFileTag(snapshot.space.slug, state.selectedYear),
+                    chooserTitle = resources.getString(R.string.review_export_share_title),
+                )
+                if (!shared) {
+                    bindings.onShowMessage(resources.getString(R.string.review_export_failed))
+                }
+            } finally {
+                isExporting = false
+            }
+        }
+    }
 
     EditorialPullToRefreshBox(
         isRefreshing = space.isRefreshing,
@@ -124,11 +186,23 @@ internal fun ReviewTabScreen(
                 .testTag("review.list"),
         ) {
             item(key = "year-bar") {
-                ReviewYearFilterBar(
-                    years = state.availableYears,
-                    selectedYear = state.selectedYear,
-                    onSelectYear = bindings.onSetYear,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ReviewYearFilterBar(
+                        years = state.availableYears,
+                        selectedYear = state.selectedYear,
+                        onSelectYear = bindings.onSetYear,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ReviewExportPillButton(
+                        isExporting = isExporting,
+                        enabled = !isExporting && !state.isEmpty,
+                        onClick = ::exportLongImage,
+                    )
+                }
             }
 
             item(key = "hero") {
@@ -211,7 +285,12 @@ internal fun ReviewTabScreen(
 }
 
 @Composable
-private fun ReviewYearFilterBar(years: List<Int>, selectedYear: Int?, onSelectYear: (Int?) -> Unit) {
+private fun ReviewYearFilterBar(
+    years: List<Int>,
+    selectedYear: Int?,
+    onSelectYear: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     EditorialYearFilterBar(
         years = years,
         selectedYear = selectedYear,
@@ -222,7 +301,57 @@ private fun ReviewYearFilterBar(years: List<Int>, selectedYear: Int?, onSelectYe
         allTestTag = "review.year.life",
         yearTestTagPrefix = "review.year.",
         onSelectYear = onSelectYear,
+        modifier = modifier,
     )
+}
+
+@Composable
+private fun ReviewExportPillButton(
+    isExporting: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        tonalElevation = 0.dp,
+        modifier = modifier.testTag("review.exportButton"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            if (isExporting) {
+                CircularProgressIndicator(
+                    strokeWidth = 1.8.dp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(13.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Share,
+                    contentDescription = null,
+                    tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            Text(
+                text = if (isExporting) {
+                    stringResource(R.string.review_export_generating)
+                } else {
+                    stringResource(R.string.review_export_button)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary,
+            )
+        }
+    }
 }
 
 @Composable

@@ -483,4 +483,21 @@
     <string name="toast_trip_deleted">旅程已删除</string>
     <string name="toast_routes_synced">已同步 %1$d 段路网轨迹</string>
     <string name="toast_routes_up_to_date">所有旅程路线已是最新</string>
+
+    <!-- 地图截图分享卡与回顾长图导出 -->
+    <string name="map_settings_screenshot">保存截图</string>
+    <string name="map_screenshot_title_format">%1$s · 旅行足迹</string>
+    <string name="map_screenshot_places">%1$d 个地点</string>
+    <string name="map_screenshot_moments">%1$d 条记录</string>
+    <string name="map_screenshot_trips">%1$d 段旅程</string>
+    <string name="map_screenshot_driving_km">%1$s 公里自驾</string>
+    <string name="map_screenshot_vector_attribution">旅行足迹地图</string>
+    <string name="map_screenshot_share_title">分享旅行足迹地图</string>
+    <string name="map_screenshot_failed">地图截图生成失败</string>
+    <string name="review_export_button">导出长图</string>
+    <string name="review_export_generating">生成中…</string>
+    <string name="review_export_share_title">分享回顾长图</string>
+    <string name="review_export_failed">生成回顾长图失败</string>
+    <string name="review_export_footer_life">OurTrips · 人生旅行档案</string>
+    <string name="review_export_footer_year">OurTrips · %1$d 年度回顾</string>
 </resources>

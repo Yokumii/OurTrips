@@ -1,6 +1,11 @@
 package cn.yokumi.ourtrips.feature.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withScale
 import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
 import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
@@ -136,6 +142,8 @@ internal fun MapboxTravelMap(
     bottomChromeInset: Dp = 0.dp,
     isPickingCoordinate: Boolean = false,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
+    screenshotRequestRevision: Int = 0,
+    onScreenshotCaptured: ((Bitmap?) -> Unit)? = null,
 ) {
     // 必须在 MapView 初始化前写入运行期公开令牌与本地化设置（对齐 iOS `MapboxOptions.accessToken`）。
     MapboxLocalization.configureIfNeeded()
@@ -146,6 +154,7 @@ internal fun MapboxTravelMap(
     val systemDark = isSystemInDarkTheme()
     val latestIsPicking by rememberUpdatedState(isPickingCoordinate)
     val latestOnPickCoordinate by rememberUpdatedState(onPickCoordinate)
+    val latestOnScreenshotCaptured by rememberUpdatedState(onScreenshotCaptured)
     var clockHour by remember { mutableIntStateOf(MapSettings.currentHourOfDay()) }
     LaunchedEffect(settings.light == MapLightOption.TIME) {
         if (settings.light != MapLightOption.TIME) return@LaunchedEffect
@@ -337,6 +346,20 @@ internal fun MapboxTravelMap(
     LaunchedEffect(settings.autoTilt, settings.style) {
         pitchedByHand = false
         easePitchForCurrentZoom(mapViewRef)
+    }
+
+    // 响应地图截图请求：调用 Mapbox 原生截屏并合成可见地点标记。
+    LaunchedEffect(screenshotRequestRevision) {
+        if (screenshotRequestRevision <= 0) return@LaunchedEffect
+        val mapView = mapViewRef
+        if (mapView == null) {
+            latestOnScreenshotCaptured?.invoke(null)
+            return@LaunchedEffect
+        }
+        mapView.snapshot { glBitmap ->
+            val composed = glBitmap?.let { compositeMapViewAnnotations(mapView, it) }
+            latestOnScreenshotCaptured?.invoke(composed)
+        }
     }
 
     DisposableEffect(mapViewRef) {
@@ -761,3 +784,34 @@ internal fun buildRouteFeatureCollection(
     }
     return FeatureCollection.fromFeatures(features)
 }
+
+/**
+ * 将 MapView 上的可见地点标注（ViewAnnotation）叠绘至 Mapbox GL 截屏位图，
+ * 排除底图渲染表面与指南针/比例尺/徽标装饰视图，异常时安全回退至原始截屏。
+ */
+private fun compositeMapViewAnnotations(mapView: MapView, glBitmap: Bitmap): Bitmap = runCatching {
+    val result = glBitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return glBitmap
+    if (mapView.width <= 0 || mapView.height <= 0) return result
+    val canvas = AndroidCanvas(result)
+    val scaleX = result.width.toFloat() / mapView.width.toFloat()
+    val scaleY = result.height.toFloat() / mapView.height.toFloat()
+    for (index in 0 until mapView.childCount) {
+        val child = mapView.getChildAt(index) ?: continue
+        if (child.visibility != View.VISIBLE || child.width <= 0 || child.height <= 0) continue
+        if (child is SurfaceView || child is TextureView) continue
+        val className = child.javaClass.name
+        if (
+            className.contains("Compass") ||
+            className.contains("ScaleBar") ||
+            className.contains("Logo") ||
+            className.contains("Attribution")
+        ) {
+            continue
+        }
+        canvas.withScale(scaleX, scaleY) {
+            translate(child.x, child.y)
+            child.draw(this)
+        }
+    }
+    result
+}.getOrDefault(glBitmap)

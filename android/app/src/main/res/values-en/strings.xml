@@ -483,4 +483,21 @@
     <string name="toast_trip_deleted">Trip deleted</string>
     <string name="toast_routes_synced">Synced %1$d route segments</string>
     <string name="toast_routes_up_to_date">All trip routes are up to date</string>
+
+    <!-- Map screenshot card & Review long-image export -->
+    <string name="map_settings_screenshot">Save Snapshot</string>
+    <string name="map_screenshot_title_format">%1$s · Travel Footprint</string>
+    <string name="map_screenshot_places">%1$d places</string>
+    <string name="map_screenshot_moments">%1$d moments</string>
+    <string name="map_screenshot_trips">%1$d trips</string>
+    <string name="map_screenshot_driving_km">%1$s km driven</string>
+    <string name="map_screenshot_vector_attribution">Travel Footprint Map</string>
+    <string name="map_screenshot_share_title">Share Travel Footprint Map</string>
+    <string name="map_screenshot_failed">Failed to capture map snapshot</string>
+    <string name="review_export_button">Export Image</string>
+    <string name="review_export_generating">Exporting…</string>
+    <string name="review_export_share_title">Share Review Long Image</string>
+    <string name="review_export_failed">Failed to generate review image</string>
+    <string name="review_export_footer_life">OurTrips · All-Time Travel Archive</string>
+    <string name="review_export_footer_year">OurTrips · %1$d Year in Review</string>
 </resources>

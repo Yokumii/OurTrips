@@ -10,4 +10,5 @@ data class ReviewTabBindings(
     val reviewState: ReviewUiState? = null,
     val cities: List<CityBoundary> = emptyList(),
     val onSetYear: (Int?) -> Unit = {},
+    val onShowMessage: (String) -> Unit = {},
 )

@@ -4,11 +4,13 @@ package cn.yokumi.ourtrips.feature.review
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.common.DefaultDispatcher
 import cn.yokumi.ourtrips.core.geo.CityBoundary
 import cn.yokumi.ourtrips.core.geo.CityRegionsStore
 import cn.yokumi.ourtrips.core.model.SpaceSnapshotDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceStore
+import cn.yokumi.ourtrips.core.state.AppMessages
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -35,6 +37,7 @@ import kotlinx.coroutines.withContext
 class ReviewViewModel private constructor(
     private val activeSpaceStore: ActiveSpaceStore,
     private val cityRegionsStore: CityRegionsStore,
+    private val appMessages: AppMessages,
     private val defaultDispatcher: CoroutineDispatcher,
     private val computeReview: (
         SpaceSnapshotDTO,
@@ -48,10 +51,12 @@ class ReviewViewModel private constructor(
     constructor(
         activeSpaceStore: ActiveSpaceStore,
         cityRegionsStore: CityRegionsStore,
+        appMessages: AppMessages,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
     ) : this(
         activeSpaceStore = activeSpaceStore,
         cityRegionsStore = cityRegionsStore,
+        appMessages = appMessages,
         defaultDispatcher = defaultDispatcher,
         computeReview = ReviewModel::compute,
     )
@@ -130,11 +135,16 @@ class ReviewViewModel private constructor(
         }
     }
 
+    fun showMessage(text: String) {
+        appMessages.emit(AppMessage.Plain(text))
+    }
+
     internal companion object {
         internal fun forTesting(
             activeSpaceStore: ActiveSpaceStore,
             cityRegionsStore: CityRegionsStore,
             defaultDispatcher: CoroutineDispatcher,
+            appMessages: AppMessages = AppMessages(),
             computeReview: (
                 SpaceSnapshotDTO,
                 SnapshotIndexes,
@@ -144,6 +154,7 @@ class ReviewViewModel private constructor(
         ): ReviewViewModel = ReviewViewModel(
             activeSpaceStore = activeSpaceStore,
             cityRegionsStore = cityRegionsStore,
+            appMessages = appMessages,
             defaultDispatcher = defaultDispatcher,
             computeReview = computeReview,
         )

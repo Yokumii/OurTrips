@@ -1,7 +1,6 @@
 package cn.yokumi.ourtrips.feature.editor
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -74,17 +73,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.media.ShareImageHelper
 import cn.yokumi.ourtrips.core.media.rememberAuthenticatedMediaLoader
 import cn.yokumi.ourtrips.core.model.MediaDTO
-import java.io.File
-import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val LIGHTBOX_MIN_SCALE = 1f
 private const val LIGHTBOX_MAX_SCALE = 4f
@@ -505,19 +500,12 @@ internal fun clampLightboxOffset(proposed: Offset, containerSize: IntSize, scale
 }
 
 private suspend fun shareBitmap(context: Context, imageBitmap: ImageBitmap, mediaId: String, chooserTitle: String) {
-    val uri = withContext(Dispatchers.IO) {
-        val shareDir = File(context.cacheDir, "shared_media").apply { mkdirs() }
-        val safeId = mediaId.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val outFile = File(shareDir, "ourtrips_$safeId.jpg")
-        FileOutputStream(outFile).use { stream ->
-            imageBitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, 92, stream)
-        }
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
-    }
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "image/jpeg"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, chooserTitle))
+    ShareImageHelper.shareBitmap(
+        context = context,
+        bitmap = imageBitmap.asAndroidBitmap(),
+        fileNamePrefix = mediaId,
+        chooserTitle = chooserTitle,
+        format = Bitmap.CompressFormat.JPEG,
+        quality = 92,
+    )
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -43,6 +47,7 @@ import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
 import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
+import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSwitch
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
@@ -68,6 +73,8 @@ internal fun MapSettingsSheetContent(
     onResetSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isCapturingScreenshot: Boolean = false,
+    onRequestScreenshot: (() -> Unit)? = null,
 ) {
     val isClassic = !settings.style.isStandard3D
     val standardControlsDisabled = !useMapboxEngine || isClassic
@@ -319,19 +326,61 @@ internal fun MapSettingsSheetContent(
             }
         }
 
-        // 8. 恢复默认
-        EditorialSecondaryButton(
-            onClick = onResetSettings,
-            enabled = settings != MapSettings.Default,
-            shape = RoundedCornerShape(14.dp),
-            height = 44.dp,
+        // 8. 恢复默认 + 保存地图截图分享卡（对齐 iOS MapSettingsSheet）
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = stringResource(R.string.map_settings_reset),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-            )
+            EditorialSecondaryButton(
+                onClick = onResetSettings,
+                enabled = settings != MapSettings.Default,
+                shape = RoundedCornerShape(14.dp),
+                height = 44.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("mapSettings.resetButton"),
+            ) {
+                Text(
+                    text = stringResource(R.string.map_settings_reset),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (onRequestScreenshot != null) {
+                EditorialPrimaryButton(
+                    onClick = onRequestScreenshot,
+                    enabled = !isCapturingScreenshot,
+                    shape = RoundedCornerShape(14.dp),
+                    height = 44.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("mapSettings.screenshotButton"),
+                ) {
+                    if (isCapturingScreenshot) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoCamera,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.map_settings_screenshot),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
 
         // 9. Mapbox 地图归属与隐私（替代地图画布上隐藏的默认归属按钮）
