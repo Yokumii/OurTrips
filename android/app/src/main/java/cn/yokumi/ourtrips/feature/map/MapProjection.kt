@@ -1,10 +1,10 @@
 package cn.yokumi.ourtrips.feature.map
 
+import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.PlaceDTO
 import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -183,34 +183,15 @@ object MapProjection {
                 viewportPadding = viewportPadding,
             )
         }
-        val basePoints = points.map {
-            baseProject(bounds, width, height, it.longitude, it.latitude, viewportPadding.canvasPx)
-        }
-        val minX = basePoints.minOf { it.x }
-        val maxX = basePoints.maxOf { it.x }
-        val minY = basePoints.minOf { it.y }
-        val maxY = basePoints.maxOf { it.y }
-
-        val spanX = max(maxX - minX, viewportPadding.minFitSpanPx)
-        val spanY = max(maxY - minY, viewportPadding.minFitSpanPx)
-        val topPad = viewportPadding.topControlsPx
-        val bottomPad = max(viewportPadding.bottomControlsPx, height * 0.38f)
-        val sidePad = viewportPadding.sidePx
-        val availW = max(viewportPadding.minFitWidthPx, width - sidePad * 2)
-        val availH = max(viewportPadding.minFitHeightPx, height - topPad - bottomPad)
-
-        val rawScale = min(availW / spanX, availH / spanY) * 0.88f
-        val targetScale = rawScale.coerceIn(0.85f, 10.0f)
-
-        val midX = (minX + maxX) / 2f
-        val midY = (minY + maxY) / 2f
-        val cx = width / 2f
-        val cy = height / 2f
-        val visibleCenterY = topPad + availH / 2f
-        return MapTransform(
-            scale = targetScale,
-            offsetX = -(midX - cx) * targetScale,
-            offsetY = -(midY - cy) * targetScale + (visibleCenterY - cy),
+        return fitProjectedBounds(
+            bounds = bounds,
+            width = width,
+            height = height,
+            points = points,
+            topPadPx = viewportPadding.topControlsPx,
+            bottomPadPx = max(viewportPadding.bottomControlsPx, height * 0.38f),
+            scaleMargin = 0.88f,
+            viewportPadding = viewportPadding,
         )
     }
 
@@ -241,21 +222,8 @@ object MapProjection {
 
             is PlaybackCameraCommand.Follow -> {
                 val tip = command.tip
-                val isSpread = command.stretch.any {
-                    abs(it.latitude - tip.latitude) > 1e-5 || abs(it.longitude - tip.longitude) > 1e-5
-                }
-                if (isSpread) {
-                    val mirrored = ArrayList<LatLng>(command.stretch.size * 2 + 1)
-                    mirrored.add(tip)
-                    for (c in command.stretch) {
-                        mirrored.add(c)
-                        mirrored.add(
-                            LatLng(
-                                latitude = (2.0 * tip.latitude - c.latitude).coerceIn(-85.0, 85.0),
-                                longitude = (2.0 * tip.longitude - c.longitude).coerceIn(-180.0, 180.0),
-                            ),
-                        )
-                    }
+                if (GeoMath.isSpreadFromTip(tip, command.stretch)) {
+                    val mirrored = GeoMath.mirrorCoordinatesAroundTip(tip, command.stretch)
                     fitPlaybackBounds(
                         bounds = bounds,
                         width = width,
@@ -294,6 +262,28 @@ object MapProjection {
         viewportPadding: MapViewportPadding = MapViewportPadding(),
     ): MapTransform {
         if (points.isEmpty()) return MapTransform(scale = currentScale)
+        return fitProjectedBounds(
+            bounds = bounds,
+            width = width,
+            height = height,
+            points = points,
+            topPadPx = topPadPx,
+            bottomPadPx = bottomPadPx,
+            scaleMargin = 0.85f,
+            viewportPadding = viewportPadding,
+        )
+    }
+
+    private fun fitProjectedBounds(
+        bounds: MapBounds,
+        width: Float,
+        height: Float,
+        points: List<LatLng>,
+        topPadPx: Float,
+        bottomPadPx: Float,
+        scaleMargin: Float,
+        viewportPadding: MapViewportPadding,
+    ): MapTransform {
         val basePoints = points.map {
             baseProject(bounds, width, height, it.longitude, it.latitude, viewportPadding.canvasPx)
         }
@@ -305,9 +295,9 @@ object MapProjection {
         val spanX = max(maxX - minX, viewportPadding.minFitSpanPx)
         val spanY = max(maxY - minY, viewportPadding.minFitSpanPx)
         val availW = max(viewportPadding.minFitWidthPx, width - viewportPadding.sidePx * 2f)
-        val availH = max(viewportPadding.minFitWidthPx, height - topPadPx - bottomPadPx)
+        val availH = max(viewportPadding.minFitHeightPx, height - topPadPx - bottomPadPx)
 
-        val rawScale = min(availW / spanX, availH / spanY) * 0.85f
+        val rawScale = min(availW / spanX, availH / spanY) * scaleMargin
         val targetScale = rawScale.coerceIn(0.85f, 10.0f)
 
         val midX = (minX + maxX) / 2f

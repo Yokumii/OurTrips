@@ -37,7 +37,7 @@ object PlaybackPlanBuilder {
     const val LONG_LEG_KM: Double = 400.0
     private const val FLIGHT_FALLBACK_THRESHOLD_KM: Double = 1100.0
     private const val FALLBACK_CAR_SPEED_KMH: Double = 75.0
-    private const val COVER_LIMIT: Int = 6
+    private const val COVER_LIMIT: Int = 3
     private const val MINUTES_PER_DAY: Int = 1440
 
     /** 从空间快照与目标旅程构建完整回放计划；旅程无任何时刻时返回 null。 */
@@ -195,8 +195,6 @@ object PlaybackPlanBuilder {
             legs = legs,
             slides = slides,
             covers = covers,
-            drivingHours = drivingHours,
-            uniquePlaceCount = uniquePlaceCount,
             stopBaseDrawnRoutes = stopBaseDrawnRoutes,
             plannedRoutePoints = plannedRoutePoints,
             summaryStats = summaryStats,
@@ -205,22 +203,21 @@ object PlaybackPlanBuilder {
 
     /** 构造 `Intro -> Day Opener(每天首站前) -> Stop... -> Summary` 幻灯片序列。 */
     fun buildSlides(stops: List<PlaybackStop>): List<PlaybackSlide> {
-        val result = ArrayList<PlaybackSlide>(stops.size + 4)
+        val placeNamesByDay = HashMap<Int, LinkedHashSet<String>>()
+        for (stop in stops) {
+            val name = stop.shortPlaceName ?: continue
+            placeNamesByDay.getOrPut(stop.day) { LinkedHashSet() }.add(name)
+        }
+        val result = ArrayList<PlaybackSlide>(stops.size + placeNamesByDay.size + 2)
         result.add(PlaybackSlide.Intro)
         var lastDay: Int? = null
         for (stop in stops) {
             if (lastDay != stop.day) {
-                val uniqueNames = ArrayList<String>()
-                for (candidate in stops) {
-                    if (candidate.day != stop.day) continue
-                    val name = candidate.shortPlaceName ?: continue
-                    if (name !in uniqueNames) uniqueNames.add(name)
-                }
                 result.add(
                     PlaybackSlide.Day(
                         day = stop.day,
                         dateKey = stop.dateKey,
-                        placeNames = uniqueNames,
+                        placeNames = placeNamesByDay[stop.day]?.toList().orEmpty(),
                         firstStopIndex = stop.stopIndex,
                     ),
                 )
@@ -371,16 +368,6 @@ object PlaybackPlanBuilder {
             list.add(PlaybackSummaryStat(intFmt.format(trip.totalKm.roundToInt()), PlaybackStatKind.TOTAL_KM))
         }
         return list
-    }
-
-    /** 格式化倍速展示文案（`1×`、`1.5×`、`2×`）。 */
-    fun formatSpeedLabel(speed: Double): String {
-        val rounded = speed.roundToInt()
-        return if (abs(speed - rounded) < 0.01) {
-            "$rounded×"
-        } else {
-            String.format(Locale.ROOT, "%.1f×", speed)
-        }
     }
 
     private fun parseMinutes(hm: String?): Int? {

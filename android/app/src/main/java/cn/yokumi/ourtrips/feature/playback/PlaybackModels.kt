@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.feature.playback
 
+import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettings
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
@@ -97,8 +98,6 @@ data class PlaybackPlan(
     val legs: List<PlaybackLeg>,
     val slides: List<PlaybackSlide>,
     val covers: List<MediaDTO>,
-    val drivingHours: Double,
-    val uniquePlaceCount: Int,
     val stopBaseDrawnRoutes: List<List<LatLng>>,
     val plannedRoutePoints: List<LatLng>,
     val summaryStats: List<PlaybackSummaryStat>,
@@ -133,7 +132,7 @@ data class TripPlaybackUiState(
         get() = (currentSlide as? PlaybackSlide.Stop)?.let { stops.getOrNull(it.stopIndex) }
 
     val speedLabel: String
-        get() = PlaybackPlanBuilder.formatSpeedLabel(speed)
+        get() = PlaybackSettings.formatSpeedLabel(speed)
 
     fun progressAmount(index: Int): Float {
         if (index < slideIndex) return 1f

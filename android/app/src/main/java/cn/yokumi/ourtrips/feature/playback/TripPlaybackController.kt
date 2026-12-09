@@ -591,7 +591,7 @@ class TripPlaybackController(
                     }
                 }
                 tipCoord = walked.tip
-                activeHeading = movingLeg.headingDegrees
+                activeHeading = walked.headingDegrees ?: movingLeg.headingDegrees
             }
         } else if (baseIdx in plan.stops.indices) {
             tipCoord = plan.stops[baseIdx].coordinate
@@ -715,7 +715,7 @@ class TripPlaybackController(
             PlaybackSlide.Intro, PlaybackSlide.Summary, null -> PlaybackCameraCommand.Overview(points = allPoints)
 
             is PlaybackSlide.Day -> {
-                val stretch = stretchPoints(plan = plan, stopIdx = slide.firstStopIndex, preferIncoming = true)
+                val stretch = stretchPoints(plan = plan, stopIdx = slide.firstStopIndex)
                 val focus = tip ?: stretch.firstOrNull() ?: allPoints.firstOrNull() ?: DEFAULT_FOCUS_COORD
                 PlaybackCameraCommand.Follow(
                     tip = focus,
@@ -727,7 +727,7 @@ class TripPlaybackController(
             }
 
             is PlaybackSlide.Stop -> {
-                val stretch = stretchPoints(plan = plan, stopIdx = slide.stopIndex, preferIncoming = true)
+                val stretch = stretchPoints(plan = plan, stopIdx = slide.stopIndex)
                 val stopPoint = plan.stops.getOrNull(slide.stopIndex)?.coordinate
                 val focus = tip ?: stopPoint ?: allPoints.firstOrNull() ?: DEFAULT_FOCUS_COORD
                 PlaybackCameraCommand.Follow(
@@ -741,17 +741,14 @@ class TripPlaybackController(
         }
     }
 
-    private fun stretchPoints(plan: PlaybackPlan, stopIdx: Int, preferIncoming: Boolean): List<LatLng> {
+    private fun stretchPoints(plan: PlaybackPlan, stopIdx: Int): List<LatLng> {
         val incoming = if (stopIdx > 0) plan.legs.getOrNull(stopIdx - 1) else null
-        val outgoing = plan.legs.getOrNull(stopIdx)
-        if (preferIncoming && incoming != null && !incoming.isZeroLength) {
-            return incoming.line.coordinates
-        }
-        if (outgoing != null && !outgoing.isZeroLength) {
-            return outgoing.line.coordinates
-        }
         if (incoming != null && !incoming.isZeroLength) {
             return incoming.line.coordinates
+        }
+        val outgoing = plan.legs.getOrNull(stopIdx)
+        if (outgoing != null && !outgoing.isZeroLength) {
+            return outgoing.line.coordinates
         }
         plan.stops.getOrNull(stopIdx)?.coordinate?.let { return listOf(it) }
         return plan.plannedRoutePoints

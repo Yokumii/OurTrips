@@ -307,4 +307,42 @@ class TripPlaybackControllerTest {
         assertTrue(stageSegments.all { (idx, _) -> summaryState.progressAmount(idx) == 1f })
         controller.stop()
     }
+
+    @Test
+    fun `flyover follow camera uses local polyline tangent heading while moving`() = runTest {
+        val store = FakePlaybackSettingsStore(PlaybackSettings(speed = 1.0, isFlyover = true))
+        val controller = createController(settingsStore = store)
+        val base = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+        val p1 = base.places[0].copy(latitude = 0.0, longitude = 120.0)
+        val p2 = base.places[1].copy(latitude = 1.0, longitude = 121.0)
+        val bentSegment = base.trips.first().segments.first().copy(
+            coordinates = listOf(
+                listOf(120.0, 0.0),
+                listOf(121.0, 0.0),
+                listOf(121.0, 1.0),
+            ),
+        )
+        val snapshot = base.copy(
+            places = listOf(p1, p2),
+            trips = listOf(base.trips.first().copy(segments = listOf(bentSegment))),
+        )
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026)))
+        // 跳转到 Stop(2) 并开启进站行驶动画（从 Stop(1) 沿 L 形折线驶向 Stop(2)）
+        val stop2Slide = controller.uiState.value!!.slides.indexOf(PlaybackSlide.Stop(2))
+        controller.jumpToSlide(stop2Slide, play = true, animateArrival = true)
+
+        // 进站前半段（正东，约 90°）
+        advanceTimeBy(350L)
+        runCurrent()
+        val earlyCommand = controller.mapOverlay.value!!.cameraCommand as PlaybackCameraCommand.Follow
+        assertEquals(90.0, earlyCommand.headingDegrees, 1.5)
+
+        // 进站后半段（正北，约 0°）
+        advanceTimeBy(1_000L)
+        runCurrent()
+        val lateCommand = controller.mapOverlay.value!!.cameraCommand as PlaybackCameraCommand.Follow
+        assertEquals(0.0, lateCommand.headingDegrees, 1.5)
+        controller.stop()
+    }
 }

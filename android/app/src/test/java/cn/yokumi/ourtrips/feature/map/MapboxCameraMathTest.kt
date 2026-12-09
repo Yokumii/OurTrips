@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.feature.map
 
+import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,10 +61,19 @@ class MapboxCameraMathTest {
     }
 
     @Test
-    fun `mercatorY and inverseMercatorY roundtrip accurately`() {
+    fun `mercatorYNormalized and inverseMercatorYNormalized roundtrip accurately`() {
         for (lat in listOf(-60.0, -23.5, 0.0, 35.0, 66.5)) {
-            val y = MapboxCameraMath.mercatorY(lat)
-            assertEquals(lat, MapboxCameraMath.inverseMercatorY(y), 1e-6)
+            val y = GeoMath.mercatorYNormalized(lat)
+            assertEquals(lat, GeoMath.inverseMercatorYNormalized(y), 1e-6)
         }
+    }
+
+    @Test
+    fun `mirrorCoordinatesAroundTip mirrors stretch symmetrically around tip`() {
+        val tip = LatLng(30.0, 120.0)
+        val stretch = listOf(LatLng(31.0, 122.0))
+        assertTrue(GeoMath.isSpreadFromTip(tip, stretch))
+        val mirrored = GeoMath.mirrorCoordinatesAroundTip(tip, stretch)
+        assertEquals(listOf(tip, LatLng(31.0, 122.0), LatLng(29.0, 118.0)), mirrored)
     }
 }

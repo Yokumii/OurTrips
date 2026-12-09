@@ -1,5 +1,6 @@
 package cn.yokumi.ourtrips.feature.playback
 
+import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettings
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
@@ -63,6 +64,16 @@ class PlaybackPlanBuilderTest {
         assertEquals(c.longitude, endWalk.tip.longitude, 1e-6)
 
         assertNull(PlaybackMeasuredLine.Empty.walk(0.5))
+        assertNull(PlaybackMeasuredLine.fromCoordinates(listOf(a)).walk(0.5)?.headingDegrees)
+
+        // L 形折线（先正东、后正北）在前半与后半分别返回对应切线航向
+        val lShape = PlaybackMeasuredLine.fromCoordinates(
+            listOf(LatLng(0.0, 120.0), LatLng(0.0, 121.0), LatLng(1.0, 121.0)),
+        )
+        val firstLegWalk = lShape.walk(0.25)!!
+        val secondLegWalk = lShape.walk(0.75)!!
+        assertEquals(90.0, firstLegWalk.headingDegrees!!, 1.0)
+        assertEquals(0.0, secondLegWalk.headingDegrees!!, 1.0)
     }
 
     @Test
@@ -97,7 +108,7 @@ class PlaybackPlanBuilderTest {
         assertTrue(plan.legs[0].isZeroLength)
         assertEquals(RouteMode.CAR, plan.legs[1].mode)
         assertTrue(!plan.legs[1].isZeroLength)
-        assertEquals(2.0, plan.drivingHours, 0.01)
+        assertTrue(plan.summaryStats.contains(PlaybackSummaryStat("2", PlaybackStatKind.DRIVING_HOURS)))
 
         // 封面三轮选图：先各天首图（med_1, med_3），再补其余首图与附加图（med_2）
         assertEquals(listOf("med_1", "med_3", "med_2"), plan.covers.map { it.id })
@@ -129,9 +140,9 @@ class PlaybackPlanBuilderTest {
 
     @Test
     fun `speed formatting and flight arc fallback behave as specified`() {
-        assertEquals("1×", PlaybackPlanBuilder.formatSpeedLabel(1.0))
-        assertEquals("1.5×", PlaybackPlanBuilder.formatSpeedLabel(1.5))
-        assertEquals("2×", PlaybackPlanBuilder.formatSpeedLabel(2.0))
+        assertEquals("1×", PlaybackSettings.formatSpeedLabel(1.0))
+        assertEquals("1.5×", PlaybackSettings.formatSpeedLabel(1.5))
+        assertEquals("2×", PlaybackSettings.formatSpeedLabel(2.0))
 
         val base = samplePlaybackSnapshot()
         val trip = base.trips.first().copy(

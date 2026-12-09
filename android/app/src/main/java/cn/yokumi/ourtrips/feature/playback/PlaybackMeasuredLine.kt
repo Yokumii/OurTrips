@@ -2,14 +2,11 @@ package cn.yokumi.ourtrips.feature.playback
 
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.math.ln
-import kotlin.math.tan
 
-/** 沿墨卡托投影线采样得到的瞬时进度结果。 */
-data class MeasuredLineWalk(val passed: List<LatLng>, val tip: LatLng, val headingDegrees: Double)
+/** 沿墨卡托投影线采样得到的瞬时进度结果（退化或单点段时 [headingDegrees] 为 null）。 */
+data class MeasuredLineWalk(val passed: List<LatLng>, val tip: LatLng, val headingDegrees: Double?)
 
 /**
  * 在 Web Mercator 平面上按弧长预测量折线长度，确保不同纬度下回放轨迹与交通徽标保持视觉匀速
@@ -27,7 +24,7 @@ data class PlaybackMeasuredLine(
     fun walk(fraction: Double): MeasuredLineWalk? {
         val first = coordinates.firstOrNull() ?: return null
         if (coordinates.size == 1 || isZeroLength) {
-            return MeasuredLineWalk(passed = listOf(first), tip = first, headingDegrees = 0.0)
+            return MeasuredLineWalk(passed = listOf(first), tip = first, headingDegrees = null)
         }
         val share = fraction.coerceIn(0.0, 1.0)
         var remaining = share * totalLength
@@ -63,12 +60,11 @@ data class PlaybackMeasuredLine(
         ) {
             passed.add(tip)
         }
-        val heading = GeoMath.bearingDegrees(from = start, to = end)
+        val heading = if (segLen <= SEGMENT_EPSILON) null else GeoMath.bearingDegrees(from = start, to = end)
         return MeasuredLineWalk(passed = passed, tip = tip, headingDegrees = heading)
     }
 
     companion object {
-        private const val MAX_MERCATOR_LAT = 85.051129
         private const val ZERO_LENGTH_EPSILON = 1e-9
         private const val SEGMENT_EPSILON = 1e-12
         private const val TIP_DEDUP_EPSILON = 1e-7
@@ -105,11 +101,7 @@ data class PlaybackMeasuredLine(
             )
         }
 
-        private fun toMercator(coord: LatLng): Pair<Double, Double> {
-            val clamped = coord.latitude.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT)
-            val rad = clamped * PI / 180.0
-            val y = ln(tan(PI / 4.0 + rad / 2.0)) * 180.0 / PI
-            return coord.longitude to y
-        }
+        private fun toMercator(coord: LatLng): Pair<Double, Double> =
+            coord.longitude to GeoMath.mercatorYNormalized(coord.latitude) * 180.0
     }
 }

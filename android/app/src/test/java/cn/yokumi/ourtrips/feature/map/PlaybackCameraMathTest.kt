@@ -93,4 +93,34 @@ class PlaybackCameraMathTest {
         )
         assertTrue(singleFollow.scale >= 3.2f)
     }
+
+    @Test
+    fun `fitPlaybackBounds respects minFitHeightPx instead of minFitWidthPx`() {
+        val bounds = MapBounds(west = 73.5, east = 135.0, south = 18.0, north = 53.5)
+        val points = listOf(LatLng(30.0, 100.0), LatLng(35.0, 100.0))
+        val paddingA = MapViewportPadding(minFitWidthPx = 120f, minFitHeightPx = 140f)
+        val paddingB = MapViewportPadding(minFitWidthPx = 120f, minFitHeightPx = 400f)
+
+        val transformA = MapProjection.fitPlaybackBounds(
+            bounds = bounds,
+            width = 1080f,
+            height = 600f,
+            points = points,
+            topPadPx = 280f,
+            bottomPadPx = 300f,
+            currentScale = 1f,
+            viewportPadding = paddingA,
+        )
+        val transformB = MapProjection.fitPlaybackBounds(
+            bounds = bounds,
+            width = 1080f,
+            height = 600f,
+            points = points,
+            topPadPx = 280f,
+            bottomPadPx = 300f,
+            currentScale = 1f,
+            viewportPadding = paddingB,
+        )
+        assertTrue(transformB.scale > transformA.scale)
+    }
 }
