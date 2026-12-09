@@ -65,7 +65,7 @@ android/
         │           ├── calendar/         # 月历网格/时间流双视图、法定节假日计算与年月选择抽屉
         │           ├── review/           # 年度/人生回顾各视觉板块、足迹投影与 ReviewViewModel
         │           ├── editor/           # 受邀加入空间预览与确认抽屉 (InviteArrivalSheet)
-        │           └── playback/         # 逐站回放模块预留目录
+        │           └── playback/         # 逐站回放编排引擎、状态控制器、标准故事卡与沉浸放映覆盖层
         ├── debug/
         │   └── AndroidManifest.xml       # Debug 构建开启明文 HTTP (支持本机开发服联调)
         ├── test/                         # 35 个本地 JVM 单元测试套件 (Mock 网络、状态机、地理与业务模型)

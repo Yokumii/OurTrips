@@ -500,4 +500,44 @@
     <string name="review_export_failed">生成回顾长图失败</string>
     <string name="review_export_footer_life">OurTrips · 人生旅行档案</string>
     <string name="review_export_footer_year">OurTrips · %1$d 年度回顾</string>
+
+    <!-- 逐站回放 -->
+    <string name="playback_entry_button">逐站回放</string>
+    <string name="playback_play_from_here">从此站回放</string>
+    <string name="playback_eyebrow">旅程回放</string>
+    <string name="playback_summary_eyebrow">旅程回顾</string>
+    <string name="playback_slide_intro">开头</string>
+    <string name="playback_slide_summary">旅程回顾</string>
+    <string name="playback_day_label">第 %1$d 天</string>
+    <string name="playback_en_route">旅途中</string>
+    <string name="playback_intro_meta">%1$s · %2$d 天 · %3$d 条记录</string>
+    <string name="playback_collapse_card">收起回放卡片</string>
+    <string name="playback_expand_card">展开回放卡片</string>
+    <string name="playback_close">退出回放</string>
+    <string name="playback_prev_stop">上一站</string>
+    <string name="playback_next_stop">下一站</string>
+    <string name="playback_prev_day">上一天</string>
+    <string name="playback_next_day">下一天</string>
+    <string name="playback_jump_start">回到开头</string>
+    <string name="playback_jump_summary">跳到回顾</string>
+    <string name="playback_play">播放</string>
+    <string name="playback_pause">暂停</string>
+    <string name="playback_replay">重播</string>
+    <string name="playback_replay_full">重新播放</string>
+    <string name="playback_speed_cycle">切换回放倍速</string>
+    <string name="playback_flyover">飞越视角</string>
+    <string name="playback_stage_enter">沉浸放映</string>
+    <string name="playback_stage_exit">退出放映</string>
+    <string name="playback_stage_back_to_card">返回卡片</string>
+    <string name="playback_open_calendar_day">查看当天记录</string>
+    <string name="playback_photo_thumbnail_cd">查看第 %1$d 张照片</string>
+    <string name="playback_stat_days">天</string>
+    <string name="playback_stat_moments">条记录</string>
+    <string name="playback_stat_places">个地点</string>
+    <string name="playback_stat_photos">张照片</string>
+    <string name="playback_stat_driving_km">公里自驾</string>
+    <string name="playback_stat_driving_hours">小时车程</string>
+    <string name="playback_stat_total_km">公里总里程</string>
+    <string name="playback_cost_food_default">美食</string>
+    <string name="playback_cost_general_default">花费</string>
 </resources>

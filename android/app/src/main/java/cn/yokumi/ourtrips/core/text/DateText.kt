@@ -134,6 +134,12 @@ object DateText {
         return (endDay - startDay).toInt()
     }
 
+    /** 相对于旅程首日 [startDate] 的 1-based 天数（`dateKey` 早于首日或解析失败时返回 1，对齐 iOS `tripDayNumber`）。 */
+    fun tripDayNumber(dateKey: String, startDate: String): Int {
+        val diff = daysBetween(startDateKey = startDate, endDateKey = dateKey) ?: return 1
+        return (diff + 1).coerceAtLeast(1)
+    }
+
     /** 在 GMT 下对 `yyyy-MM-dd` 偏移 [offsetDays] 天并输出新的 `yyyy-MM-dd`。 */
     fun addDays(dateKey: String, offsetDays: Int): String? {
         val calendar = parseDateKeyGmt(dateKey) ?: return null

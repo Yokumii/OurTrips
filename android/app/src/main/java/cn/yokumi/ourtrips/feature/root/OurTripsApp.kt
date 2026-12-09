@@ -48,6 +48,8 @@ import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.TripEditorActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
+import cn.yokumi.ourtrips.feature.playback.PlaybackUiActions
+import cn.yokumi.ourtrips.feature.playback.TripPlaybackViewModel
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
@@ -115,7 +117,9 @@ internal fun OurTripsRoot(
     mainShellContent: @Composable () -> Unit = {
         val shellViewModel: AppShellViewModel = hiltViewModel()
         val mapViewModel: MapViewModel = hiltViewModel()
+        val playbackViewModel: TripPlaybackViewModel = hiltViewModel()
         val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
+        val isPlaybackActive by playbackViewModel.isActive.collectAsStateWithLifecycle()
         val spaceSettingsState by shellViewModel.spaceSettings.state.collectAsStateWithLifecycle()
         val isSeedingDemo by shellViewModel.spaceSettings.isSeedingDemo.collectAsStateWithLifecycle()
         val billEditorState by shellViewModel.tripsAndBills.billEditor.collectAsStateWithLifecycle()
@@ -126,6 +130,15 @@ internal fun OurTripsRoot(
                 .map { it?.isSuspendedForMapPick == true }
                 .distinctUntilChanged()
         }.collectAsStateWithLifecycle(initialValue = false)
+
+        val isLightboxOpen = shellState.lightbox != null
+        var hadOpenLightbox by remember { mutableStateOf(false) }
+        LaunchedEffect(isLightboxOpen) {
+            if (hadOpenLightbox && !isLightboxOpen) {
+                playbackViewModel.resumeAfterLightboxIfNeeded()
+            }
+            hadOpenLightbox = isLightboxOpen
+        }
 
         val existingSpace = shellState.invitePreview.preview?.let { preview ->
             shellViewModel.existingSpaceFor(preview)
@@ -205,10 +218,43 @@ internal fun OurTripsRoot(
             },
             onCancelPickCoordinate = shellViewModel.moments::cancelMapCoordinatePick,
             onOpenTripEditor = shellViewModel.tripsAndBills::openTripEditor,
+            onStartPlayback = { tripId, startIndex, startMomentId ->
+                mapViewModel.setYear(null)
+                playbackViewModel.start(
+                    tripId = tripId,
+                    startIndex = startIndex,
+                    startMomentId = startMomentId,
+                )
+            },
             isSyncingRoutes = isSyncingRoutes,
             onSyncRoutes = shellViewModel.tripsAndBills::syncRoutes,
             isSeedingDemo = isSeedingDemo,
             onSeedDemo = { shellViewModel.spaceSettings.seedDemo(dismissSettingsOnSuccess = false) },
+        )
+        val playbackActions = remember(playbackViewModel) {
+            PlaybackUiActions(
+                onTogglePlayPause = playbackViewModel::togglePlayPause,
+                onReplay = playbackViewModel::replay,
+                onNextSlide = playbackViewModel::nextSlide,
+                onPreviousSlide = playbackViewModel::previousSlide,
+                onStepDay = playbackViewModel::stepDay,
+                onJumpToSlide = playbackViewModel::jumpToSlide,
+                onSelectPhoto = playbackViewModel::selectPhoto,
+                onStepPhoto = playbackViewModel::stepPhoto,
+                onCycleSpeed = playbackViewModel::cycleSpeed,
+                onToggleFlyover = playbackViewModel::toggleFlyover,
+                onSetStagePresentation = playbackViewModel::setStagePresentation,
+                onSetCardCollapsed = playbackViewModel::setCardCollapsed,
+                onPauseForBackground = playbackViewModel::pauseForBackground,
+                onClose = playbackViewModel::stop,
+            )
+        }
+        val playbackBindings = ShellPlaybackBindings(
+            isActive = isPlaybackActive,
+            overlayFlow = playbackViewModel.mapOverlay,
+            uiStateFlow = playbackViewModel.uiState,
+            actions = playbackActions,
+            onPauseForLightbox = playbackViewModel::pauseForLightbox,
         )
         MainShell(
             session = sessionState,
@@ -219,6 +265,7 @@ internal fun OurTripsRoot(
             mapTab = mapTab,
             modals = modals,
             actions = contentActions,
+            playback = playbackBindings,
             isPickingCoordinate = isPickingCoordinate,
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
                 val reviewViewModel: ReviewViewModel = hiltViewModel()

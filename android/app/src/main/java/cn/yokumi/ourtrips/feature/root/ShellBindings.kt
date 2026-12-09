@@ -4,6 +4,7 @@ import cn.yokumi.ourtrips.core.deeplink.PendingInviteLink
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
+import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.SpaceDTO
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
@@ -15,6 +16,8 @@ import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsUiState
 import cn.yokumi.ourtrips.feature.editor.TripEditorActions
 import cn.yokumi.ourtrips.feature.editor.TripEditorUiState
+import cn.yokumi.ourtrips.feature.playback.PlaybackUiActions
+import cn.yokumi.ourtrips.feature.playback.TripPlaybackUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,10 +58,25 @@ internal data class ShellContentActions(
     val onPickCoordinate: ((LatLng) -> Unit)? = null,
     val onCancelPickCoordinate: (() -> Unit)? = null,
     val onOpenTripEditor: ((TripDTO?) -> Unit)? = null,
+    val onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
     val isSyncingRoutes: Boolean = false,
     val onSyncRoutes: (() -> Unit)? = null,
     val isSeedingDemo: Boolean = false,
     val onSeedDemo: (() -> Unit)? = null,
 )
 
+/**
+ * 逐站回放外壳绑定包：低频 [isActive] 供 `MainShell` 隐藏悬浮壳与切回地图首页，
+ * 高频 [overlayFlow] / [uiStateFlow] 下沉至地图与回放覆盖层内部收集，避免 30fps 重组扩散。
+ */
+internal data class ShellPlaybackBindings(
+    val isActive: Boolean = false,
+    val overlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
+    val uiStateFlow: StateFlow<TripPlaybackUiState?> = EmptyPlaybackUiStateFlow,
+    val actions: PlaybackUiActions = PlaybackUiActions(),
+    val onPauseForLightbox: () -> Unit = {},
+)
+
 private val EmptyMomentDraftFlow: StateFlow<MomentDraftUiState?> = MutableStateFlow(null)
+private val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
+private val EmptyPlaybackUiStateFlow: StateFlow<TripPlaybackUiState?> = MutableStateFlow(null)

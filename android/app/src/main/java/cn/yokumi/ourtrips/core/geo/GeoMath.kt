@@ -57,6 +57,17 @@ object GeoMath {
         return 2 * earthRadius * atan2(sqrt(a), sqrt(1 - a))
     }
 
+    /** 两点间的初始大圆航向角（0–360°，正北为 0°，顺时针递增），对齐 iOS `GeoMath.bearingDegrees`。 */
+    fun bearingDegrees(from: LatLng, to: LatLng): Double {
+        val lat1 = from.latitude * PI / 180.0
+        val lat2 = to.latitude * PI / 180.0
+        val dLng = (to.longitude - from.longitude) * PI / 180.0
+        val y = sin(dLng) * cos(lat2)
+        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLng)
+        val deg = atan2(y, x) * 180.0 / PI
+        return ((deg % 360.0) + 360.0) % 360.0
+    }
+
     /** 屏幕空间里点到线段的最短距离。 */
     fun pointToSegmentDistance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax

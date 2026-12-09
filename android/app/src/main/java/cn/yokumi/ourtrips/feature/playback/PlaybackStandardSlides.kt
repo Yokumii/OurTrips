@@ -1,0 +1,521 @@
+package cn.yokumi.ourtrips.feature.playback
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
+import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
+import cn.yokumi.ourtrips.core.model.MediaDTO
+import cn.yokumi.ourtrips.core.text.DateText
+
+private const val PHOTO_SWIPE_THRESHOLD_PX = 72f
+
+@Composable
+internal fun IntroSlideContent(state: TripPlaybackUiState, tripAccent: Color) {
+    val locale = currentPlatformLocale()
+    val range = DateText.formatDateRange(state.trip.startDate, state.trip.endDate, locale = locale)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(tripAccent, CircleShape),
+                )
+                Text(
+                    text = stringResource(R.string.playback_eyebrow),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            Text(
+                text = state.trip.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.playback_intro_meta, range, state.trip.dayCount, state.stops.size),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val covers = state.covers.take(3)
+        if (covers.isNotEmpty()) {
+            PlaybackCoverMosaic(media = covers)
+        }
+    }
+}
+
+@Composable
+internal fun DayOpenerSlideContent(slide: PlaybackSlide.Day, tripAccent: Color) {
+    val colors = OurTripsThemeDefaults.colors
+    val locale = currentPlatformLocale()
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.playback_day_label, slide.day),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum",
+            ),
+            fontWeight = FontWeight.SemiBold,
+            color = tripAccent,
+            modifier = Modifier
+                .background(tripAccent.copy(alpha = 0.12f), CircleShape)
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = DateText.formatDate(slide.dateKey, includeYear = false, locale = locale),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                text = DateText.weekday(slide.dateKey, locale = locale),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        if (slide.placeNames.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                slide.placeNames.forEachIndexed { idx, name ->
+                    if (idx > 0) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .background(colors.inlineFill, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StopSlideContent(
+    stop: PlaybackStop,
+    photoIndex: Int,
+    isOrganization: Boolean,
+    onSelectPhoto: (Int) -> Unit,
+    onStepPhoto: (Int) -> Unit,
+    onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
+    onOpenCalendarDate: (String) -> Unit,
+) {
+    val colors = OurTripsThemeDefaults.colors
+    val locale = currentPlatformLocale()
+    val images = stop.images
+    val safePhotoIdx = if (images.isEmpty()) 0 else photoIndex.coerceIn(0, images.lastIndex)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stop.placeName ?: stringResource(R.string.playback_en_route),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    val dayText = stringResource(R.string.playback_day_label, stop.day)
+                    val dateText = DateText.formatDate(stop.dateKey, includeYear = false, locale = locale)
+                    val timeSuffix = stop.time?.let { " $it" }.orEmpty()
+                    Text(
+                        text = "$dayText · $dateText$timeSuffix",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1,
+                    )
+                    if (isOrganization) {
+                        Text(
+                            text = "· ${stop.moment.authorName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            val calendarDesc = stringResource(R.string.playback_open_calendar_day)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(colors.inlineFill, CircleShape)
+                    .semantics { contentDescription = calendarDesc }
+                    .clickable(role = Role.Button) { onOpenCalendarDate(stop.dateKey) },
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+
+        if (images.isNotEmpty()) {
+            val activeMedia = images[safePhotoIdx]
+            var dragAccumulated by remember(stop.id, safePhotoIdx) { mutableFloatStateOf(0f) }
+            val heroHeight = if (images.size > 1) 164.dp else 182.dp
+            val heroShape = RoundedCornerShape(13.dp)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(heroHeight)
+                    .clip(heroShape)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), heroShape)
+                    .clickable { onOpenLightbox(images, safePhotoIdx) }
+                    .pointerInput(stop.id, images.size, safePhotoIdx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAccumulated = 0f },
+                            onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
+                            onDragEnd = {
+                                if (dragAccumulated < -PHOTO_SWIPE_THRESHOLD_PX) {
+                                    onStepPhoto(1)
+                                } else if (dragAccumulated > PHOTO_SWIPE_THRESHOLD_PX) {
+                                    onStepPhoto(-1)
+                                }
+                                dragAccumulated = 0f
+                            },
+                            onDragCancel = { dragAccumulated = 0f },
+                        )
+                    },
+            ) {
+                Crossfade(targetState = activeMedia, label = "playbackHeroPhoto") { media ->
+                    AuthenticatedMediaImage(
+                        path = media.url,
+                        fallbackPath = media.thumbUrl,
+                        mimeTypeHint = media.mimeType,
+                        contentScale = ContentScale.Crop,
+                        maxDecodePx = 1280,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                if (images.size > 1) {
+                    Text(
+                        text = "${safePhotoIdx + 1} / ${images.size}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            if (images.size > 1) {
+                val thumbRowState = rememberLazyListState()
+                LaunchedEffect(safePhotoIdx) {
+                    thumbRowState.animateScrollToItem(safePhotoIdx)
+                }
+                LazyRow(
+                    state = thumbRowState,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    itemsIndexed(items = images, key = { _, media -> media.id }) { idx, media ->
+                        val isSelected = idx == safePhotoIdx
+                        val thumbShape = RoundedCornerShape(7.dp)
+                        val thumbDesc = stringResource(R.string.playback_photo_thumbnail_cd, idx + 1)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(thumbShape)
+                                .alpha(if (isSelected) 1f else 0.52f)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, thumbShape)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .semantics { contentDescription = thumbDesc }
+                                .clickable(role = Role.Button) { onSelectPhoto(idx) },
+                        ) {
+                            AuthenticatedMediaImage(
+                                path = media.thumbUrl,
+                                mimeTypeHint = media.mimeType,
+                                contentScale = ContentScale.Crop,
+                                showsPlaceholderChrome = false,
+                                maxDecodePx = 384,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (stop.moment.text.isNotEmpty()) {
+            val isLong =
+                stop.moment.text.length > (if (images.isEmpty()) 120 else 54) || stop.moment.text.contains("\n")
+            if (isLong) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (images.isEmpty()) 112.dp else 64.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = stop.moment.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Text(
+                    text = stop.moment.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        stop.moment.cost?.let { cost ->
+            PlaybackStopCostRow(cost = cost)
+        }
+    }
+}
+
+@Composable
+internal fun SummarySlideContent(state: TripPlaybackUiState, tripAccent: Color, onReplay: () -> Unit) {
+    val colors = OurTripsThemeDefaults.colors
+    val stats = state.summaryStats
+    val columns = if (stats.size <= 4) 2 else 3
+    val rows = remember(stats, columns) { stats.chunked(columns) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(R.string.playback_summary_eyebrow),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tripAccent,
+                    maxLines = 1,
+                )
+                Text(
+                    text = state.trip.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            EditorialPrimaryButton(
+                onClick = onReplay,
+                shape = CircleShape,
+                height = 34.dp,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.testTag("playback.replayButton"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Replay,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.playback_replay_full),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in rows) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    for (stat in row) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.inlineFill)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = stat.value,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = playbackStatLabel(stat.kind),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        val covers = state.covers.take(3)
+        if (covers.isNotEmpty()) {
+            PlaybackCoverMosaic(media = covers)
+        }
+    }
+}

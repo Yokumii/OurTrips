@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
+import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.SpaceType
@@ -72,6 +77,7 @@ internal fun TripDetailScreen(
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
     onEditTrip: ((TripDTO) -> Unit)? = null,
+    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
     val isAdmin = space.snapshot?.space?.isAdmin == true
@@ -135,6 +141,7 @@ internal fun TripDetailScreen(
             onDeleteBill = onDeleteBill,
             onEditMoment = onEditMoment,
             onDeleteMoment = onDeleteMoment,
+            onStartPlayback = onStartPlayback,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -255,6 +262,7 @@ private fun TripDetailContent(
     onDeleteBill: ((String) -> Unit)?,
     onEditMoment: ((MomentDTO) -> Unit)?,
     onDeleteMoment: ((String) -> Unit)?,
+    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
@@ -262,6 +270,9 @@ private fun TripDetailContent(
     val snapshotBills = space.snapshot?.bills.orEmpty()
     val timeline = remember(trip, indexes, snapshotBills) {
         TripTimeline.build(trip = trip, momentsById = indexes.momentsById, allBills = snapshotBills)
+    }
+    val stopIndexByMomentId = remember(timeline.moments) {
+        timeline.moments.mapIndexed { idx, moment -> moment.id to idx }.toMap()
     }
 
     LazyColumn(
@@ -318,6 +329,30 @@ private fun TripDetailContent(
             )
         }
 
+        if (timeline.moments.isNotEmpty() && onStartPlayback != null) {
+            item(key = "playback-action") {
+                EditorialPrimaryButton(
+                    onClick = { onStartPlayback(trip.id, 0, null) },
+                    height = 42.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tripDetail.playbackButton"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.playback_entry_button),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
         if (timeline.days.isEmpty()) {
             item(key = "timeline-empty") {
                 Column(
@@ -350,6 +385,7 @@ private fun TripDetailContent(
                                 is TimelineItem.Moment -> {
                                     val canModify = isAdmin ||
                                         (currentUserId.isNotEmpty() && item.moment.authorId == currentUserId)
+                                    val stopIdx = stopIndexByMomentId[item.moment.id] ?: 0
                                     MomentBubble(
                                         moment = item.moment,
                                         place = item.moment.placeId?.let { indexes.placesById[it] },
@@ -358,6 +394,9 @@ private fun TripDetailContent(
                                         canModify = canModify,
                                         onEdit = onEditMoment?.let { edit -> { edit(item.moment) } },
                                         onDelete = onDeleteMoment?.let { delete -> { delete(item.moment.id) } },
+                                        onPlayFromHere = onStartPlayback?.let { start ->
+                                            { start(trip.id, stopIdx, item.moment.id) }
+                                        },
                                     )
                                 }
 

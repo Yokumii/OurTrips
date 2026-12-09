@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +84,7 @@ internal fun MomentBubble(
     canModify: Boolean = false,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onPlayFromHere: (() -> Unit)? = null,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -204,6 +206,16 @@ internal fun MomentBubble(
                             )
                         }
                         Spacer(Modifier.weight(1f))
+                        if (onPlayFromHere != null) {
+                            IconButton(onClick = onPlayFromHere, modifier = Modifier.size(26.dp)) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(R.string.playback_play_from_here),
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                         if (canModify && onEdit != null) {
                             IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
                                 Icon(

@@ -500,4 +500,44 @@
     <string name="review_export_failed">Failed to generate review image</string>
     <string name="review_export_footer_life">OurTrips · All-Time Travel Archive</string>
     <string name="review_export_footer_year">OurTrips · %1$d Year in Review</string>
+
+    <!-- Trip playback -->
+    <string name="playback_entry_button">Playback</string>
+    <string name="playback_play_from_here">Play from here</string>
+    <string name="playback_eyebrow">Trip Playback</string>
+    <string name="playback_summary_eyebrow">Trip Recap</string>
+    <string name="playback_slide_intro">Intro</string>
+    <string name="playback_slide_summary">Trip Recap</string>
+    <string name="playback_day_label">Day %1$d</string>
+    <string name="playback_en_route">On the way</string>
+    <string name="playback_intro_meta">%1$s · %2$d days · %3$d moments</string>
+    <string name="playback_collapse_card">Collapse playback card</string>
+    <string name="playback_expand_card">Expand playback card</string>
+    <string name="playback_close">Close playback</string>
+    <string name="playback_prev_stop">Previous stop</string>
+    <string name="playback_next_stop">Next stop</string>
+    <string name="playback_prev_day">Previous day</string>
+    <string name="playback_next_day">Next day</string>
+    <string name="playback_jump_start">Jump to start</string>
+    <string name="playback_jump_summary">Jump to recap</string>
+    <string name="playback_play">Play</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_replay">Replay</string>
+    <string name="playback_replay_full">Replay Trip</string>
+    <string name="playback_speed_cycle">Cycle playback speed</string>
+    <string name="playback_flyover">3D Flyover</string>
+    <string name="playback_stage_enter">Story Stage</string>
+    <string name="playback_stage_exit">Exit Stage</string>
+    <string name="playback_stage_back_to_card">Back to Card</string>
+    <string name="playback_open_calendar_day">View day in calendar</string>
+    <string name="playback_photo_thumbnail_cd">View photo %1$d</string>
+    <string name="playback_stat_days">days</string>
+    <string name="playback_stat_moments">moments</string>
+    <string name="playback_stat_places">places</string>
+    <string name="playback_stat_photos">photos</string>
+    <string name="playback_stat_driving_km">km driven</string>
+    <string name="playback_stat_driving_hours">hrs driving</string>
+    <string name="playback_stat_total_km">km total</string>
+    <string name="playback_cost_food_default">Food</string>
+    <string name="playback_cost_general_default">Expense</string>
 </resources>

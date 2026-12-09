@@ -83,6 +83,7 @@ import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
+import cn.yokumi.ourtrips.feature.playback.TripPlaybackOverlay
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripDetailScreen
@@ -147,6 +148,7 @@ internal fun MainShell(
     modifier: Modifier = Modifier,
     modals: ShellModalBindings = ShellModalBindings(),
     actions: ShellContentActions = ShellContentActions(),
+    playback: ShellPlaybackBindings = ShellPlaybackBindings(),
     isPickingCoordinate: Boolean = false,
     reviewTabContent: @Composable (
         space: ActiveSpaceState,
@@ -183,6 +185,13 @@ internal fun MainShell(
 
     LaunchedEffect(isPickingCoordinate) {
         if (isPickingCoordinate) {
+            navController.navigateToTab(MapTabRoute)
+            navController.popBackStack(MapHomeRoute, inclusive = false)
+        }
+    }
+
+    LaunchedEffect(playback.isActive) {
+        if (playback.isActive) {
             navController.navigateToTab(MapTabRoute)
             navController.popBackStack(MapHomeRoute, inclusive = false)
         }
@@ -233,6 +242,8 @@ internal fun MainShell(
                     onDeletePlace = actions.onDeletePlace,
                     onEditMoment = actions.onEditMoment,
                     onDeleteMoment = actions.onDeleteMoment,
+                    playbackOverlayFlow = playback.overlayFlow,
+                    onStartPlayback = actions.onStartPlayback,
                 )
             }
         }
@@ -271,6 +282,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -315,6 +327,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -362,6 +375,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -403,14 +417,34 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
             }
         }
 
+        // 逐站回放覆盖层（位于地图画布上方、全局模态下方；回放期间隐藏常规悬浮顶/底栏）。
+        if (playback.isActive && isMapHome) {
+            TripPlaybackOverlay(
+                uiStateFlow = playback.uiStateFlow,
+                isMapCanvasDark = isMapCanvasDark,
+                supports3DFlyover = hasMapboxToken && mapTab.settings.style.isStandard3D,
+                actions = playback.actions,
+                onOpenLightbox = { media, index ->
+                    playback.onPauseForLightbox()
+                    actions.onOpenLightbox(media, index)
+                },
+                onOpenCalendarDate = { dateKey ->
+                    playback.actions.onClose()
+                    openCalendarDate(dateKey)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         // 地图首页：悬浮玻璃顶栏（空间切换胶囊 + 用户头像）直接浮在全出血地图上方。
-        if (isTopLevel && isMapHome) {
+        if (isTopLevel && isMapHome && !playback.isActive) {
             OurTripsTheme(darkTheme = floatingChromeDark) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +512,7 @@ internal fun MainShell(
         }
 
         // 悬浮玻璃胶囊底栏（对齐 iOS 26 悬浮 TabView 与 DESIGN.md 悬浮玻璃规范）。
-        if (isTopLevel) {
+        if (isTopLevel && !playback.isActive) {
             OurTripsTheme(darkTheme = floatingChromeDark) {
                 EditorialBottomTabBar(
                     currentDestination = currentDestination,
