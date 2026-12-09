@@ -116,6 +116,18 @@ internal fun playbackStatLabel(kind: PlaybackStatKind): String = when (kind) {
     PlaybackStatKind.TOTAL_KM -> stringResource(R.string.playback_stat_total_km)
 }
 
+/** 过滤出进度条应展示的页面索引：排除无播放时长的总结页，并按需排除每日开篇页。 */
+internal fun progressBarSlides(
+    slides: List<PlaybackSlide>,
+    includeDayOpeners: Boolean,
+): List<Pair<Int, PlaybackSlide>> = slides.mapIndexedNotNull { index, slide ->
+    when {
+        slide == PlaybackSlide.Summary -> null
+        !includeDayOpeners && slide.isDayOpener -> null
+        else -> index to slide
+    }
+}
+
 /**
  * 可点击与拖拽定位的分段故事进度条（对齐 iOS `segmentedProgressBar`）：
  * 拖拽时触发触觉反馈，并在手指上方展示目标页的悬浮预览胶囊。
@@ -131,9 +143,7 @@ internal fun PlaybackSegmentedProgressBar(
     modifier: Modifier = Modifier,
 ) {
     val indexedSlides = remember(state.slides, includeDayOpeners) {
-        state.slides.mapIndexedNotNull { index, slide ->
-            if (!includeDayOpeners && slide.isDayOpener) null else index to slide
-        }
+        progressBarSlides(slides = state.slides, includeDayOpeners = includeDayOpeners)
     }
     if (indexedSlides.isEmpty()) return
 

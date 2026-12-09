@@ -343,7 +343,12 @@ class TripPlaybackController(
             }
 
             is PlaybackSlide.Day -> {
-                drawnStopIndex = (slide.firstStopIndex - 1).coerceAtLeast(0)
+                val beforeDayStop = (slide.firstStopIndex - 1).coerceAtLeast(0)
+                drawnStopIndex = if (animateArrival) {
+                    previousDrawnStop.coerceIn(beforeDayStop, slide.firstStopIndex)
+                } else {
+                    beforeDayStop
+                }
                 slideDuration = PlaybackPlanBuilder.dayDuration(slide.placeNames)
             }
 
@@ -464,11 +469,11 @@ class TripPlaybackController(
 
         var shouldUpdateOverlay = false
         var shouldFollowCamera = false
+        var forceCameraRefresh = false
 
         if (slide is PlaybackSlide.Stop) {
             val stopIdx = slide.stopIndex
             val incomingFrom = arrivalLegFrom
-            val outgoingLeg = currentPlan.legs.getOrNull(stopIdx)
 
             if (arrivalDelay > 0.0 && incomingFrom != null) {
                 val rawT = (driveElapsed / arrivalDelay.coerceAtLeast(0.001)).coerceAtMost(1.0)
@@ -478,26 +483,10 @@ class TripPlaybackController(
                     activeLegFrom = null
                     activeLegTo = null
                     activeLegFraction = 0.0
+                    forceCameraRefresh = true
                 } else {
                     activeLegFrom = incomingFrom
                     activeLegTo = stopIdx
-                    activeLegFraction = PlaybackPlanBuilder.easeInOut(rawT)
-                }
-                shouldUpdateOverlay = true
-                shouldFollowCamera = true
-            } else if (stopIdx + 1 < currentPlan.stops.size && outgoingLeg != null && !outgoingLeg.isZeroLength) {
-                val onwardWindow = (duration - arrivalDelay).coerceAtLeast(0.4)
-                val onwardElapsed = (driveElapsed - arrivalDelay).coerceAtLeast(0.0)
-                val rawT = (onwardElapsed / onwardWindow).coerceAtMost(1.0)
-                if (rawT >= 1.0) {
-                    drawnStopIndex = stopIdx + 1
-                    activeLegFrom = null
-                    activeLegTo = null
-                    activeLegFraction = 0.0
-                } else {
-                    drawnStopIndex = stopIdx
-                    activeLegFrom = stopIdx
-                    activeLegTo = stopIdx + 1
                     activeLegFraction = PlaybackPlanBuilder.easeInOut(rawT)
                 }
                 shouldUpdateOverlay = true
@@ -527,7 +516,7 @@ class TripPlaybackController(
         }
 
         if (shouldUpdateOverlay) {
-            val throttleOk = (now - lastCameraFollowEmitMs) >= CAMERA_FOLLOW_THROTTLE_MS
+            val throttleOk = forceCameraRefresh || (now - lastCameraFollowEmitMs) >= CAMERA_FOLLOW_THROTTLE_MS
             if (shouldFollowCamera && throttleOk) {
                 lastCameraFollowEmitMs = now
             }
@@ -606,10 +595,15 @@ class TripPlaybackController(
             }
         } else if (baseIdx in plan.stops.indices) {
             tipCoord = plan.stops[baseIdx].coordinate
-            val outgoing = plan.legs.getOrNull(baseIdx)
             val incoming = if (baseIdx > 0) plan.legs.getOrNull(baseIdx - 1) else null
+            val outgoing = plan.legs.getOrNull(baseIdx)
             when {
-                outgoing != null -> {
+                incoming != null && !incoming.isZeroLength -> {
+                    activeMode = incoming.mode
+                    activeHeading = incoming.headingDegrees
+                }
+
+                outgoing != null && !outgoing.isZeroLength -> {
                     activeMode = outgoing.mode
                     activeHeading = outgoing.headingDegrees
                 }
@@ -617,6 +611,11 @@ class TripPlaybackController(
                 incoming != null -> {
                     activeMode = incoming.mode
                     activeHeading = incoming.headingDegrees
+                }
+
+                outgoing != null -> {
+                    activeMode = outgoing.mode
+                    activeHeading = outgoing.headingDegrees
                 }
             }
         }
@@ -716,7 +715,7 @@ class TripPlaybackController(
             PlaybackSlide.Intro, PlaybackSlide.Summary, null -> PlaybackCameraCommand.Overview(points = allPoints)
 
             is PlaybackSlide.Day -> {
-                val stretch = stretchPoints(plan = plan, stopIdx = slide.firstStopIndex, preferIncoming = false)
+                val stretch = stretchPoints(plan = plan, stopIdx = slide.firstStopIndex, preferIncoming = true)
                 val focus = tip ?: stretch.firstOrNull() ?: allPoints.firstOrNull() ?: DEFAULT_FOCUS_COORD
                 PlaybackCameraCommand.Follow(
                     tip = focus,
@@ -728,8 +727,7 @@ class TripPlaybackController(
             }
 
             is PlaybackSlide.Stop -> {
-                val preferIncoming = arrivalLegFrom != null
-                val stretch = stretchPoints(plan = plan, stopIdx = slide.stopIndex, preferIncoming = preferIncoming)
+                val stretch = stretchPoints(plan = plan, stopIdx = slide.stopIndex, preferIncoming = true)
                 val stopPoint = plan.stops.getOrNull(slide.stopIndex)?.coordinate
                 val focus = tip ?: stopPoint ?: allPoints.firstOrNull() ?: DEFAULT_FOCUS_COORD
                 PlaybackCameraCommand.Follow(

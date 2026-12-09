@@ -169,4 +169,142 @@ class TripPlaybackControllerTest {
         assertNull(controller.uiState.value)
         assertNull(controller.mapOverlay.value)
     }
+
+    @Test
+    fun `stop playback moves on arrival to current stop and does not depart early`() = runTest {
+        val controller = createController()
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+        val trip = snapshot.trips.first()
+        val p1 = snapshot.places[0]
+        val p2 = snapshot.places[1]
+        val p3 = p2.copy(
+            id = "plc_3",
+            name = "南京夫子庙",
+            latitude = 32.0209,
+            longitude = 118.7890,
+        )
+
+        // 构造 A(Day1) -> B(Day2) -> C(Day3) 跨天三地点行程，验证仅在“前往当前站”时移动背景轨迹
+        val threeDayMoments = listOf(
+            snapshot.moments[0].copy(
+                placeId = p1.id,
+                occurredAt = "2026-05-01T10:00:00+08:00",
+                dateKey = "2026-05-01",
+            ),
+            snapshot.moments[1].copy(
+                placeId = p2.id,
+                occurredAt = "2026-05-02T10:00:00+08:00",
+                dateKey = "2026-05-02",
+            ),
+            snapshot.moments[2].copy(
+                placeId = p3.id,
+                occurredAt = "2026-05-03T10:00:00+08:00",
+                dateKey = "2026-05-03",
+            ),
+        )
+        val threeDaySnapshot = snapshot.copy(
+            places = listOf(p1, p2, p3),
+            trips = listOf(
+                trip.copy(
+                    startDate = "2026-05-01",
+                    endDate = "2026-05-03",
+                    dayCount = 3,
+                    placeIds = listOf(p1.id, p2.id, p3.id),
+                ),
+            ),
+            moments = threeDayMoments,
+        )
+        val threeDayPlan = PlaybackPlanBuilder.buildPlan(
+            threeDaySnapshot.trips.first(),
+            threeDaySnapshot,
+            listOf(2026),
+        )!!
+
+        assertTrue(controller.load(threeDaySnapshot.trips.first(), threeDaySnapshot, listOf(2026)))
+        assertFalse(controller.uiState.value!!.isPresentingStage)
+
+        // Stop(0) (A)：播放过程中轨迹停留在 A，不提前向 B 移动
+        val stop0Slide = threeDayPlan.slides.indexOf(PlaybackSlide.Stop(0))
+        controller.jumpToSlide(stop0Slide, play = true, animateArrival = false)
+        advanceTimeBy(1_500L)
+        runCurrent()
+        assertEquals(PlaybackSlide.Stop(0), controller.uiState.value!!.currentSlide)
+        assertEquals(threeDayPlan.stopBaseDrawnRoutes[0], controller.mapOverlay.value!!.drawnRoute)
+        assertEquals(threeDayPlan.stops[0].coordinate, controller.mapOverlay.value!!.activeTip)
+
+        // Stop(0) 播完切入 Day2：轨迹仍在 A
+        val stop0RemainingMs = (PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[0]) * 1000).toLong() - 1_400L
+        advanceTimeBy(stop0RemainingMs)
+        runCurrent()
+        val day2Slide = controller.uiState.value!!.currentSlide
+        assertTrue(day2Slide is PlaybackSlide.Day && day2Slide.firstStopIndex == 1)
+        assertEquals(threeDayPlan.stopBaseDrawnRoutes[0], controller.mapOverlay.value!!.drawnRoute)
+
+        // Day2 结束切入 Stop(1) (B)：开始从 A 向 B 移动（含 A -> B 进站时长）
+        val day2DurationMs = ((controller.uiState.value!!.slideDuration ?: 0.0) * 1000).toLong() + 100L
+        advanceTimeBy(day2DurationMs)
+        runCurrent()
+        assertEquals(PlaybackSlide.Stop(1), controller.uiState.value!!.currentSlide)
+        val expectedStop1Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[1]) +
+            PlaybackPlanBuilder.legDuration(threeDayPlan.legs[0].distanceKm)
+        assertEquals(expectedStop1Dur, controller.uiState.value!!.slideDuration!!, 1e-6)
+
+        // 进站动画完成后抵达 B，并在 Stop(1) 剩余停留期间保持在 B，不提前向 C 移动
+        val leg0DurMs = (PlaybackPlanBuilder.legDuration(threeDayPlan.legs[0].distanceKm) * 1000).toLong() + 200L
+        advanceTimeBy(leg0DurMs)
+        runCurrent()
+        assertEquals(PlaybackSlide.Stop(1), controller.uiState.value!!.currentSlide)
+        assertEquals(threeDayPlan.stopBaseDrawnRoutes[1], controller.mapOverlay.value!!.drawnRoute)
+        assertEquals(threeDayPlan.stops[1].coordinate, controller.mapOverlay.value!!.activeTip)
+
+        // Stop(1) 播完切入 Day3：轨迹保持在 B
+        val stop1RemainingMs = (PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[1]) * 1000).toLong()
+        advanceTimeBy(stop1RemainingMs)
+        runCurrent()
+        val day3Slide = controller.uiState.value!!.currentSlide
+        assertTrue(day3Slide is PlaybackSlide.Day && day3Slide.firstStopIndex == 2)
+        assertEquals(threeDayPlan.stopBaseDrawnRoutes[1], controller.mapOverlay.value!!.drawnRoute)
+
+        // Day3 结束切入终点 Stop(2) (C)：从 B 向 C 移动并最终停留在 C
+        val day3DurationMs = ((controller.uiState.value!!.slideDuration ?: 0.0) * 1000).toLong() + 100L
+        advanceTimeBy(day3DurationMs)
+        runCurrent()
+        assertEquals(PlaybackSlide.Stop(2), controller.uiState.value!!.currentSlide)
+        val expectedStop2Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[2]) +
+            PlaybackPlanBuilder.legDuration(threeDayPlan.legs[1].distanceKm)
+        assertEquals(expectedStop2Dur, controller.uiState.value!!.slideDuration!!, 1e-6)
+
+        val leg1DurMs = (PlaybackPlanBuilder.legDuration(threeDayPlan.legs[1].distanceKm) * 1000).toLong() + 200L
+        advanceTimeBy(leg1DurMs)
+        runCurrent()
+        assertEquals(threeDayPlan.stopBaseDrawnRoutes[2], controller.mapOverlay.value!!.drawnRoute)
+        assertEquals(threeDayPlan.stops[2].coordinate, controller.mapOverlay.value!!.activeTip)
+        controller.stop()
+    }
+
+    @Test
+    fun `progress bar excludes summary segment and stays full on summary slide`() = runTest {
+        val controller = createController()
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026)))
+        val slides = controller.uiState.value!!.slides
+
+        val standardSegments = progressBarSlides(slides = slides, includeDayOpeners = true)
+        val stageSegments = progressBarSlides(slides = slides, includeDayOpeners = false)
+
+        assertTrue(standardSegments.none { it.second == PlaybackSlide.Summary })
+        assertTrue(stageSegments.none { it.second == PlaybackSlide.Summary })
+        assertEquals(slides.size - 1, standardSegments.size)
+        assertEquals(PlaybackSlide.Stop(2), standardSegments.last().second)
+        assertEquals(PlaybackSlide.Stop(2), stageSegments.last().second)
+
+        // 进入 Summary 页后，所有进度条分段均保持 100% 满格
+        controller.jumpToSlide(slides.lastIndex, play = false, animateArrival = false)
+        val summaryState = controller.uiState.value!!
+        assertEquals(PlaybackSlide.Summary, summaryState.currentSlide)
+        assertTrue(standardSegments.all { (idx, _) -> summaryState.progressAmount(idx) == 1f })
+        assertTrue(stageSegments.all { (idx, _) -> summaryState.progressAmount(idx) == 1f })
+        controller.stop()
+    }
 }
