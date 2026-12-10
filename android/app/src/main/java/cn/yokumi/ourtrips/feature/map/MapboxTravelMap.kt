@@ -44,6 +44,7 @@ import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
@@ -367,25 +368,20 @@ internal fun MapboxTravelMap(
         )
     }
 
-    // 回放切页时恢复自动跟随并执行过渡相机。
-    LaunchedEffect(playbackOverlay?.slideChangeRevision) {
+    // 统一响应回放相机事件：切页/模式切换强制恢复自动跟随并执行长缓动，行驶跟拍则尊重用户手动拖拽。
+    LaunchedEffect(playbackOverlay?.cameraEvent?.revision, mapViewRef != null, mapSize) {
         val overlay = latestPlaybackOverlay ?: return@LaunchedEffect
         if (mapViewRef == null || mapSize.width <= 0 || mapSize.height <= 0) return@LaunchedEffect
-        playbackCameraReleased = false
-        val spec = MapboxCameraMath.playbackCamera(
-            overlay = overlay,
-            widthDp = with(density) { mapSize.width.toDp().value.toDouble() },
-            heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
-            pitchForZoom = latestSettings::targetPitch,
-        )
-        applyCamera(spec = spec, animated = true, durationMs = PLAYBACK_SLIDE_CAMERA_DURATION_MS)
-    }
+        val durationMs = when (overlay.cameraEvent.transition) {
+            PlaybackCameraTransition.SLIDE_CHANGE -> {
+                playbackCameraReleased = false
+                PLAYBACK_SLIDE_CAMERA_DURATION_MS
+            }
 
-    // 回放行驶中跟随相机更新（用户手动拖拽地图后暂停跟随，直到下一次切页）。
-    LaunchedEffect(playbackOverlay?.cameraCommandRevision) {
-        val overlay = latestPlaybackOverlay ?: return@LaunchedEffect
-        if (playbackCameraReleased || mapViewRef == null || mapSize.width <= 0 || mapSize.height <= 0) {
-            return@LaunchedEffect
+            PlaybackCameraTransition.FOLLOW_TICK -> {
+                if (playbackCameraReleased) return@LaunchedEffect
+                PLAYBACK_FOLLOW_CAMERA_DURATION_MS
+            }
         }
         val spec = MapboxCameraMath.playbackCamera(
             overlay = overlay,
@@ -393,7 +389,7 @@ internal fun MapboxTravelMap(
             heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
             pitchForZoom = latestSettings::targetPitch,
         )
-        applyCamera(spec = spec, animated = true, durationMs = PLAYBACK_FOLLOW_CAMERA_DURATION_MS)
+        applyCamera(spec = spec, animated = true, durationMs = durationMs)
     }
 
     // 切换自动倾斜开关或底图样式时重置手动俯仰标记并调整俯仰角。

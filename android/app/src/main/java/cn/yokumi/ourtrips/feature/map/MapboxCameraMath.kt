@@ -102,7 +102,7 @@ internal object MapboxCameraMath {
         pitchForZoom: (Double) -> Double = { 0.0 },
     ): MapboxCameraSpec {
         val bottomInsetDp = overlay.bottomInsetHintDp.toDouble()
-        return when (val command = overlay.cameraCommand) {
+        return when (val command = overlay.cameraEvent.command) {
             is PlaybackCameraCommand.Overview -> fittedCamera(
                 coords = command.points,
                 widthDp = widthDp,

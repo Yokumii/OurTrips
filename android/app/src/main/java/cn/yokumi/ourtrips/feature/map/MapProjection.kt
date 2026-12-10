@@ -208,7 +208,7 @@ object MapProjection {
     ): MapTransform {
         if (width <= 0f || height <= 0f) return MapTransform(scale = currentScale)
         val clampedBottom = bottomPadPx.coerceIn(viewportPadding.bottomControlsPx, height * 0.56f)
-        return when (val command = overlay.cameraCommand) {
+        return when (val command = overlay.cameraEvent.command) {
             is PlaybackCameraCommand.Overview -> fitPlaybackBounds(
                 bounds = bounds,
                 width = width,

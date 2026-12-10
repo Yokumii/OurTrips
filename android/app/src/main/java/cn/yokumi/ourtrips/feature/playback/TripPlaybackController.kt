@@ -5,6 +5,8 @@ import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettingsStore
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.media.MediaPreloader
 import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
+import cn.yokumi.ourtrips.core.model.PlaybackCameraEvent
+import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.PlaybackStopDot
 import cn.yokumi.ourtrips.core.model.PlaybackStopDotState
@@ -68,8 +70,8 @@ class TripPlaybackController(
     private var arrivalLegFrom: Int? = null
     private var driveElapsed: Double = 0.0
     private var lastCameraFollowEmitMs: Long = Long.MIN_VALUE / 2
-    private var cameraCommandRevision: Int = 0
-    private var slideChangeRevision: Int = 0
+    private var cameraRevision: Int = 0
+    private var lastCameraEvent: PlaybackCameraEvent? = null
 
     // 运行时控制
     private var tickJob: Job? = null
@@ -138,6 +140,7 @@ class TripPlaybackController(
         arrivalDelay = 0.0
         arrivalLegFrom = null
         driveElapsed = 0.0
+        lastCameraEvent = null
         wasPlayingBeforeLightbox = false
         preloadedPaths.clear()
         _isActive.value = false
@@ -222,8 +225,7 @@ class TripPlaybackController(
         hasLocalSettingsOverride = true
         scope.launch { settingsStore.update { it.copy(isFlyover = nextFlyover) } }
         if (plan != null) {
-            slideChangeRevision += 1
-            emitOverlayAndUi(cameraRefresh = true, snap = false)
+            emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
         }
     }
 
@@ -239,15 +241,13 @@ class TripPlaybackController(
                 return
             }
         }
-        slideChangeRevision += 1
-        emitOverlayAndUi(cameraRefresh = true, snap = false)
+        emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
     }
 
     fun setCardCollapsed(collapsed: Boolean) {
         if (plan == null || isCardCollapsed == collapsed) return
         isCardCollapsed = collapsed
-        slideChangeRevision += 1
-        emitOverlayAndUi(cameraRefresh = true, snap = false)
+        emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
     }
 
     fun pauseForLightbox() {
@@ -386,8 +386,7 @@ class TripPlaybackController(
         }
 
         preloadNextStopMedia(currentPlan)
-        slideChangeRevision += 1
-        emitOverlayAndUi(cameraRefresh = true, snap = false)
+        emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
 
         if (isPlaying && slideDuration != null) {
             startTickLoopIfNeeded()
@@ -517,23 +516,26 @@ class TripPlaybackController(
 
         if (shouldUpdateOverlay) {
             val throttleOk = forceCameraRefresh || (now - lastCameraFollowEmitMs) >= CAMERA_FOLLOW_THROTTLE_MS
-            if (shouldFollowCamera && throttleOk) {
+            val cameraTransition = if (shouldFollowCamera && throttleOk) {
                 lastCameraFollowEmitMs = now
+                PlaybackCameraTransition.FOLLOW_TICK
+            } else {
+                null
             }
-            emitOverlayAndUi(cameraRefresh = shouldFollowCamera && throttleOk, snap = false)
+            emitOverlayAndUi(cameraTransition = cameraTransition)
         } else {
             emitUiState()
         }
     }
 
-    private fun emitOverlayAndUi(cameraRefresh: Boolean, snap: Boolean) {
+    private fun emitOverlayAndUi(cameraTransition: PlaybackCameraTransition?) {
         val currentPlan = plan
         if (currentPlan == null) {
             _mapOverlay.value = null
             _uiState.value = null
             return
         }
-        val overlay = synthesizeMapOverlay(plan = currentPlan, cameraRefresh = cameraRefresh, snap = snap)
+        val overlay = synthesizeMapOverlay(plan = currentPlan, cameraTransition = cameraTransition)
         _mapOverlay.value = overlay
         emitUiState(activeModeOverride = overlay.activeMode)
     }
@@ -568,7 +570,10 @@ class TripPlaybackController(
         )
     }
 
-    private fun synthesizeMapOverlay(plan: PlaybackPlan, cameraRefresh: Boolean, snap: Boolean): PlaybackMapOverlay {
+    private fun synthesizeMapOverlay(
+        plan: PlaybackPlan,
+        cameraTransition: PlaybackCameraTransition?,
+    ): PlaybackMapOverlay {
         val baseIdx = drawnStopIndex.coerceIn(0, plan.stopBaseDrawnRoutes.lastIndex.coerceAtLeast(0))
         val drawn = ArrayList(plan.stopBaseDrawnRoutes.getOrElse(baseIdx) { emptyList() })
 
@@ -633,7 +638,6 @@ class TripPlaybackController(
                 stop.stopIndex <= drawnStopIndex -> PlaybackStopDotState.VISITED
                 else -> PlaybackStopDotState.UPCOMING
             }
-            val labelName = stop.shortPlaceName.orEmpty()
             val existingIdx = seenDotIndexByPlace[placeKey]
             if (existingIdx != null) {
                 val prev = dots[existingIdx].state
@@ -647,18 +651,14 @@ class TripPlaybackController(
                     else -> PlaybackStopDotState.UPCOMING
                 }
                 dots[existingIdx] = PlaybackStopDot(
-                    id = placeKey,
                     coordinate = coord,
-                    name = labelName,
                     state = merged,
                 )
             } else {
                 seenDotIndexByPlace[placeKey] = dots.size
                 dots.add(
                     PlaybackStopDot(
-                        id = placeKey,
                         coordinate = coord,
-                        name = labelName,
                         state = state,
                     ),
                 )
@@ -675,9 +675,17 @@ class TripPlaybackController(
             }
         }
 
-        val command = buildCameraCommand(plan = plan, tip = tipCoord, heading = activeHeading, snap = snap)
-        if (cameraRefresh) {
-            cameraCommandRevision += 1
+        val previousEvent = lastCameraEvent
+        val cameraEvent = if (cameraTransition != null || previousEvent == null) {
+            val command = buildCameraCommand(plan = plan, tip = tipCoord, heading = activeHeading)
+            cameraRevision += 1
+            PlaybackCameraEvent(
+                revision = cameraRevision,
+                command = command,
+                transition = cameraTransition ?: PlaybackCameraTransition.SLIDE_CHANGE,
+            ).also { lastCameraEvent = it }
+        } else {
+            previousEvent
         }
 
         val bottomInsetDp = computeBottomInsetHintDp(plan = plan, slide = currentSlide)
@@ -687,29 +695,19 @@ class TripPlaybackController(
         }
 
         return PlaybackMapOverlay(
-            tripId = plan.trip.id,
             tripColorHex = plan.tripColorHex,
             plannedRoute = plan.plannedRoutePoints,
             drawnRoute = drawn,
             activeTip = showTip,
             activeMode = activeMode,
-            activeHeadingDegrees = activeHeading,
             stopDots = dots,
             activeStopLabel = activeStopLabel,
-            cameraCommand = command,
-            cameraCommandRevision = cameraCommandRevision,
-            slideChangeRevision = slideChangeRevision,
+            cameraEvent = cameraEvent,
             bottomInsetHintDp = bottomInsetDp,
-            isFlyover = isFlyover,
         )
     }
 
-    private fun buildCameraCommand(
-        plan: PlaybackPlan,
-        tip: LatLng?,
-        heading: Double,
-        snap: Boolean,
-    ): PlaybackCameraCommand {
+    private fun buildCameraCommand(plan: PlaybackPlan, tip: LatLng?, heading: Double): PlaybackCameraCommand {
         val allPoints = plan.plannedRoutePoints.ifEmpty { plan.stops.mapNotNull { it.coordinate } }
         return when (val slide = plan.slides.getOrNull(slideIndex)) {
             PlaybackSlide.Intro, PlaybackSlide.Summary, null -> PlaybackCameraCommand.Overview(points = allPoints)
@@ -722,7 +720,6 @@ class TripPlaybackController(
                     stretch = stretch,
                     headingDegrees = heading,
                     flyover = isFlyover,
-                    snap = snap,
                 )
             }
 
@@ -735,7 +732,6 @@ class TripPlaybackController(
                     stretch = stretch,
                     headingDegrees = heading,
                     flyover = isFlyover,
-                    snap = snap,
                 )
             }
         }

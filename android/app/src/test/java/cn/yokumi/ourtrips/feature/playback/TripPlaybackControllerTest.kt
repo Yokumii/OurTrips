@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.feature.playback
 
 import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettings
 import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
+import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.testing.FakeMediaPreloader
 import cn.yokumi.ourtrips.core.testing.FakePlaybackSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,7 +53,8 @@ class TripPlaybackControllerTest {
         assertTrue(ui.isPlaying)
 
         val overlay = controller.mapOverlay.value!!
-        assertTrue(overlay.cameraCommand is PlaybackCameraCommand.Overview)
+        assertTrue(overlay.cameraEvent.command is PlaybackCameraCommand.Overview)
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, overlay.cameraEvent.transition)
         assertNull(overlay.activeTip)
         assertTrue(preloader.preloadedPaths.contains("/m/1.jpg"))
         assertTrue(preloader.preloadedPaths.contains("/m/1_t.jpg"))
@@ -66,7 +69,9 @@ class TripPlaybackControllerTest {
         assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026), startMomentId = "mom_3"))
         val ui = controller.uiState.value!!
         assertEquals(PlaybackSlide.Stop(2), ui.currentSlide)
-        assertTrue(controller.mapOverlay.value!!.cameraCommand is PlaybackCameraCommand.Follow)
+        val event = controller.mapOverlay.value!!.cameraEvent
+        assertTrue(event.command is PlaybackCameraCommand.Follow)
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, event.transition)
         controller.stop()
     }
 
@@ -83,7 +88,8 @@ class TripPlaybackControllerTest {
 
         assertEquals(1.5, store.settings.value.speed, 1e-6)
         assertTrue(store.settings.value.isFlyover)
-        assertTrue(controller.mapOverlay.value!!.isFlyover)
+        assertTrue(controller.uiState.value!!.isFlyover)
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, controller.mapOverlay.value!!.cameraEvent.transition)
 
         controller.cycleSpeed()
         controller.cycleSpeed()
@@ -335,14 +341,63 @@ class TripPlaybackControllerTest {
         // 进站前半段（正东，约 90°）
         advanceTimeBy(350L)
         runCurrent()
-        val earlyCommand = controller.mapOverlay.value!!.cameraCommand as PlaybackCameraCommand.Follow
+        val earlyCommand = controller.mapOverlay.value!!.cameraEvent.command as PlaybackCameraCommand.Follow
         assertEquals(90.0, earlyCommand.headingDegrees, 1.5)
 
         // 进站后半段（正北，约 0°）
         advanceTimeBy(1_000L)
         runCurrent()
-        val lateCommand = controller.mapOverlay.value!!.cameraCommand as PlaybackCameraCommand.Follow
+        val lateCommand = controller.mapOverlay.value!!.cameraEvent.command as PlaybackCameraCommand.Follow
         assertEquals(0.0, lateCommand.headingDegrees, 1.5)
+        controller.stop()
+    }
+
+    @Test
+    fun `camera event uses monotonic revision and distinguishes slide change from follow tick`() = runTest {
+        val controller = createController()
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026)))
+        val introEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, introEvent.transition)
+
+        controller.setCardCollapsed(true)
+        val collapseEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, collapseEvent.transition)
+        assertTrue(collapseEvent.revision > introEvent.revision)
+
+        controller.toggleFlyover()
+        val flyoverEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, flyoverEvent.transition)
+        assertTrue(flyoverEvent.revision > collapseEvent.revision)
+
+        // 跳到 Stop(2) 开启进站动画：先触发 SLIDE_CHANGE，随后跟拍节流帧触发 FOLLOW_TICK
+        val stop2Slide = controller.uiState.value!!.slides.indexOf(PlaybackSlide.Stop(2))
+        controller.jumpToSlide(stop2Slide, play = true, animateArrival = true)
+        val jumpEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, jumpEvent.transition)
+        assertTrue(jumpEvent.revision > flyoverEvent.revision)
+
+        // 推进 33ms 触发首次跟拍 FOLLOW_TICK
+        advanceTimeBy(33L)
+        runCurrent()
+        val firstFollowEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.FOLLOW_TICK, firstFollowEvent.transition)
+        assertTrue(firstFollowEvent.revision > jumpEvent.revision)
+
+        // 节流窗口内（33ms < 220ms）不刷新相机，复用同一 cameraEvent 引用且 revision 不变
+        advanceTimeBy(33L)
+        runCurrent()
+        val throttledEvent = controller.mapOverlay.value!!.cameraEvent
+        assertSame(firstFollowEvent, throttledEvent)
+
+        // 超过节流窗口（+220ms）后发射下一次 FOLLOW_TICK 且 revision 递增
+        advanceTimeBy(220L)
+        runCurrent()
+        val nextFollowEvent = controller.mapOverlay.value!!.cameraEvent
+        assertEquals(PlaybackCameraTransition.FOLLOW_TICK, nextFollowEvent.transition)
+        assertTrue(nextFollowEvent.revision > firstFollowEvent.revision)
+
         controller.stop()
     }
 }

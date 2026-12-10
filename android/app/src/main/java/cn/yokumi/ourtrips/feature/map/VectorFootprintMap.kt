@@ -50,6 +50,7 @@ import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.PlaybackStopDotState
 import cn.yokumi.ourtrips.core.model.RouteMode
@@ -142,37 +143,22 @@ internal fun VectorFootprintMap(
         lastOffset = Offset(transform.offsetX, transform.offsetY)
     }
 
-    // 回放切页时恢复自动跟随并平滑过渡缩放与平移。
-    LaunchedEffect(playbackOverlay?.slideChangeRevision, canvasSize) {
+    // 统一响应回放相机事件：切页/模式切换恢复自动跟随并执行长缓动，行驶跟拍尊重用户手动拖拽；
+    // 单一协程作用域保证新事件自动取消前一个过渡动画，消除并发写 transform 的竞态。
+    LaunchedEffect(playbackOverlay?.cameraEvent?.revision, canvasSize) {
         val overlay = latestPlaybackOverlay ?: return@LaunchedEffect
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        playbackCameraReleased = false
-        val start = transform
-        val target = MapProjection.playbackTransform(
-            overlay = overlay,
-            bounds = bounds,
-            width = canvasSize.width.toFloat(),
-            height = canvasSize.height.toFloat(),
-            currentScale = start.scale,
-            topPadPx = with(density) { PLAYBACK_TOP_PAD.toPx() },
-            bottomPadPx = with(density) { overlay.bottomInsetHintDp.dp.toPx() },
-            viewportPadding = viewportPadding,
-        )
-        animate(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing),
-        ) { progress, _ ->
-            transform = lerpTransform(start, target, progress)
-            lastScale = transform.scale
-            lastOffset = Offset(transform.offsetX, transform.offsetY)
-        }
-    }
+        val animationSpec = when (overlay.cameraEvent.transition) {
+            PlaybackCameraTransition.SLIDE_CHANGE -> {
+                playbackCameraReleased = false
+                tween<Float>(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing)
+            }
 
-    // 回放行驶中跟随相机更新（用户手动缩放或拖拽后暂停跟随，直到下一次切页）。
-    LaunchedEffect(playbackOverlay?.cameraCommandRevision) {
-        val overlay = latestPlaybackOverlay ?: return@LaunchedEffect
-        if (playbackCameraReleased || canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+            PlaybackCameraTransition.FOLLOW_TICK -> {
+                if (playbackCameraReleased) return@LaunchedEffect
+                tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
+            }
+        }
         val start = transform
         val target = MapProjection.playbackTransform(
             overlay = overlay,
@@ -187,7 +173,7 @@ internal fun VectorFootprintMap(
         animate(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = tween(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing),
+            animationSpec = animationSpec,
         ) { progress, _ ->
             if (playbackCameraReleased) return@animate
             transform = lerpTransform(start, target, progress)

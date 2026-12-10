@@ -2,6 +2,8 @@ package cn.yokumi.ourtrips.feature.map
 
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
+import cn.yokumi.ourtrips.core.model.PlaybackCameraEvent
+import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.RouteMode
 import org.junit.Assert.assertEquals
@@ -11,23 +13,21 @@ import org.junit.Test
 /** Mapbox 与离线矢量图逐站回放相机编排纯数学单元测试。 */
 class PlaybackCameraMathTest {
 
-    private fun overlay(command: PlaybackCameraCommand, bottomInsetDp: Float = 320f, isFlyover: Boolean = false) =
-        PlaybackMapOverlay(
-            tripId = "trp_1",
-            tripColorHex = "#3b82f6",
-            plannedRoute = listOf(LatLng(30.25, 120.15), LatLng(31.24, 121.49)),
-            drawnRoute = listOf(LatLng(30.25, 120.15)),
-            activeTip = LatLng(30.25, 120.15),
-            activeMode = RouteMode.CAR,
-            activeHeadingDegrees = 45.0,
-            stopDots = emptyList(),
-            activeStopLabel = null,
-            cameraCommand = command,
-            cameraCommandRevision = 1,
-            slideChangeRevision = 1,
-            bottomInsetHintDp = bottomInsetDp,
-            isFlyover = isFlyover,
-        )
+    private fun overlay(command: PlaybackCameraCommand, bottomInsetDp: Float = 320f) = PlaybackMapOverlay(
+        tripColorHex = "#3b82f6",
+        plannedRoute = listOf(LatLng(30.25, 120.15), LatLng(31.24, 121.49)),
+        drawnRoute = listOf(LatLng(30.25, 120.15)),
+        activeTip = LatLng(30.25, 120.15),
+        activeMode = RouteMode.CAR,
+        stopDots = emptyList(),
+        activeStopLabel = null,
+        cameraEvent = PlaybackCameraEvent(
+            revision = 1,
+            command = command,
+            transition = PlaybackCameraTransition.SLIDE_CHANGE,
+        ),
+        bottomInsetHintDp = bottomInsetDp,
+    )
 
     @Test
     fun `mapbox playback follow applies 54 deg pitch and heading in flyover mode`() {
@@ -35,7 +35,7 @@ class PlaybackCameraMathTest {
         val stretch = listOf(LatLng(30.25, 120.15), LatLng(31.24, 121.49))
         val normal = MapboxCameraMath.playbackCamera(
             overlay = overlay(
-                PlaybackCameraCommand.Follow(tip, stretch, headingDegrees = 48.0, flyover = false, snap = false),
+                PlaybackCameraCommand.Follow(tip, stretch, headingDegrees = 48.0, flyover = false),
             ),
             widthDp = 390.0,
             heightDp = 844.0,
@@ -43,8 +43,7 @@ class PlaybackCameraMathTest {
         )
         val flyover = MapboxCameraMath.playbackCamera(
             overlay = overlay(
-                PlaybackCameraCommand.Follow(tip, stretch, headingDegrees = 48.0, flyover = true, snap = false),
-                isFlyover = true,
+                PlaybackCameraCommand.Follow(tip, stretch, headingDegrees = 48.0, flyover = true),
             ),
             widthDp = 390.0,
             heightDp = 844.0,
@@ -81,7 +80,6 @@ class PlaybackCameraMathTest {
                     stretch = listOf(LatLng(30.25, 120.15)),
                     headingDegrees = 0.0,
                     flyover = false,
-                    snap = false,
                 ),
             ),
             bounds = bounds,
