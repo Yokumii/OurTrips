@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -81,6 +80,7 @@ import cn.yokumi.ourtrips.core.ui.RouteModeUi
 @Composable
 internal fun PlaybackStandardOverlay(
     state: TripPlaybackUiState,
+    slideProgressProvider: () -> Float,
     tripAccent: Color,
     supports3DFlyover: Boolean,
     actions: PlaybackUiActions,
@@ -115,12 +115,14 @@ internal fun PlaybackStandardOverlay(
             if (collapsed) {
                 CollapsedMiniBar(
                     state = state,
+                    slideProgressProvider = slideProgressProvider,
                     tripAccent = tripAccent,
                     actions = actions,
                 )
             } else {
                 EditorialPlaybackCard(
                     state = state,
+                    slideProgressProvider = slideProgressProvider,
                     tripAccent = tripAccent,
                     supports3DFlyover = supports3DFlyover,
                     actions = actions,
@@ -250,7 +252,12 @@ private fun StandardTopBar(
 }
 
 @Composable
-private fun CollapsedMiniBar(state: TripPlaybackUiState, tripAccent: Color, actions: PlaybackUiActions) {
+private fun CollapsedMiniBar(
+    state: TripPlaybackUiState,
+    slideProgressProvider: () -> Float,
+    tripAccent: Color,
+    actions: PlaybackUiActions,
+) {
     val locale = currentPlatformLocale()
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -265,6 +272,7 @@ private fun CollapsedMiniBar(state: TripPlaybackUiState, tripAccent: Color, acti
         Column {
             PlaybackSegmentedProgressBar(
                 state = state,
+                currentSlideProgressProvider = slideProgressProvider,
                 tripAccent = tripAccent,
                 includeDayOpeners = true,
                 barHeight = 2.5.dp,
@@ -358,6 +366,7 @@ private fun CollapsedMiniBar(state: TripPlaybackUiState, tripAccent: Color, acti
 @Composable
 private fun EditorialPlaybackCard(
     state: TripPlaybackUiState,
+    slideProgressProvider: () -> Float,
     tripAccent: Color,
     supports3DFlyover: Boolean,
     actions: PlaybackUiActions,
@@ -377,6 +386,7 @@ private fun EditorialPlaybackCard(
         Column(modifier = Modifier.fillMaxWidth()) {
             PlaybackSegmentedProgressBar(
                 state = state,
+                currentSlideProgressProvider = slideProgressProvider,
                 tripAccent = tripAccent,
                 includeDayOpeners = true,
                 barHeight = 3.dp,
@@ -439,7 +449,6 @@ private fun EditorialPlaybackCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FooterControlDock(
     state: TripPlaybackUiState,

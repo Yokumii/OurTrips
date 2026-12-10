@@ -8,6 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
@@ -20,11 +21,13 @@ import cn.yokumi.ourtrips.core.model.MediaDTO
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 逐站回放覆盖层入口：在叶子层收集高频 [uiStateFlow]，避免 30fps 进度更新触发外层 `MainShell` 重组。
+ * 逐站回放覆盖层入口：在叶子层收集低频 [uiStateFlow]，并将高频 [slideProgressFlow] 以只读 lambda 透传至进度条 Draw 阶段，
+ * 避免 30fps 进度更新触发外层 `MainShell` 及卡片整树重组。
  */
 @Composable
 internal fun TripPlaybackOverlay(
     uiStateFlow: StateFlow<TripPlaybackUiState?>,
+    slideProgressFlow: StateFlow<Float>,
     isMapCanvasDark: Boolean,
     supports3DFlyover: Boolean,
     actions: PlaybackUiActions,
@@ -34,6 +37,8 @@ internal fun TripPlaybackOverlay(
 ) {
     val state by uiStateFlow.collectAsStateWithLifecycle()
     val current = state ?: return
+    val progressState = slideProgressFlow.collectAsStateWithLifecycle()
+    val slideProgressProvider = remember(progressState) { { progressState.value } }
     TripPlaybackOverlayContent(
         state = current,
         isMapCanvasDark = isMapCanvasDark,
@@ -42,6 +47,7 @@ internal fun TripPlaybackOverlay(
         onOpenLightbox = onOpenLightbox,
         onOpenCalendarDate = onOpenCalendarDate,
         modifier = modifier,
+        slideProgressProvider = slideProgressProvider,
     )
 }
 
@@ -61,6 +67,7 @@ internal fun TripPlaybackOverlayContent(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onOpenCalendarDate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    slideProgressProvider: () -> Float = { 0f },
 ) {
     val view = LocalView.current
     DisposableEffect(view, state.isPresentingStage) {
@@ -97,6 +104,7 @@ internal fun TripPlaybackOverlayContent(
             if (presentingStage) {
                 PlaybackStageOverlay(
                     state = state,
+                    slideProgressProvider = slideProgressProvider,
                     tripAccent = tripAccent,
                     supports3DFlyover = supports3DFlyover,
                     actions = actions,
@@ -105,6 +113,7 @@ internal fun TripPlaybackOverlayContent(
             } else {
                 PlaybackStandardOverlay(
                     state = state,
+                    slideProgressProvider = slideProgressProvider,
                     tripAccent = tripAccent,
                     supports3DFlyover = supports3DFlyover,
                     actions = actions,

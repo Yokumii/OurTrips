@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -34,6 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -128,13 +130,23 @@ internal fun progressBarSlides(
     }
 }
 
+/** 计算分段进度条中单个分段的填充比例（0f..1f）。 */
+internal fun segmentProgressAmount(segmentIndex: Int, currentSlideIndex: Int, currentSlideProgress: Float): Float =
+    when {
+        segmentIndex < currentSlideIndex -> 1f
+        segmentIndex > currentSlideIndex -> 0f
+        else -> currentSlideProgress.coerceIn(0f, 1f)
+    }
+
 /**
  * 可点击与拖拽定位的分段故事进度条（对齐 iOS `segmentedProgressBar`）：
- * 拖拽时触发触觉反馈，并在手指上方展示目标页的悬浮预览胶囊。
+ * 拖拽时触发触觉反馈，并在手指上方展示目标页的悬浮预览胶囊；
+ * 当前段的高频进度读取限定在 `drawBehind` 阶段，避免 30fps 更新触发 `Row` 与外层卡片重组。
  */
 @Composable
 internal fun PlaybackSegmentedProgressBar(
     state: TripPlaybackUiState,
+    currentSlideProgressProvider: () -> Float,
     tripAccent: Color,
     includeDayOpeners: Boolean,
     barHeight: Dp,
@@ -212,8 +224,8 @@ internal fun PlaybackSegmentedProgressBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            val currentSlideIndex = state.slideIndex
             for ((actualIdx, _) in indexedSlides) {
-                val fill = state.progressAmount(actualIdx)
                 val isScrubTarget = scrubbingSlideIndex == actualIdx
                 val segHeight = if (isScrubTarget) barHeight + 1.5.dp else barHeight
                 val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isScrubTarget) 1f else 0.85f)
@@ -224,17 +236,26 @@ internal fun PlaybackSegmentedProgressBar(
                         .weight(1f)
                         .height(segHeight)
                         .clip(CircleShape)
-                        .background(trackColor),
-                ) {
-                    if (fill > 0f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fill)
-                                .fillMaxHeight()
-                                .background(fillColor, CircleShape),
-                        )
-                    }
-                }
+                        .background(trackColor)
+                        .drawBehind {
+                            val fill = segmentProgressAmount(
+                                segmentIndex = actualIdx,
+                                currentSlideIndex = currentSlideIndex,
+                                currentSlideProgress = if (actualIdx == currentSlideIndex) {
+                                    currentSlideProgressProvider()
+                                } else {
+                                    0f
+                                },
+                            )
+                            if (fill > 0f) {
+                                drawRoundRect(
+                                    color = fillColor,
+                                    size = Size(width = size.width * fill, height = size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                                )
+                            }
+                        },
+                )
             }
         }
 

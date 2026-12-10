@@ -428,6 +428,7 @@ internal fun MainShell(
         if (playback.isActive && isMapHome) {
             TripPlaybackOverlay(
                 uiStateFlow = playback.uiStateFlow,
+                slideProgressFlow = playback.slideProgressFlow,
                 isMapCanvasDark = isMapCanvasDark,
                 supports3DFlyover = hasMapboxToken && mapTab.settings.style.isStandard3D,
                 actions = playback.actions,

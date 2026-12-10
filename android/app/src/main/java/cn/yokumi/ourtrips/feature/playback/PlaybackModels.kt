@@ -103,7 +103,7 @@ data class PlaybackPlan(
     val summaryStats: List<PlaybackSummaryStat>,
 )
 
-/** 回放界面的不可变状态快照（下沉至 `TripPlaybackOverlay` 内部收集，避免牵连外层壳重组）。 */
+/** 回放界面的低频不可变状态快照（高频进度由独立 `slideProgress` 流提供，避免单站播放期间整树重组）。 */
 data class TripPlaybackUiState(
     val trip: TripDTO,
     val spaceName: String,
@@ -114,8 +114,6 @@ data class TripPlaybackUiState(
     val covers: List<MediaDTO>,
     val summaryStats: List<PlaybackSummaryStat>,
     val slideIndex: Int,
-    val slideElapsed: Double,
-    val slideDuration: Double?,
     val photoIndex: Int,
     val isPlaying: Boolean,
     val isPresentingStage: Boolean,
@@ -133,14 +131,6 @@ data class TripPlaybackUiState(
 
     val speedLabel: String
         get() = PlaybackSettings.formatSpeedLabel(speed)
-
-    fun progressAmount(index: Int): Float {
-        if (index < slideIndex) return 1f
-        if (index > slideIndex) return 0f
-        val duration = slideDuration ?: return 1f
-        if (duration <= 0.0) return 1f
-        return (slideElapsed / duration).coerceIn(0.0, 1.0).toFloat()
-    }
 }
 
 /** 回放界面交互回调集合（纯参数传递，便于预览与无 Hilt 插桩测试）。 */

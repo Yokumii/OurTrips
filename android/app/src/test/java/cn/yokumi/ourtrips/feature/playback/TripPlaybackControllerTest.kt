@@ -6,8 +6,11 @@ import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.testing.FakeMediaPreloader
 import cn.yokumi.ourtrips.core.testing.FakePlaybackSettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -247,21 +250,22 @@ class TripPlaybackControllerTest {
         assertEquals(threeDayPlan.stopBaseDrawnRoutes[0], controller.mapOverlay.value!!.drawnRoute)
 
         // Day2 结束切入 Stop(1) (B)：开始从 A 向 B 移动（含 A -> B 进站时长）
-        val day2DurationMs = ((controller.uiState.value!!.slideDuration ?: 0.0) * 1000).toLong() + 100L
+        val day2DurationMs = (PlaybackPlanBuilder.dayDuration((day2Slide as PlaybackSlide.Day).placeNames) * 1000)
+            .toLong() + 100L
         advanceTimeBy(day2DurationMs)
         runCurrent()
         assertEquals(PlaybackSlide.Stop(1), controller.uiState.value!!.currentSlide)
-        val expectedStop1Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[1]) +
-            PlaybackPlanBuilder.legDuration(threeDayPlan.legs[0].distanceKm)
-        assertEquals(expectedStop1Dur, controller.uiState.value!!.slideDuration!!, 1e-6)
+        val leg0DurSec = PlaybackPlanBuilder.legDuration(threeDayPlan.legs[0].distanceKm)
+        val expectedStop1Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[1]) + leg0DurSec
 
         // 进站动画完成后抵达 B，并在 Stop(1) 剩余停留期间保持在 B，不提前向 C 移动
-        val leg0DurMs = (PlaybackPlanBuilder.legDuration(threeDayPlan.legs[0].distanceKm) * 1000).toLong() + 200L
+        val leg0DurMs = (leg0DurSec * 1000).toLong() + 200L
         advanceTimeBy(leg0DurMs)
         runCurrent()
         assertEquals(PlaybackSlide.Stop(1), controller.uiState.value!!.currentSlide)
         assertEquals(threeDayPlan.stopBaseDrawnRoutes[1], controller.mapOverlay.value!!.drawnRoute)
         assertEquals(threeDayPlan.stops[1].coordinate, controller.mapOverlay.value!!.activeTip)
+        assertEquals((leg0DurSec / expectedStop1Dur).toFloat(), controller.slideProgress.value, 0.12f)
 
         // Stop(1) 播完切入 Day3：轨迹保持在 B
         val stop1RemainingMs = (PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[1]) * 1000).toLong()
@@ -272,19 +276,20 @@ class TripPlaybackControllerTest {
         assertEquals(threeDayPlan.stopBaseDrawnRoutes[1], controller.mapOverlay.value!!.drawnRoute)
 
         // Day3 结束切入终点 Stop(2) (C)：从 B 向 C 移动并最终停留在 C
-        val day3DurationMs = ((controller.uiState.value!!.slideDuration ?: 0.0) * 1000).toLong() + 100L
+        val day3DurationMs = (PlaybackPlanBuilder.dayDuration((day3Slide as PlaybackSlide.Day).placeNames) * 1000)
+            .toLong() + 100L
         advanceTimeBy(day3DurationMs)
         runCurrent()
         assertEquals(PlaybackSlide.Stop(2), controller.uiState.value!!.currentSlide)
-        val expectedStop2Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[2]) +
-            PlaybackPlanBuilder.legDuration(threeDayPlan.legs[1].distanceKm)
-        assertEquals(expectedStop2Dur, controller.uiState.value!!.slideDuration!!, 1e-6)
+        val leg1DurSec = PlaybackPlanBuilder.legDuration(threeDayPlan.legs[1].distanceKm)
+        val expectedStop2Dur = PlaybackPlanBuilder.baseStopDuration(threeDayPlan.stops[2]) + leg1DurSec
 
-        val leg1DurMs = (PlaybackPlanBuilder.legDuration(threeDayPlan.legs[1].distanceKm) * 1000).toLong() + 200L
+        val leg1DurMs = (leg1DurSec * 1000).toLong() + 200L
         advanceTimeBy(leg1DurMs)
         runCurrent()
         assertEquals(threeDayPlan.stopBaseDrawnRoutes[2], controller.mapOverlay.value!!.drawnRoute)
         assertEquals(threeDayPlan.stops[2].coordinate, controller.mapOverlay.value!!.activeTip)
+        assertEquals((leg1DurSec / expectedStop2Dur).toFloat(), controller.slideProgress.value, 0.12f)
         controller.stop()
     }
 
@@ -305,12 +310,21 @@ class TripPlaybackControllerTest {
         assertEquals(PlaybackSlide.Stop(2), standardSegments.last().second)
         assertEquals(PlaybackSlide.Stop(2), stageSegments.last().second)
 
-        // 进入 Summary 页后，所有进度条分段均保持 100% 满格
+        // 进入 Summary 页后，所有进度条分段均保持 100% 满格且 slideProgress 恒为 1f
         controller.jumpToSlide(slides.lastIndex, play = false, animateArrival = false)
         val summaryState = controller.uiState.value!!
         assertEquals(PlaybackSlide.Summary, summaryState.currentSlide)
-        assertTrue(standardSegments.all { (idx, _) -> summaryState.progressAmount(idx) == 1f })
-        assertTrue(stageSegments.all { (idx, _) -> summaryState.progressAmount(idx) == 1f })
+        assertEquals(1f, controller.slideProgress.value, 1e-6f)
+        assertTrue(
+            standardSegments.all { (idx, _) ->
+                segmentProgressAmount(idx, summaryState.slideIndex, controller.slideProgress.value) == 1f
+            },
+        )
+        assertTrue(
+            stageSegments.all { (idx, _) ->
+                segmentProgressAmount(idx, summaryState.slideIndex, controller.slideProgress.value) == 1f
+            },
+        )
         controller.stop()
     }
 
@@ -439,5 +453,63 @@ class TripPlaybackControllerTest {
         assertTrue(arrived.stopDots !== frame0.stopDots)
 
         controller.stop()
+    }
+
+    @Test
+    fun `slideProgress advances smoothly while non-content ticks do not re-emit uiState`() = runTest {
+        val controller = createController()
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026)))
+        val emissions = mutableListOf<TripPlaybackUiState?>()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            controller.uiState.toList(emissions)
+        }
+
+        // Intro 页（3s）：仅推进时间，slideProgress 递增但 uiState 不应重复发射
+        val introUi = controller.uiState.value!!
+        val countAtIntro = emissions.size
+        assertEquals(0f, controller.slideProgress.value, 1e-6f)
+
+        advanceTimeBy(600L)
+        runCurrent()
+        val progressEarly = controller.slideProgress.value
+        assertEquals(0.2f, progressEarly, 0.04f)
+        assertSame(introUi, controller.uiState.value)
+        assertEquals(countAtIntro, emissions.size)
+
+        advanceTimeBy(900L)
+        runCurrent()
+        val progressMid = controller.slideProgress.value
+        assertTrue(progressMid > progressEarly)
+        assertEquals(0.5f, progressMid, 0.04f)
+        assertSame(introUi, controller.uiState.value)
+        assertEquals(countAtIntro, emissions.size)
+
+        // 跳到多图站点 Stop(0)（2 张图，3s）：首张图停留期不重复发射 uiState，切至第 2 张图时才发射
+        controller.jumpToSlide(2, play = true, animateArrival = false)
+        val stopUi = controller.uiState.value!!
+        val countAtStop = emissions.size
+        assertEquals(0, stopUi.photoIndex)
+        assertEquals(0f, controller.slideProgress.value, 1e-6f)
+
+        advanceTimeBy(600L)
+        runCurrent()
+        assertTrue(controller.slideProgress.value > 0.1f)
+        assertSame(stopUi, controller.uiState.value)
+        assertEquals(countAtStop, emissions.size)
+
+        advanceTimeBy(1_200L)
+        runCurrent()
+        assertEquals(1, controller.uiState.value!!.photoIndex)
+        assertEquals(countAtStop + 1, emissions.size)
+
+        // 总结页 slideProgress 为 1f，退出回放后归零
+        controller.jumpToSlide(stopUi.slides.lastIndex, play = false, animateArrival = false)
+        assertEquals(1f, controller.slideProgress.value, 1e-6f)
+
+        controller.stop()
+        assertEquals(0f, controller.slideProgress.value, 1e-6f)
+        collectJob.cancel()
     }
 }

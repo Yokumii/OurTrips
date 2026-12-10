@@ -253,6 +253,7 @@ internal fun OurTripsRoot(
             isActive = isPlaybackActive,
             overlayFlow = playbackViewModel.mapOverlay,
             uiStateFlow = playbackViewModel.uiState,
+            slideProgressFlow = playbackViewModel.slideProgress,
             actions = playbackActions,
             onPauseForLightbox = playbackViewModel::pauseForLightbox,
         )

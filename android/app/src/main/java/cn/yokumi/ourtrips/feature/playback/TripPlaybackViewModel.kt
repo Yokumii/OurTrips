@@ -34,6 +34,7 @@ class TripPlaybackViewModel @Inject constructor(
 
     val isActive: StateFlow<Boolean> = controller.isActive
     val uiState: StateFlow<TripPlaybackUiState?> = controller.uiState
+    val slideProgress: StateFlow<Float> = controller.slideProgress
     val mapOverlay: StateFlow<PlaybackMapOverlay?> = controller.mapOverlay
 
     init {

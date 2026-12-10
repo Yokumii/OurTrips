@@ -122,8 +122,6 @@ class TripPlaybackOverlayTest {
                 PlaybackSummaryStat("1", PlaybackStatKind.MOMENTS),
             ),
             slideIndex = slideIndex,
-            slideElapsed = 0.5,
-            slideDuration = 3.0,
             photoIndex = 0,
             isPlaying = isPlaying,
             isPresentingStage = isPresentingStage,
@@ -167,6 +165,7 @@ class TripPlaybackOverlayTest {
                 ),
                 onOpenLightbox = { _, _ -> },
                 onOpenCalendarDate = {},
+                slideProgressProvider = { 0.5f },
             )
         }
 
@@ -216,6 +215,7 @@ class TripPlaybackOverlayTest {
                 ),
                 onOpenLightbox = { _, _ -> },
                 onOpenCalendarDate = {},
+                slideProgressProvider = { 0.5f },
             )
         }
 

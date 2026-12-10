@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 
 /**
  * 逐站回放核心状态机与 30fps 编排控制器（对齐 Web `trip-map/player` 与 iOS `TripPlaybackEngine`）：
- * - 低频 `isActiveFlow` 供外层 `MainShell` 切 Tab 与隐藏顶/底悬浮栏；
- * - 高频 `uiStateFlow` 与 `overlayFlow` 分别下沉至 `TripPlaybackOverlay` 与双地图引擎消费；
+ * - 低频 `isActive` / `uiState` 仅在切页、切图、分钟级时钟变更或用户操作时更新；
+ * - 高频 `slideProgress` 与 `mapOverlay` 分别下沉至进度条绘制层与双地图引擎消费，避免 30fps 整树重组；
  * - 通过注入 `nowMillis`、`PlaybackSettingsStore` 与 `MediaPreloader` 实现确定性本地 JVM 单测。
  */
 class TripPlaybackController(
@@ -46,6 +46,9 @@ class TripPlaybackController(
 
     private val _uiState = MutableStateFlow<TripPlaybackUiState?>(null)
     val uiState: StateFlow<TripPlaybackUiState?> = _uiState.asStateFlow()
+
+    private val _slideProgress = MutableStateFlow(0f)
+    val slideProgress: StateFlow<Float> = _slideProgress.asStateFlow()
 
     private val _mapOverlay = MutableStateFlow<PlaybackMapOverlay?>(null)
     val mapOverlay: StateFlow<PlaybackMapOverlay?> = _mapOverlay.asStateFlow()
@@ -153,6 +156,7 @@ class TripPlaybackController(
         preloadedPaths.clear()
         _isActive.value = false
         _uiState.value = null
+        _slideProgress.value = 0f
         _mapOverlay.value = null
     }
 
@@ -297,6 +301,7 @@ class TripPlaybackController(
             val share = index.toDouble() / stop.images.size.coerceAtLeast(1).toDouble()
             slideElapsed = arrivalDelay + contentDur * share
         }
+        _slideProgress.value = computeSlideProgress()
         emitUiState()
     }
 
@@ -394,6 +399,7 @@ class TripPlaybackController(
         }
 
         preloadNextStopMedia(currentPlan)
+        _slideProgress.value = computeSlideProgress()
         emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
 
         if (isPlaying && slideDuration != null) {
@@ -467,6 +473,7 @@ class TripPlaybackController(
         if (slide == null || duration == null) {
             isPlaying = false
             stopTickLoop()
+            _slideProgress.value = 1f
             emitUiState()
             return
         }
@@ -477,6 +484,7 @@ class TripPlaybackController(
         var shouldUpdateOverlay = false
         var shouldFollowCamera = false
         var forceCameraRefresh = false
+        var photoChanged = false
 
         if (slide is PlaybackSlide.Stop) {
             val stopIdx = slide.stopIndex
@@ -507,6 +515,7 @@ class TripPlaybackController(
                 val nextPhotoIdx = floor(share * stop.images.size).toInt().coerceAtMost(stop.images.lastIndex)
                 if (nextPhotoIdx != photoIndex) {
                     photoIndex = nextPhotoIdx
+                    photoChanged = true
                 }
             }
         }
@@ -517,10 +526,13 @@ class TripPlaybackController(
             } else {
                 isPlaying = false
                 stopTickLoop()
+                _slideProgress.value = 1f
                 emitUiState()
             }
             return
         }
+
+        _slideProgress.value = computeSlideProgress()
 
         if (shouldUpdateOverlay) {
             val throttleOk = forceCameraRefresh || (now - lastCameraFollowEmitMs) >= CAMERA_FOLLOW_THROTTLE_MS
@@ -530,10 +542,24 @@ class TripPlaybackController(
             } else {
                 null
             }
-            emitOverlayAndUi(cameraTransition = cameraTransition)
-        } else {
+            val overlay = synthesizeMapOverlay(plan = currentPlan, cameraTransition = cameraTransition)
+            _mapOverlay.value = overlay
+            val nextClock = computeCurrentClock(currentPlan)
+            val prevUi = _uiState.value
+            if (prevUi == null || photoChanged || prevUi.activeMode != overlay.activeMode ||
+                prevUi.currentClock != nextClock
+            ) {
+                emitUiState(activeModeOverride = overlay.activeMode, clockOverride = nextClock)
+            }
+        } else if (photoChanged) {
             emitUiState()
         }
+    }
+
+    private fun computeSlideProgress(): Float {
+        val duration = slideDuration ?: return 1f
+        if (duration <= 0.0) return 1f
+        return (slideElapsed / duration).coerceIn(0.0, 1.0).toFloat()
     }
 
     private fun emitOverlayAndUi(cameraTransition: PlaybackCameraTransition?) {
@@ -541,6 +567,7 @@ class TripPlaybackController(
         if (currentPlan == null) {
             _mapOverlay.value = null
             _uiState.value = null
+            _slideProgress.value = 0f
             return
         }
         val overlay = synthesizeMapOverlay(plan = currentPlan, cameraTransition = cameraTransition)
@@ -548,7 +575,7 @@ class TripPlaybackController(
         emitUiState(activeModeOverride = overlay.activeMode)
     }
 
-    private fun emitUiState(activeModeOverride: RouteMode? = null) {
+    private fun emitUiState(activeModeOverride: RouteMode? = null, clockOverride: PlaybackClock? = null) {
         val currentPlan = plan
         if (currentPlan == null) {
             _uiState.value = null
@@ -565,8 +592,6 @@ class TripPlaybackController(
             covers = currentPlan.covers,
             summaryStats = currentPlan.summaryStats,
             slideIndex = slideIndex,
-            slideElapsed = slideElapsed,
-            slideDuration = slideDuration,
             photoIndex = photoIndex,
             isPlaying = isPlaying,
             isPresentingStage = isPresentingStage,
@@ -574,7 +599,7 @@ class TripPlaybackController(
             speed = speed,
             isFlyover = isFlyover,
             activeMode = mode,
-            currentClock = computeCurrentClock(currentPlan),
+            currentClock = clockOverride ?: computeCurrentClock(currentPlan),
         )
     }
 

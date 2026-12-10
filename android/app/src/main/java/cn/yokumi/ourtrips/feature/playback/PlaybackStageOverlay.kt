@@ -97,6 +97,7 @@ private const val STAGE_SWIPE_THRESHOLD_PX = 84f
 @Composable
 internal fun PlaybackStageOverlay(
     state: TripPlaybackUiState,
+    slideProgressProvider: () -> Float,
     tripAccent: Color,
     supports3DFlyover: Boolean,
     actions: PlaybackUiActions,
@@ -332,6 +333,7 @@ internal fun PlaybackStageOverlay(
 
                 PlaybackSegmentedProgressBar(
                     state = state,
+                    currentSlideProgressProvider = slideProgressProvider,
                     tripAccent = tripAccent,
                     includeDayOpeners = false,
                     barHeight = 3.dp,

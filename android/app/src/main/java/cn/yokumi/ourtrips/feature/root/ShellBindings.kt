@@ -67,12 +67,13 @@ internal data class ShellContentActions(
 
 /**
  * 逐站回放外壳绑定包：低频 [isActive] 供 `MainShell` 隐藏悬浮壳与切回地图首页，
- * 高频 [overlayFlow] / [uiStateFlow] 下沉至地图与回放覆盖层内部收集，避免 30fps 重组扩散。
+ * [uiStateFlow] 下沉至回放覆盖层，高频 [overlayFlow] / [slideProgressFlow] 分别下沉至地图与进度条绘制层，避免 30fps 重组扩散。
  */
 internal data class ShellPlaybackBindings(
     val isActive: Boolean = false,
     val overlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
     val uiStateFlow: StateFlow<TripPlaybackUiState?> = EmptyPlaybackUiStateFlow,
+    val slideProgressFlow: StateFlow<Float> = EmptyPlaybackSlideProgressFlow,
     val actions: PlaybackUiActions = PlaybackUiActions(),
     val onPauseForLightbox: () -> Unit = {},
 )
@@ -80,3 +81,4 @@ internal data class ShellPlaybackBindings(
 private val EmptyMomentDraftFlow: StateFlow<MomentDraftUiState?> = MutableStateFlow(null)
 private val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
 private val EmptyPlaybackUiStateFlow: StateFlow<TripPlaybackUiState?> = MutableStateFlow(null)
+private val EmptyPlaybackSlideProgressFlow: StateFlow<Float> = MutableStateFlow(0f)
