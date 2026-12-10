@@ -34,6 +34,7 @@ internal fun TripPlaybackOverlay(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onOpenCalendarDate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onBottomInsetMeasured: (Float) -> Unit = {},
 ) {
     val state by uiStateFlow.collectAsStateWithLifecycle()
     val current = state ?: return
@@ -48,6 +49,7 @@ internal fun TripPlaybackOverlay(
         onOpenCalendarDate = onOpenCalendarDate,
         modifier = modifier,
         slideProgressProvider = slideProgressProvider,
+        onBottomInsetMeasured = onBottomInsetMeasured,
     )
 }
 
@@ -68,6 +70,7 @@ internal fun TripPlaybackOverlayContent(
     onOpenCalendarDate: (String) -> Unit,
     modifier: Modifier = Modifier,
     slideProgressProvider: () -> Float = { 0f },
+    onBottomInsetMeasured: (Float) -> Unit = {},
 ) {
     val view = LocalView.current
     DisposableEffect(view, state.isPresentingStage) {
@@ -109,6 +112,7 @@ internal fun TripPlaybackOverlayContent(
                     supports3DFlyover = supports3DFlyover,
                     actions = actions,
                     onOpenLightbox = onOpenLightbox,
+                    onBottomInsetMeasured = onBottomInsetMeasured,
                 )
             } else {
                 PlaybackStandardOverlay(
@@ -119,6 +123,7 @@ internal fun TripPlaybackOverlayContent(
                     actions = actions,
                     onOpenLightbox = onOpenLightbox,
                     onOpenCalendarDate = onOpenCalendarDate,
+                    onBottomInsetMeasured = onBottomInsetMeasured,
                 )
             }
         }

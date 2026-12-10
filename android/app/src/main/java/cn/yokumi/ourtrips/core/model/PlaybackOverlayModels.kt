@@ -39,6 +39,9 @@ data class PlaybackCameraEvent(
     val transition: PlaybackCameraTransition,
 )
 
+/** 回放底部卡片首帧测量完成前的保守默认留白高度（dp）。 */
+const val DEFAULT_PLAYBACK_BOTTOM_INSET_DP = 240f
+
 /**
  * 供 `MapboxTravelMap` 与 `VectorFootprintMap` 共同消费的不可变回放地图叠层快照。
  * 放在 `core/model` 作为共享契约，避免 `feature/playback` 与 `feature/map` 横向依赖。
@@ -52,5 +55,4 @@ data class PlaybackMapOverlay(
     val stopDots: List<PlaybackStopDot>,
     val activeStopLabel: PlaybackStopLabel?,
     val cameraEvent: PlaybackCameraEvent,
-    val bottomInsetHintDp: Float,
 )

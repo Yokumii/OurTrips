@@ -75,6 +75,7 @@ import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.model.DEFAULT_PLAYBACK_BOTTOM_INSET_DP
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -88,6 +89,7 @@ import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripDetailScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private val FLOATING_TOP_BAR_CLEARANCE = 56.dp
 private val FLOATING_BOTTOM_DOCK_HEIGHT = 58.dp
@@ -173,6 +175,7 @@ internal fun MainShell(
     // 快照不变时复用同一份查找表，供各 Tab 读取。
     val indexes = space.snapshot?.let { snapshot -> remember(snapshot) { SnapshotIndexes(snapshot) } }
     var calendarFocusRequest by remember { mutableStateOf<CalendarFocusRequest?>(null) }
+    val playbackBottomInsetDpFlow = remember { MutableStateFlow(DEFAULT_PLAYBACK_BOTTOM_INSET_DP) }
 
     val systemDark = isSystemInDarkTheme()
     val hasMapboxToken = space.snapshot?.effectiveMapboxToken?.trim()?.isNotEmpty() == true
@@ -194,6 +197,8 @@ internal fun MainShell(
         if (playback.isActive) {
             navController.navigateToTab(MapTabRoute)
             navController.popBackStack(MapHomeRoute, inclusive = false)
+        } else {
+            playbackBottomInsetDpFlow.value = DEFAULT_PLAYBACK_BOTTOM_INSET_DP
         }
     }
 
@@ -243,6 +248,7 @@ internal fun MainShell(
                     onEditMoment = actions.onEditMoment,
                     onDeleteMoment = actions.onDeleteMoment,
                     playbackOverlayFlow = playback.overlayFlow,
+                    playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
                     onStartPlayback = actions.onStartPlayback,
                 )
             }
@@ -439,6 +445,11 @@ internal fun MainShell(
                 onOpenCalendarDate = { dateKey ->
                     playback.actions.onClose()
                     openCalendarDate(dateKey)
+                },
+                onBottomInsetMeasured = { heightDp ->
+                    if (heightDp > 0f) {
+                        playbackBottomInsetDpFlow.value = heightDp
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
             )

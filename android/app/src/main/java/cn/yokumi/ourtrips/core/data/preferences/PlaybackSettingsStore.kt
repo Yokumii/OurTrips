@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** 逐站回放偏好的持久化接口（JVM 单测使用内存替身）。 */
@@ -36,31 +37,40 @@ class DataStorePlaybackSettingsStore @Inject constructor(
     private val _settings = MutableStateFlow(PlaybackSettings.Default)
     override val settings: StateFlow<PlaybackSettings> = _settings.asStateFlow()
 
-    private val loaded = MutableStateFlow(false)
+    private val loadMutex = Mutex()
+
+    @Volatile
+    private var isLoaded = false
     private val speedKey = doublePreferencesKey("ourtrips.playback.speed.v1")
     private val flyoverKey = booleanPreferencesKey("ourtrips.playback.flyover.v1")
 
     override suspend fun ensureLoaded() {
-        if (loaded.value) return
-        val prefs = withContext(io) { dataStore.data.first() }
-        _settings.value = PlaybackSettings(
-            speed = PlaybackSettings.normalizeSpeed(prefs[speedKey]),
-            isFlyover = prefs[flyoverKey] ?: false,
-        )
-        loaded.value = true
+        if (isLoaded) return
+        loadMutex.withLock {
+            if (isLoaded) return
+            val prefs = withContext(io) { dataStore.data.first() }
+            _settings.value = decodeSettings(prefs)
+            isLoaded = true
+        }
     }
 
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
-        ensureLoaded()
-        val updated = _settings.updateAndGet { current ->
-            val next = transform(current)
-            next.copy(speed = PlaybackSettings.normalizeSpeed(next.speed))
-        }
-        withContext(io) {
-            dataStore.edit { prefs ->
-                prefs[speedKey] = updated.speed
-                prefs[flyoverKey] = updated.isFlyover
+        loadMutex.withLock {
+            val edited = withContext(io) {
+                dataStore.edit { prefs ->
+                    val current = decodeSettings(prefs)
+                    val next = transform(current)
+                    prefs[speedKey] = PlaybackSettings.normalizeSpeed(next.speed)
+                    prefs[flyoverKey] = next.isFlyover
+                }
             }
+            _settings.value = decodeSettings(edited)
+            isLoaded = true
         }
     }
+
+    private fun decodeSettings(prefs: Preferences): PlaybackSettings = PlaybackSettings(
+        speed = PlaybackSettings.normalizeSpeed(prefs[speedKey]),
+        isFlyover = prefs[flyoverKey] ?: false,
+    )
 }

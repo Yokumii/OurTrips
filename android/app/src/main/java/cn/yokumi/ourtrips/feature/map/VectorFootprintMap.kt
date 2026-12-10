@@ -57,11 +57,13 @@ import cn.yokumi.ourtrips.core.model.PlaybackStopDotState
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.ui.tripColor
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -111,6 +113,7 @@ internal fun VectorFootprintMap(
     isPickingCoordinate: Boolean = false,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
     playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
+    playbackBottomInsetDpFlow: StateFlow<Float> = DefaultPlaybackBottomInsetFlow,
 ) {
     val isPlaybackActiveFlow = remember(playbackOverlayFlow) {
         playbackOverlayFlow.map { it != null }.distinctUntilChanged()
@@ -152,24 +155,40 @@ internal fun VectorFootprintMap(
         lastOffset = Offset(transform.offsetX, transform.offsetY)
     }
 
-    // 统一响应回放相机事件：直接消费高频流并按 revision 去重，避免触发 VectorFootprintMap 重组；
+    // 统一响应回放相机事件与实测底部留白：直接消费高频流并按 revision/留白阈值去重，避免触发 VectorFootprintMap 重组；
     // collectLatest 保证新相机事件自动取消前一个过渡动画，消除并发写 transform 的竞态。
-    LaunchedEffect(playbackOverlayFlow, canvasSize) {
+    LaunchedEffect(playbackOverlayFlow, playbackBottomInsetDpFlow, canvasSize) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        playbackOverlayFlow
-            .distinctUntilChanged { old, new -> old?.cameraEvent?.revision == new?.cameraEvent?.revision }
-            .collectLatest { overlay ->
-                if (overlay == null) return@collectLatest
-                val animationSpec = when (overlay.cameraEvent.transition) {
-                    PlaybackCameraTransition.SLIDE_CHANGE -> {
-                        playbackCameraReleased = false
-                        tween<Float>(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing)
-                    }
+        var lastAppliedRevision: Int? = null
+        combine(playbackOverlayFlow, playbackBottomInsetDpFlow) { overlay, insetDp ->
+            overlay to insetDp
+        }
+            .distinctUntilChanged { (oldOverlay, oldInset), (newOverlay, newInset) ->
+                oldOverlay?.cameraEvent?.revision == newOverlay?.cameraEvent?.revision &&
+                    abs(oldInset - newInset) < 2f
+            }
+            .collectLatest { (overlay, insetDp) ->
+                if (overlay == null) {
+                    lastAppliedRevision = null
+                    return@collectLatest
+                }
+                val revisionChanged = overlay.cameraEvent.revision != lastAppliedRevision
+                lastAppliedRevision = overlay.cameraEvent.revision
+                val animationSpec = if (revisionChanged) {
+                    when (overlay.cameraEvent.transition) {
+                        PlaybackCameraTransition.SLIDE_CHANGE -> {
+                            playbackCameraReleased = false
+                            tween<Float>(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing)
+                        }
 
-                    PlaybackCameraTransition.FOLLOW_TICK -> {
-                        if (playbackCameraReleased) return@collectLatest
-                        tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
+                        PlaybackCameraTransition.FOLLOW_TICK -> {
+                            if (playbackCameraReleased) return@collectLatest
+                            tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
+                        }
                     }
+                } else {
+                    if (playbackCameraReleased) return@collectLatest
+                    tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
                 }
                 val start = transform
                 val target = MapProjection.playbackTransform(
@@ -179,7 +198,7 @@ internal fun VectorFootprintMap(
                     height = canvasSize.height.toFloat(),
                     currentScale = start.scale,
                     topPadPx = with(density) { PLAYBACK_TOP_PAD.toPx() },
-                    bottomPadPx = with(density) { overlay.bottomInsetHintDp.dp.toPx() },
+                    bottomPadPx = with(density) { insetDp.dp.toPx() },
                     viewportPadding = viewportPadding,
                 )
                 animate(

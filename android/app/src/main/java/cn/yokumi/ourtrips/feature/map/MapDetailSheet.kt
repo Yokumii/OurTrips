@@ -302,12 +302,9 @@ internal fun MapTripDetailSheetContent(
     currentUserId: String = "",
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
-    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
 ) {
     val trip = detail.trip
-    val stopIndexByMomentId = remember(detail.moments) {
-        detail.moments.mapIndexed { idx, moment -> moment.id to idx }.toMap()
-    }
     LazyColumn(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -361,7 +358,7 @@ internal fun MapTripDetailSheetContent(
                             .padding(top = 4.dp),
                     ) {
                         EditorialPrimaryButton(
-                            onClick = { onStartPlayback(trip.id, 0, null) },
+                            onClick = { onStartPlayback(trip.id, null) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("map.tripDetail.playback"),
@@ -519,7 +516,6 @@ internal fun MapTripDetailSheetContent(
         } else {
             items(items = detail.moments, key = { "trip-moment-${it.id}" }) { moment ->
                 val canModify = isAdmin || (currentUserId.isNotEmpty() && moment.authorId == currentUserId)
-                val stopIdx = stopIndexByMomentId[moment.id] ?: 0
                 MapSheetMomentCard(
                     moment = moment,
                     place = moment.placeId?.let { indexes.placesById[it] },
@@ -531,7 +527,7 @@ internal fun MapTripDetailSheetContent(
                     canModify = canModify,
                     onEdit = onEditMoment?.let { edit -> { edit(moment) } },
                     onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
-                    onPlayFromHere = onStartPlayback?.let { start -> { start(trip.id, stopIdx, moment.id) } },
+                    onPlayFromHere = onStartPlayback?.let { start -> { start(trip.id, moment.id) } },
                 )
             }
         }

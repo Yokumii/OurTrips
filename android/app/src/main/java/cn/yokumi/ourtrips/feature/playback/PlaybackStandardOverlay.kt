@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,14 +89,15 @@ internal fun PlaybackStandardOverlay(
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onOpenCalendarDate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onBottomInsetMeasured: (Float) -> Unit = {},
 ) {
+    val density = LocalDensity.current
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp),
     ) {
         StandardTopBar(
             state = state,
@@ -105,30 +108,43 @@ internal fun PlaybackStandardOverlay(
 
         Spacer(Modifier.weight(1f))
 
-        AnimatedContent(
-            targetState = state.isCardCollapsed,
-            transitionSpec = {
-                (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { it / 2 } + fadeOut())
-            },
-            label = "playbackCardCollapse",
-        ) { collapsed ->
-            if (collapsed) {
-                CollapsedMiniBar(
-                    state = state,
-                    slideProgressProvider = slideProgressProvider,
-                    tripAccent = tripAccent,
-                    actions = actions,
-                )
-            } else {
-                EditorialPlaybackCard(
-                    state = state,
-                    slideProgressProvider = slideProgressProvider,
-                    tripAccent = tripAccent,
-                    supports3DFlyover = supports3DFlyover,
-                    actions = actions,
-                    onOpenLightbox = onOpenLightbox,
-                    onOpenCalendarDate = onOpenCalendarDate,
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (size.height > 0) {
+                        onBottomInsetMeasured(with(density) { size.height.toDp().value })
+                    }
+                }
+                .navigationBarsPadding()
+                .padding(bottom = 8.dp),
+        ) {
+            AnimatedContent(
+                targetState = state.isCardCollapsed,
+                transitionSpec = {
+                    (slideInVertically { it / 2 } + fadeIn()) togetherWith
+                        (slideOutVertically { it / 2 } + fadeOut())
+                },
+                label = "playbackCardCollapse",
+            ) { collapsed ->
+                if (collapsed) {
+                    CollapsedMiniBar(
+                        state = state,
+                        slideProgressProvider = slideProgressProvider,
+                        tripAccent = tripAccent,
+                        actions = actions,
+                    )
+                } else {
+                    EditorialPlaybackCard(
+                        state = state,
+                        slideProgressProvider = slideProgressProvider,
+                        tripAccent = tripAccent,
+                        supports3DFlyover = supports3DFlyover,
+                        actions = actions,
+                        onOpenLightbox = onOpenLightbox,
+                        onOpenCalendarDate = onOpenCalendarDate,
+                    )
+                }
             }
         }
     }

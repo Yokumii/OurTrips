@@ -45,15 +45,14 @@ class TripPlaybackViewModel @Inject constructor(
         }
     }
 
-    /** 按 [tripId] 启动逐站回放，支持指定起始站点索引或特定时刻 ID。 */
-    fun start(tripId: String, startIndex: Int = 0, startMomentId: String? = null): Boolean {
+    /** 按 [tripId] 启动逐站回放，支持指定特定时刻 ID 或起始站点索引。 */
+    fun start(tripId: String, startMomentId: String? = null, startIndex: Int = 0): Boolean {
         val snapshot = activeSpaceStore.state.value.snapshot ?: return false
-        val indexes = SnapshotIndexes(snapshot)
-        val trip = indexes.tripsById[tripId] ?: return false
+        val trip = snapshot.trips.firstOrNull { it.id == tripId } ?: return false
         return controller.load(
             trip = trip,
             snapshot = snapshot,
-            availableYears = indexes.availableYears,
+            availableYears = SnapshotIndexes.availableYears(snapshot),
             startIndex = startIndex,
             startMomentId = startMomentId,
         )

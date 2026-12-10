@@ -117,11 +117,17 @@ class FakeMapSettingsStore(initial: MapSettings = MapSettings.Default) : MapSett
 }
 
 /** 内存里的回放偏好设置替身。 */
-class FakePlaybackSettingsStore(initial: PlaybackSettings = PlaybackSettings.Default) : PlaybackSettingsStore {
+class FakePlaybackSettingsStore(
+    initial: PlaybackSettings = PlaybackSettings.Default,
+    private val onEnsureLoaded: (suspend () -> PlaybackSettings?)? = null,
+) : PlaybackSettingsStore {
     private val _settings = MutableStateFlow(initial)
     override val settings: StateFlow<PlaybackSettings> = _settings.asStateFlow()
 
-    override suspend fun ensureLoaded() = Unit
+    override suspend fun ensureLoaded() {
+        val loaded = onEnsureLoaded?.invoke() ?: return
+        _settings.value = loaded.copy(speed = PlaybackSettings.normalizeSpeed(loaded.speed))
+    }
 
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
         _settings.update { current ->

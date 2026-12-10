@@ -90,8 +90,19 @@ class TripPlaybackController(
     init {
         scope.launch {
             settingsStore.ensureLoaded()
-            if (!hasLocalSettingsOverride) {
-                applyPersistedSettings(settingsStore.settings.value)
+            settingsStore.settings.collect { persisted ->
+                if (hasLocalSettingsOverride) return@collect
+                val speedChanged = speed != persisted.speed
+                val flyoverChanged = isFlyover != persisted.isFlyover
+                if (!speedChanged && !flyoverChanged) return@collect
+                applyPersistedSettings(persisted)
+                if (plan != null) {
+                    if (flyoverChanged) {
+                        emitOverlayAndUi(cameraTransition = PlaybackCameraTransition.SLIDE_CHANGE)
+                    } else {
+                        emitUiState()
+                    }
+                }
             }
         }
     }
@@ -105,7 +116,9 @@ class TripPlaybackController(
         startMomentId: String? = null,
     ): Boolean {
         stop()
-        applyPersistedSettings(settingsStore.settings.value)
+        if (!hasLocalSettingsOverride) {
+            applyPersistedSettings(settingsStore.settings.value)
+        }
 
         val builtPlan = PlaybackPlanBuilder.buildPlan(
             trip = trip,
@@ -705,7 +718,6 @@ class TripPlaybackController(
             previousEvent
         }
 
-        val bottomInsetDp = computeBottomInsetHintDp(plan = plan, slide = currentSlide)
         val showTip = when (currentSlide) {
             PlaybackSlide.Intro, PlaybackSlide.Summary -> null
             else -> tipCoord
@@ -720,7 +732,6 @@ class TripPlaybackController(
             stopDots = dots,
             activeStopLabel = activeStopLabel,
             cameraEvent = cameraEvent,
-            bottomInsetHintDp = bottomInsetDp,
         )
     }
 
@@ -765,23 +776,6 @@ class TripPlaybackController(
         }
         plan.stops.getOrNull(stopIdx)?.coordinate?.let { return listOf(it) }
         return plan.plannedRoutePoints
-    }
-
-    private fun computeBottomInsetHintDp(plan: PlaybackPlan, slide: PlaybackSlide?): Float = when {
-        isPresentingStage -> when (slide) {
-            PlaybackSlide.Intro, PlaybackSlide.Summary -> 80f
-            else -> 430f
-        }
-
-        isCardCollapsed -> 110f
-
-        slide is PlaybackSlide.Stop && plan.stops.getOrNull(slide.stopIndex)?.images?.isNotEmpty() == true -> 365f
-
-        slide is PlaybackSlide.Summary -> 330f
-
-        slide is PlaybackSlide.Intro -> 285f
-
-        else -> 235f
     }
 
     private fun computeCurrentClock(plan: PlaybackPlan): PlaybackClock? {

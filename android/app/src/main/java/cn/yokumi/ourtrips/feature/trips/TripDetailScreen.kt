@@ -77,7 +77,7 @@ internal fun TripDetailScreen(
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
     onEditTrip: ((TripDTO) -> Unit)? = null,
-    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
 ) {
     val trip = indexes?.tripsById?.get(tripId)
     val isAdmin = space.snapshot?.space?.isAdmin == true
@@ -262,7 +262,7 @@ private fun TripDetailContent(
     onDeleteBill: ((String) -> Unit)?,
     onEditMoment: ((MomentDTO) -> Unit)?,
     onDeleteMoment: ((String) -> Unit)?,
-    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)?,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isOrganization = space.snapshot?.space?.type == SpaceType.ORGANIZATION
@@ -270,9 +270,6 @@ private fun TripDetailContent(
     val snapshotBills = space.snapshot?.bills.orEmpty()
     val timeline = remember(trip, indexes, snapshotBills) {
         TripTimeline.build(trip = trip, momentsById = indexes.momentsById, allBills = snapshotBills)
-    }
-    val stopIndexByMomentId = remember(timeline.moments) {
-        timeline.moments.mapIndexed { idx, moment -> moment.id to idx }.toMap()
     }
 
     LazyColumn(
@@ -332,7 +329,7 @@ private fun TripDetailContent(
         if (timeline.moments.isNotEmpty() && onStartPlayback != null) {
             item(key = "playback-action") {
                 EditorialPrimaryButton(
-                    onClick = { onStartPlayback(trip.id, 0, null) },
+                    onClick = { onStartPlayback(trip.id, null) },
                     height = 42.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -385,7 +382,6 @@ private fun TripDetailContent(
                                 is TimelineItem.Moment -> {
                                     val canModify = isAdmin ||
                                         (currentUserId.isNotEmpty() && item.moment.authorId == currentUserId)
-                                    val stopIdx = stopIndexByMomentId[item.moment.id] ?: 0
                                     MomentBubble(
                                         moment = item.moment,
                                         place = item.moment.placeId?.let { indexes.placesById[it] },
@@ -395,7 +391,7 @@ private fun TripDetailContent(
                                         onEdit = onEditMoment?.let { edit -> { edit(item.moment) } },
                                         onDelete = onDeleteMoment?.let { delete -> { delete(item.moment.id) } },
                                         onPlayFromHere = onStartPlayback?.let { start ->
-                                            { start(trip.id, stopIdx, item.moment.id) }
+                                            { start(trip.id, item.moment.id) }
                                         },
                                     )
                                 }

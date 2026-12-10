@@ -77,6 +77,7 @@ import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.media.ShareImageHelper
+import cn.yokumi.ourtrips.core.model.DEFAULT_PLAYBACK_BOTTOM_INSET_DP
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
@@ -96,6 +97,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
+internal val DefaultPlaybackBottomInsetFlow: StateFlow<Float> = MutableStateFlow(DEFAULT_PLAYBACK_BOTTOM_INSET_DP)
 
 private val MAP_OVERLAY_PADDING = 14.dp
 private val MAP_FLOATING_BUTTON_SIZE = 40.dp
@@ -130,7 +132,8 @@ internal fun MapTabScreen(
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
     playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
-    onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
+    playbackBottomInsetDpFlow: StateFlow<Float> = DefaultPlaybackBottomInsetFlow,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
@@ -301,6 +304,7 @@ internal fun MapTabScreen(
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
                 playbackOverlayFlow = playbackOverlayFlow,
+                playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
                 screenshotRequestRevision = screenshotRequestRevision,
                 onScreenshotCaptured = { bitmap -> shareCapturedMap(rawBitmap = bitmap, isMapbox = true) },
             )
@@ -331,6 +335,7 @@ internal fun MapTabScreen(
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
                 playbackOverlayFlow = playbackOverlayFlow,
+                playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
                 modifier = Modifier.drawWithContent {
                     vectorGraphicsLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(vectorGraphicsLayer)
@@ -594,9 +599,9 @@ internal fun MapTabScreen(
                         onEditMoment = onEditMoment,
                         onDeleteMoment = onDeleteMoment,
                         onStartPlayback = onStartPlayback?.let { start ->
-                            { tripId, startIndex, startMomentId ->
+                            { tripId, startMomentId ->
                                 selectedTripId = null
-                                start(tripId, startIndex, startMomentId)
+                                start(tripId, startMomentId)
                             }
                         },
                     )

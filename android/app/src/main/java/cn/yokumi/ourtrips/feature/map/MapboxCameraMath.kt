@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.feature.map
 
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
+import cn.yokumi.ourtrips.core.model.DEFAULT_PLAYBACK_BOTTOM_INSET_DP
 import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import kotlin.math.PI
@@ -99,63 +100,61 @@ internal object MapboxCameraMath {
         overlay: PlaybackMapOverlay,
         widthDp: Double,
         heightDp: Double,
+        bottomInsetDp: Double = DEFAULT_PLAYBACK_BOTTOM_INSET_DP.toDouble(),
         pitchForZoom: (Double) -> Double = { 0.0 },
-    ): MapboxCameraSpec {
-        val bottomInsetDp = overlay.bottomInsetHintDp.toDouble()
-        return when (val command = overlay.cameraEvent.command) {
-            is PlaybackCameraCommand.Overview -> fittedCamera(
-                coords = command.points,
-                widthDp = widthDp,
-                heightDp = heightDp,
-                bottomInsetDp = bottomInsetDp,
-                maxZoom = INITIAL_FIT_MAX_ZOOM,
-                pitchForZoom = pitchForZoom,
-            )
+    ): MapboxCameraSpec = when (val command = overlay.cameraEvent.command) {
+        is PlaybackCameraCommand.Overview -> fittedCamera(
+            coords = command.points,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            bottomInsetDp = bottomInsetDp,
+            maxZoom = INITIAL_FIT_MAX_ZOOM,
+            pitchForZoom = pitchForZoom,
+        )
 
-            is PlaybackCameraCommand.Follow -> {
-                val tipCoord = command.tip
-                val stretchCoords = command.stretch
-                val isSpread = GeoMath.isSpreadFromTip(tipCoord, stretchCoords)
+        is PlaybackCameraCommand.Follow -> {
+            val tipCoord = command.tip
+            val stretchCoords = command.stretch
+            val isSpread = GeoMath.isSpreadFromTip(tipCoord, stretchCoords)
 
-                val baseZoom = if (isSpread) {
-                    val mirrored = GeoMath.mirrorCoordinatesAroundTip(tipCoord, stretchCoords)
-                    val rawZoom = computeBoundsZoom(
-                        coords = mirrored,
-                        widthDp = widthDp,
-                        heightDp = heightDp,
-                        topInsetDp = PLAYBACK_TOP_INSET_DP,
-                        bottomInsetDp = bottomInsetDp,
-                        sideInsetDp = PLAYBACK_SIDE_INSET_DP,
-                        minAvailableHeightDp = MIN_PLAYBACK_AVAILABLE_HEIGHT_DP,
-                        maxZoom = PLAYBACK_FOLLOW_MAX_ZOOM,
-                    ).zoom
-                    if (command.flyover) {
-                        max(rawZoom, min(rawZoom + 0.5, PLAYBACK_FLYOVER_BOOST_CAP_ZOOM))
-                    } else {
-                        rawZoom
-                    }
+            val baseZoom = if (isSpread) {
+                val mirrored = GeoMath.mirrorCoordinatesAroundTip(tipCoord, stretchCoords)
+                val rawZoom = computeBoundsZoom(
+                    coords = mirrored,
+                    widthDp = widthDp,
+                    heightDp = heightDp,
+                    topInsetDp = PLAYBACK_TOP_INSET_DP,
+                    bottomInsetDp = bottomInsetDp,
+                    sideInsetDp = PLAYBACK_SIDE_INSET_DP,
+                    minAvailableHeightDp = MIN_PLAYBACK_AVAILABLE_HEIGHT_DP,
+                    maxZoom = PLAYBACK_FOLLOW_MAX_ZOOM,
+                ).zoom
+                if (command.flyover) {
+                    max(rawZoom, min(rawZoom + 0.5, PLAYBACK_FLYOVER_BOOST_CAP_ZOOM))
                 } else {
-                    if (command.flyover) PLAYBACK_FLYOVER_SINGLE_ZOOM else PLAYBACK_FOLLOW_SINGLE_ZOOM
+                    rawZoom
                 }
-
-                val pitch = if (command.flyover) PLAYBACK_FLYOVER_PITCH else pitchForZoom(baseZoom)
-                val bearing = if (command.flyover) command.headingDegrees else 0.0
-
-                val tipY = GeoMath.mercatorYNormalized(tipCoord.latitude)
-                val baseShift = (bottomInsetDp - PLAYBACK_TOP_INSET_DP) / (2.0 * TILE_SIZE_DP * 2.0.pow(baseZoom))
-                val shift = baseShift * if (command.flyover) 0.85 else 1.15
-                val bearingRad = bearing * PI / 180.0
-                val shiftedY = (tipY - cos(bearingRad) * shift).coerceIn(-1.0, 1.0)
-                val shiftedLng = (tipCoord.longitude - sin(bearingRad) * shift * 180.0).coerceIn(-180.0, 180.0)
-                val centerLat = GeoMath.inverseMercatorYNormalized(shiftedY)
-
-                MapboxCameraSpec(
-                    center = LatLng(latitude = centerLat, longitude = shiftedLng),
-                    zoom = baseZoom,
-                    bearing = bearing,
-                    pitch = pitch,
-                )
+            } else {
+                if (command.flyover) PLAYBACK_FLYOVER_SINGLE_ZOOM else PLAYBACK_FOLLOW_SINGLE_ZOOM
             }
+
+            val pitch = if (command.flyover) PLAYBACK_FLYOVER_PITCH else pitchForZoom(baseZoom)
+            val bearing = if (command.flyover) command.headingDegrees else 0.0
+
+            val tipY = GeoMath.mercatorYNormalized(tipCoord.latitude)
+            val baseShift = (bottomInsetDp - PLAYBACK_TOP_INSET_DP) / (2.0 * TILE_SIZE_DP * 2.0.pow(baseZoom))
+            val shift = baseShift * if (command.flyover) 0.85 else 1.15
+            val bearingRad = bearing * PI / 180.0
+            val shiftedY = (tipY - cos(bearingRad) * shift).coerceIn(-1.0, 1.0)
+            val shiftedLng = (tipCoord.longitude - sin(bearingRad) * shift * 180.0).coerceIn(-180.0, 180.0)
+            val centerLat = GeoMath.inverseMercatorYNormalized(shiftedY)
+
+            MapboxCameraSpec(
+                center = LatLng(latitude = centerLat, longitude = shiftedLng),
+                zoom = baseZoom,
+                bearing = bearing,
+                pitch = pitch,
+            )
         }
     }
 

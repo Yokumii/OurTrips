@@ -58,7 +58,7 @@ internal data class ShellContentActions(
     val onPickCoordinate: ((LatLng) -> Unit)? = null,
     val onCancelPickCoordinate: (() -> Unit)? = null,
     val onOpenTripEditor: ((TripDTO?) -> Unit)? = null,
-    val onStartPlayback: ((tripId: String, startIndex: Int, startMomentId: String?) -> Unit)? = null,
+    val onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
     val isSyncingRoutes: Boolean = false,
     val onSyncRoutes: (() -> Unit)? = null,
     val isSeedingDemo: Boolean = false,

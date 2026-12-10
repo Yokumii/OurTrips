@@ -219,7 +219,7 @@ class TripDetailScreenTest {
     @Test
     fun playbackButtonsTriggerTripAndMomentPlaybackCallbacks() {
         val snapshot = sampleSnapshot(role = SpaceRole.OWNER)
-        val calls = mutableListOf<Triple<String, Int, String?>>()
+        val calls = mutableListOf<Pair<String, String?>>()
 
         composeRule.setContent {
             OurTripsTheme {
@@ -228,8 +228,8 @@ class TripDetailScreenTest {
                     indexes = SnapshotIndexes(snapshot),
                     tripId = "trp_1",
                     onBack = {},
-                    onStartPlayback = { tripId, startIndex, startMomentId ->
-                        calls += Triple(tripId, startIndex, startMomentId)
+                    onStartPlayback = { tripId, startMomentId ->
+                        calls += tripId to startMomentId
                     },
                 )
             }
@@ -241,8 +241,8 @@ class TripDetailScreenTest {
         composeRule.runOnIdle {
             assertEquals(
                 listOf(
-                    Triple("trp_1", 0, null),
-                    Triple("trp_1", 0, "mom_1"),
+                    "trp_1" to null,
+                    "trp_1" to "mom_1",
                 ),
                 calls,
             )

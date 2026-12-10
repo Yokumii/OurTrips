@@ -105,9 +105,11 @@ import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.viewannotation.geometry
 import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -165,6 +167,7 @@ internal fun MapboxTravelMap(
     isPickingCoordinate: Boolean = false,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
     playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
+    playbackBottomInsetDpFlow: StateFlow<Float> = DefaultPlaybackBottomInsetFlow,
     screenshotRequestRevision: Int = 0,
     onScreenshotCaptured: ((Bitmap?) -> Unit)? = null,
 ) {
@@ -313,7 +316,7 @@ internal fun MapboxTravelMap(
         val map = mapView?.mapboxMap ?: return
         val state = map.cameraState
         val targetPitch = latestSettings.targetPitch(state.zoom)
-        if (kotlin.math.abs(state.pitch - targetPitch) <= 0.5) return
+        if (abs(state.pitch - targetPitch) <= 0.5) return
         map.easeTo(
             CameraOptions.Builder().pitch(targetPitch).build(),
             MapAnimationOptions.mapAnimationOptions { duration(PITCH_EASE_DURATION_MS) },
@@ -377,34 +380,47 @@ internal fun MapboxTravelMap(
         )
     }
 
-    // 统一响应回放相机事件：直接收集高频流并按 revision 去重，避免触发 MapboxTravelMap 整树重组；
-    // 切页/模式切换强制恢复自动跟随并执行长缓动，行驶跟拍则尊重用户手动拖拽。
-    LaunchedEffect(playbackOverlayFlow, mapViewRef, mapSize) {
+    // 统一响应回放相机事件与实测底部留白：直接收集高频流并按 revision/留白阈值去重，避免触发 MapboxTravelMap 整树重组；
+    // 切页/模式切换强制恢复自动跟随并执行长缓动，行驶跟拍与卡片高度微调则尊重用户手动拖拽。
+    LaunchedEffect(playbackOverlayFlow, playbackBottomInsetDpFlow, mapViewRef, mapSize) {
         if (mapViewRef == null || mapSize.width <= 0 || mapSize.height <= 0) return@LaunchedEffect
         var lastAppliedRevision: Int? = null
-        playbackOverlayFlow.collect { overlay ->
+        var lastAppliedInsetDp: Float? = null
+        combine(playbackOverlayFlow, playbackBottomInsetDpFlow) { overlay, insetDp ->
+            overlay to insetDp
+        }.collect { (overlay, insetDp) ->
             if (overlay == null) {
                 lastAppliedRevision = null
+                lastAppliedInsetDp = null
                 return@collect
             }
             val event = overlay.cameraEvent
-            if (event.revision == lastAppliedRevision) return@collect
-            lastAppliedRevision = event.revision
-            val durationMs = when (event.transition) {
-                PlaybackCameraTransition.SLIDE_CHANGE -> {
-                    playbackCameraReleased = false
-                    PLAYBACK_SLIDE_CAMERA_DURATION_MS
-                }
+            val revisionChanged = event.revision != lastAppliedRevision
+            val insetChanged = lastAppliedInsetDp == null || abs(insetDp - lastAppliedInsetDp!!) >= 2f
+            if (!revisionChanged && !insetChanged) return@collect
+            val durationMs = if (revisionChanged) {
+                when (event.transition) {
+                    PlaybackCameraTransition.SLIDE_CHANGE -> {
+                        playbackCameraReleased = false
+                        PLAYBACK_SLIDE_CAMERA_DURATION_MS
+                    }
 
-                PlaybackCameraTransition.FOLLOW_TICK -> {
-                    if (playbackCameraReleased) return@collect
-                    PLAYBACK_FOLLOW_CAMERA_DURATION_MS
+                    PlaybackCameraTransition.FOLLOW_TICK -> {
+                        if (playbackCameraReleased) return@collect
+                        PLAYBACK_FOLLOW_CAMERA_DURATION_MS
+                    }
                 }
+            } else {
+                if (playbackCameraReleased) return@collect
+                PLAYBACK_FOLLOW_CAMERA_DURATION_MS
             }
+            lastAppliedRevision = event.revision
+            lastAppliedInsetDp = insetDp
             val spec = MapboxCameraMath.playbackCamera(
                 overlay = overlay,
                 widthDp = with(density) { mapSize.width.toDp().value.toDouble() },
                 heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
+                bottomInsetDp = insetDp.toDouble(),
                 pitchForZoom = latestSettings::targetPitch,
             )
             applyCamera(spec = spec, animated = true, durationMs = durationMs)

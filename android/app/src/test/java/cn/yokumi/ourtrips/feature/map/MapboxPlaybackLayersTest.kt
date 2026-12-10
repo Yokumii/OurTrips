@@ -45,7 +45,6 @@ class MapboxPlaybackLayersTest {
             command = PlaybackCameraCommand.Overview(planned),
             transition = PlaybackCameraTransition.SLIDE_CHANGE,
         ),
-        bottomInsetHintDp = 240f,
     )
 
     @Test

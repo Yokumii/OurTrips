@@ -13,7 +13,7 @@ import org.junit.Test
 /** Mapbox 与离线矢量图逐站回放相机编排纯数学单元测试。 */
 class PlaybackCameraMathTest {
 
-    private fun overlay(command: PlaybackCameraCommand, bottomInsetDp: Float = 320f) = PlaybackMapOverlay(
+    private fun overlay(command: PlaybackCameraCommand) = PlaybackMapOverlay(
         tripColorHex = "#3b82f6",
         plannedRoute = listOf(LatLng(30.25, 120.15), LatLng(31.24, 121.49)),
         drawnRoute = listOf(LatLng(30.25, 120.15)),
@@ -26,7 +26,6 @@ class PlaybackCameraMathTest {
             command = command,
             transition = PlaybackCameraTransition.SLIDE_CHANGE,
         ),
-        bottomInsetHintDp = bottomInsetDp,
     )
 
     @Test
@@ -39,6 +38,7 @@ class PlaybackCameraMathTest {
             ),
             widthDp = 390.0,
             heightDp = 844.0,
+            bottomInsetDp = 320.0,
             pitchForZoom = { 10.0 },
         )
         val flyover = MapboxCameraMath.playbackCamera(
@@ -47,6 +47,7 @@ class PlaybackCameraMathTest {
             ),
             widthDp = 390.0,
             heightDp = 844.0,
+            bottomInsetDp = 320.0,
             pitchForZoom = { 10.0 },
         )
 

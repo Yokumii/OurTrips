@@ -5,6 +5,7 @@ import cn.yokumi.ourtrips.core.model.PlaybackCameraCommand
 import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.testing.FakeMediaPreloader
 import cn.yokumi.ourtrips.core.testing.FakePlaybackSettingsStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -108,7 +109,7 @@ class TripPlaybackControllerTest {
 
         controller.load(snapshot.trips.first(), snapshot, listOf(2026))
         controller.setCardCollapsed(true)
-        assertEquals(110f, controller.mapOverlay.value!!.bottomInsetHintDp, 0.1f)
+        assertTrue(controller.uiState.value!!.isCardCollapsed)
 
         // 跳到 Day1 开篇页（索引 1），再进入沉浸放映应自动落到 Stop(0)（索引 2）并展开卡片
         controller.jumpToSlide(1, play = false, animateArrival = false)
@@ -119,7 +120,7 @@ class TripPlaybackControllerTest {
         assertTrue(ui.isPresentingStage)
         assertFalse(ui.isCardCollapsed)
         assertEquals(PlaybackSlide.Stop(0), ui.currentSlide)
-        assertEquals(430f, controller.mapOverlay.value!!.bottomInsetHintDp, 0.1f)
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, controller.mapOverlay.value!!.cameraEvent.transition)
         controller.stop()
     }
 
@@ -511,5 +512,62 @@ class TripPlaybackControllerTest {
         controller.stop()
         assertEquals(0f, controller.slideProgress.value, 1e-6f)
         collectJob.cancel()
+    }
+
+    @Test
+    fun `delayed persisted settings sync updates active playback state and overlay when not overridden`() = runTest {
+        val gate = CompletableDeferred<PlaybackSettings>()
+        val store = FakePlaybackSettingsStore(
+            initial = PlaybackSettings.Default,
+            onEnsureLoaded = { gate.await() },
+        )
+        val controller = createController(settingsStore = store)
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        // 在设置尚未从磁盘加载完成前启动回放并定位到站点
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026), startMomentId = "mom_1"))
+        runCurrent()
+        assertEquals(1.0, controller.uiState.value!!.speed, 1e-6)
+        assertFalse(controller.uiState.value!!.isFlyover)
+        val initialRev = controller.mapOverlay.value!!.cameraEvent.revision
+
+        // 磁盘加载完成：应自动同步倍速与 3D 飞越，并更新相机指令
+        gate.complete(PlaybackSettings(speed = 1.5, isFlyover = true))
+        runCurrent()
+
+        val syncedUi = controller.uiState.value!!
+        assertEquals(1.5, syncedUi.speed, 1e-6)
+        assertTrue(syncedUi.isFlyover)
+        val syncedEvent = controller.mapOverlay.value!!.cameraEvent
+        assertTrue(syncedEvent.revision > initialRev)
+        assertEquals(PlaybackCameraTransition.SLIDE_CHANGE, syncedEvent.transition)
+        val follow = syncedEvent.command as PlaybackCameraCommand.Follow
+        assertTrue(follow.flyover)
+        controller.stop()
+    }
+
+    @Test
+    fun `delayed persisted settings do not overwrite explicit local user override`() = runTest {
+        val gate = CompletableDeferred<PlaybackSettings>()
+        val store = FakePlaybackSettingsStore(
+            initial = PlaybackSettings.Default,
+            onEnsureLoaded = { gate.await() },
+        )
+        val controller = createController(settingsStore = store)
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026), startMomentId = "mom_1"))
+        // 用户主动切换倍速（1.0 -> 1.5）
+        controller.cycleSpeed()
+        runCurrent()
+        assertEquals(1.5, controller.uiState.value!!.speed, 1e-6)
+
+        // 磁盘旧值（2.0, flyover=true）晚到时不应覆盖用户的本地覆盖态
+        gate.complete(PlaybackSettings(speed = 2.0, isFlyover = true))
+        runCurrent()
+
+        assertEquals(1.5, controller.uiState.value!!.speed, 1e-6)
+        assertFalse(controller.uiState.value!!.isFlyover)
+        controller.stop()
     }
 }

@@ -131,15 +131,6 @@ internal fun OurTripsRoot(
                 .distinctUntilChanged()
         }.collectAsStateWithLifecycle(initialValue = false)
 
-        val isLightboxOpen = shellState.lightbox != null
-        var hadOpenLightbox by remember { mutableStateOf(false) }
-        LaunchedEffect(isLightboxOpen) {
-            if (hadOpenLightbox && !isLightboxOpen) {
-                playbackViewModel.resumeAfterLightboxIfNeeded()
-            }
-            hadOpenLightbox = isLightboxOpen
-        }
-
         val existingSpace = shellState.invitePreview.preview?.let { preview ->
             shellViewModel.existingSpaceFor(preview)
         }
@@ -194,7 +185,10 @@ internal fun OurTripsRoot(
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
             lightbox = shellState.lightbox,
-            onDismissLightbox = shellViewModel::dismissLightbox,
+            onDismissLightbox = {
+                shellViewModel.dismissLightbox()
+                playbackViewModel.resumeAfterLightboxIfNeeded()
+            },
             spaceSettings = spaceSettingsState,
             spaceSettingsActions = spaceSettingsActions,
             billEditor = billEditorState,
@@ -218,11 +212,10 @@ internal fun OurTripsRoot(
             },
             onCancelPickCoordinate = shellViewModel.moments::cancelMapCoordinatePick,
             onOpenTripEditor = shellViewModel.tripsAndBills::openTripEditor,
-            onStartPlayback = { tripId, startIndex, startMomentId ->
+            onStartPlayback = { tripId, startMomentId ->
                 mapViewModel.setYear(null)
                 playbackViewModel.start(
                     tripId = tripId,
-                    startIndex = startIndex,
                     startMomentId = startMomentId,
                 )
             },

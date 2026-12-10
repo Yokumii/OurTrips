@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -103,12 +105,27 @@ internal fun PlaybackStageOverlay(
     actions: PlaybackUiActions,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     modifier: Modifier = Modifier,
+    onBottomInsetMeasured: (Float) -> Unit = {},
 ) {
     val background = MaterialTheme.colorScheme.background
+    val density = LocalDensity.current
     val locale = currentPlatformLocale()
     var controlsVisible by remember { mutableStateOf(true) }
     var wakeSignal by remember { mutableIntStateOf(0) }
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+    var cardHeightDp by remember { mutableFloatStateOf(0f) }
+    var dockHeightDp by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(state.currentStop != null, cardHeightDp, dockHeightDp) {
+        val measured = if (state.currentStop != null) {
+            if (cardHeightDp > 0f || dockHeightDp > 0f) cardHeightDp + 20f + dockHeightDp else 0f
+        } else {
+            dockHeightDp
+        }
+        if (measured > 0f) {
+            onBottomInsetMeasured(measured)
+        }
+    }
 
     fun wakeControls() {
         controlsVisible = true
@@ -194,8 +211,7 @@ internal fun PlaybackStageOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+                .statusBarsPadding(),
         ) {
             // 顶部滚动大字时钟 + 空间品牌胶囊
             Row(
@@ -274,7 +290,11 @@ internal fun PlaybackStageOverlay(
                 },
                 contentKey = { it?.id ?: "stage-none" },
                 label = "playbackStageCard",
-                modifier = Modifier.padding(horizontal = 22.dp),
+                modifier = Modifier
+                    .onSizeChanged { size ->
+                        cardHeightDp = with(density) { size.height.toDp().value }
+                    }
+                    .padding(horizontal = 22.dp),
             ) { slide ->
                 when (slide) {
                     PlaybackSlide.Intro -> StageIntroCard(state = state)
@@ -315,6 +335,10 @@ internal fun PlaybackStageOverlay(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onSizeChanged { size ->
+                        dockHeightDp = with(density) { size.height.toDp().value }
+                    }
+                    .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 14.dp),
             ) {
                 AnimatedVisibility(
