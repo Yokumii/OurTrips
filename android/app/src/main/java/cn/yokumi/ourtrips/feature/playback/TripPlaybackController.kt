@@ -72,6 +72,10 @@ class TripPlaybackController(
     private var lastCameraFollowEmitMs: Long = Long.MIN_VALUE / 2
     private var cameraRevision: Int = 0
     private var lastCameraEvent: PlaybackCameraEvent? = null
+    private var cachedStopDotsKey: StopDotsCacheKey? = null
+    private var cachedStopDots: List<PlaybackStopDot> = emptyList()
+    private var cachedStopLabelKey: StopLabelCacheKey? = null
+    private var cachedActiveStopLabel: PlaybackStopLabel? = null
 
     // 运行时控制
     private var tickJob: Job? = null
@@ -141,6 +145,10 @@ class TripPlaybackController(
         arrivalLegFrom = null
         driveElapsed = 0.0
         lastCameraEvent = null
+        cachedStopDotsKey = null
+        cachedStopDots = emptyList()
+        cachedStopLabelKey = null
+        cachedActiveStopLabel = null
         wasPlayingBeforeLightbox = false
         preloadedPaths.clear()
         _isActive.value = false
@@ -627,51 +635,35 @@ class TripPlaybackController(
 
         val currentSlide = plan.slides.getOrNull(slideIndex)
         val activeStopIdx = (currentSlide as? PlaybackSlide.Stop)?.stopIndex
-        val dots = ArrayList<PlaybackStopDot>()
-        val seenDotIndexByPlace = HashMap<String, Int>()
-
-        for (stop in plan.stops) {
-            val coord = stop.coordinate ?: continue
-            val placeKey = stop.place?.id ?: stop.id
-            val state = when {
-                stop.stopIndex == activeStopIdx && activeLegFrom == null -> PlaybackStopDotState.CURRENT
-                stop.stopIndex <= drawnStopIndex -> PlaybackStopDotState.VISITED
-                else -> PlaybackStopDotState.UPCOMING
-            }
-            val existingIdx = seenDotIndexByPlace[placeKey]
-            if (existingIdx != null) {
-                val prev = dots[existingIdx].state
-                val merged = when {
-                    prev == PlaybackStopDotState.CURRENT || state == PlaybackStopDotState.CURRENT ->
-                        PlaybackStopDotState.CURRENT
-
-                    prev == PlaybackStopDotState.VISITED || state == PlaybackStopDotState.VISITED ->
-                        PlaybackStopDotState.VISITED
-
-                    else -> PlaybackStopDotState.UPCOMING
-                }
-                dots[existingIdx] = PlaybackStopDot(
-                    coordinate = coord,
-                    state = merged,
-                )
-            } else {
-                seenDotIndexByPlace[placeKey] = dots.size
-                dots.add(
-                    PlaybackStopDot(
-                        coordinate = coord,
-                        state = state,
-                    ),
-                )
+        val dotsKey = StopDotsCacheKey(
+            activeStopIndex = activeStopIdx,
+            drawnStopIndex = drawnStopIndex,
+            isMoving = activeLegFrom != null,
+        )
+        val dots = if (dotsKey == cachedStopDotsKey) {
+            cachedStopDots
+        } else {
+            buildStopDots(plan = plan, activeStopIdx = activeStopIdx).also {
+                cachedStopDotsKey = dotsKey
+                cachedStopDots = it
             }
         }
 
-        val activeStopLabel = currentStopOrNull()?.let { activeStop ->
-            val coord = activeStop.coordinate
-            val text = activeStop.shortPlaceName
-            if (coord != null && !text.isNullOrEmpty()) {
-                PlaybackStopLabel(coordinate = coord, text = text)
-            } else {
-                null
+        val labelKey = StopLabelCacheKey(activeStopIndex = activeStopIdx)
+        val activeStopLabel = if (labelKey == cachedStopLabelKey) {
+            cachedActiveStopLabel
+        } else {
+            currentStopOrNull()?.let { activeStop ->
+                val coord = activeStop.coordinate
+                val text = activeStop.shortPlaceName
+                if (coord != null && !text.isNullOrEmpty()) {
+                    PlaybackStopLabel(coordinate = coord, text = text)
+                } else {
+                    null
+                }
+            }.also {
+                cachedStopLabelKey = labelKey
+                cachedActiveStopLabel = it
             }
         }
 
@@ -806,6 +798,46 @@ class TripPlaybackController(
         }
     }
 
+    private fun buildStopDots(plan: PlaybackPlan, activeStopIdx: Int?): List<PlaybackStopDot> {
+        val dots = ArrayList<PlaybackStopDot>()
+        val seenDotIndexByPlace = HashMap<String, Int>()
+        for (stop in plan.stops) {
+            val coord = stop.coordinate ?: continue
+            val placeKey = stop.place?.id ?: stop.id
+            val state = when {
+                stop.stopIndex == activeStopIdx && activeLegFrom == null -> PlaybackStopDotState.CURRENT
+                stop.stopIndex <= drawnStopIndex -> PlaybackStopDotState.VISITED
+                else -> PlaybackStopDotState.UPCOMING
+            }
+            val existingIdx = seenDotIndexByPlace[placeKey]
+            if (existingIdx != null) {
+                val prev = dots[existingIdx].state
+                val merged = when {
+                    prev == PlaybackStopDotState.CURRENT || state == PlaybackStopDotState.CURRENT ->
+                        PlaybackStopDotState.CURRENT
+
+                    prev == PlaybackStopDotState.VISITED || state == PlaybackStopDotState.VISITED ->
+                        PlaybackStopDotState.VISITED
+
+                    else -> PlaybackStopDotState.UPCOMING
+                }
+                dots[existingIdx] = PlaybackStopDot(
+                    coordinate = coord,
+                    state = merged,
+                )
+            } else {
+                seenDotIndexByPlace[placeKey] = dots.size
+                dots.add(
+                    PlaybackStopDot(
+                        coordinate = coord,
+                        state = state,
+                    ),
+                )
+            }
+        }
+        return dots
+    }
+
     private fun currentStopOrNull(): PlaybackStop? {
         val currentPlan = plan ?: return null
         val slide = currentPlan.slides.getOrNull(slideIndex) as? PlaybackSlide.Stop ?: return null
@@ -827,6 +859,10 @@ class TripPlaybackController(
             }
         }
     }
+
+    private data class StopDotsCacheKey(val activeStopIndex: Int?, val drawnStopIndex: Int, val isMoving: Boolean)
+
+    private data class StopLabelCacheKey(val activeStopIndex: Int?)
 
     companion object {
         private const val TICK_INTERVAL_MS: Long = 33L

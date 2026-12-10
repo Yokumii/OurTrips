@@ -32,27 +32,147 @@ private const val PLAYBACK_STANDARD_SLOT = "middle"
 private const val PAPER_LIGHT_HEX = "#FDFDFC"
 private const val PAPER_DARK_HEX = "#1A1A18"
 
+/** 增量同步决策结果：指示本次回放帧需要清理还是局部更新哪些 Mapbox 图层。 */
+internal data class MapboxPlaybackSyncPlan(
+    val removeAll: Boolean = false,
+    val syncPlanned: Boolean = false,
+    val syncDrawn: Boolean = false,
+    val syncStops: Boolean = false,
+)
+
 /**
- * 同步 Mapbox 逐站回放专用图层（规划虚线、已行进实线、三态站点圆点）。
+ * 追踪上次同步至 Mapbox Style 的回放快照引用与样式维度，
+ * 在 30fps 行驶期间短路未变化的静态规划虚线与站点圆点图层，仅增量更新已行进实线。
+ */
+internal class MapboxPlaybackLayerTracker {
+    private var hasActiveOverlay: Boolean = false
+    private var lastStyleRevision: Int = Int.MIN_VALUE
+    private var lastIsMapDark: Boolean? = null
+    private var lastIsStandard3D: Boolean? = null
+    private var lastAccentHex: String? = null
+    private var lastPlannedRoute: List<LatLng>? = null
+    private var lastDrawnRoute: List<LatLng>? = null
+    private var lastStopDots: List<PlaybackStopDot>? = null
+
+    fun diff(
+        styleRevision: Int,
+        overlay: PlaybackMapOverlay?,
+        isMapDark: Boolean,
+        isStandard3D: Boolean,
+    ): MapboxPlaybackSyncPlan {
+        if (overlay == null) {
+            val shouldRemove = hasActiveOverlay
+            reset(styleRevision)
+            return MapboxPlaybackSyncPlan(removeAll = shouldRemove)
+        }
+
+        val accentHex = normalizeHex(overlay.tripColorHex)
+        val styleOrSlotChanged = !hasActiveOverlay ||
+            lastStyleRevision != styleRevision ||
+            lastIsStandard3D != isStandard3D
+        val accentChanged = styleOrSlotChanged || lastAccentHex != accentHex
+        val themeChanged = styleOrSlotChanged || lastIsMapDark != isMapDark
+
+        val syncPlanned = accentChanged || lastPlannedRoute !== overlay.plannedRoute
+        val syncDrawn = accentChanged || lastDrawnRoute !== overlay.drawnRoute
+        val syncStops = accentChanged || themeChanged || lastStopDots !== overlay.stopDots
+
+        hasActiveOverlay = true
+        lastStyleRevision = styleRevision
+        lastIsMapDark = isMapDark
+        lastIsStandard3D = isStandard3D
+        lastAccentHex = accentHex
+        lastPlannedRoute = overlay.plannedRoute
+        lastDrawnRoute = overlay.drawnRoute
+        lastStopDots = overlay.stopDots
+
+        return MapboxPlaybackSyncPlan(
+            removeAll = false,
+            syncPlanned = syncPlanned,
+            syncDrawn = syncDrawn,
+            syncStops = syncStops,
+        )
+    }
+
+    private fun reset(styleRevision: Int) {
+        hasActiveOverlay = false
+        lastStyleRevision = styleRevision
+        lastIsMapDark = null
+        lastIsStandard3D = null
+        lastAccentHex = null
+        lastPlannedRoute = null
+        lastDrawnRoute = null
+        lastStopDots = null
+    }
+}
+
+/**
+ * 增量同步 Mapbox 逐站回放专用图层（规划虚线、已行进实线、三态站点圆点）。
  * 当 [overlay] 为 null 时彻底移除回放图层与数据源，避免残留影响常态地图。
  */
 internal fun syncMapboxPlaybackLayers(
     style: Style,
+    styleRevision: Int,
     overlay: PlaybackMapOverlay?,
     isMapDark: Boolean,
     isStandard3D: Boolean,
+    tracker: MapboxPlaybackLayerTracker,
 ) {
-    if (overlay == null) {
-        removePlaybackLayerAndSource(style, PLAYBACK_STOPS_LAYER_ID, PLAYBACK_STOPS_SOURCE_ID)
-        removePlaybackLayerAndSource(style, PLAYBACK_DRAWN_LAYER_ID, PLAYBACK_DRAWN_SOURCE_ID)
-        removePlaybackLayerAndSource(style, PLAYBACK_PLANNED_LAYER_ID, PLAYBACK_PLANNED_SOURCE_ID)
+    val plan = tracker.diff(
+        styleRevision = styleRevision,
+        overlay = overlay,
+        isMapDark = isMapDark,
+        isStandard3D = isStandard3D,
+    )
+    if (plan.removeAll) {
+        clearMapboxPlaybackLayers(style)
         return
     }
+    if (overlay == null) return
 
     val accentHex = normalizeHex(overlay.tripColorHex)
     val paperHex = if (isMapDark) PAPER_DARK_HEX else PAPER_LIGHT_HEX
 
-    val plannedFc = buildPlaybackLineFeatureCollection(overlay.plannedRoute)
+    if (plan.syncPlanned) {
+        syncPlannedRouteLayer(
+            style = style,
+            plannedRoute = overlay.plannedRoute,
+            accentHex = accentHex,
+            isStandard3D = isStandard3D,
+        )
+    }
+    if (plan.syncDrawn) {
+        syncDrawnRouteLayer(
+            style = style,
+            drawnRoute = overlay.drawnRoute,
+            accentHex = accentHex,
+            isStandard3D = isStandard3D,
+        )
+    }
+    if (plan.syncStops) {
+        syncStopDotsLayer(
+            style = style,
+            stopDots = overlay.stopDots,
+            accentHex = accentHex,
+            paperHex = paperHex,
+            isStandard3D = isStandard3D,
+        )
+    }
+}
+
+internal fun clearMapboxPlaybackLayers(style: Style) {
+    removePlaybackLayerAndSource(style, PLAYBACK_STOPS_LAYER_ID, PLAYBACK_STOPS_SOURCE_ID)
+    removePlaybackLayerAndSource(style, PLAYBACK_DRAWN_LAYER_ID, PLAYBACK_DRAWN_SOURCE_ID)
+    removePlaybackLayerAndSource(style, PLAYBACK_PLANNED_LAYER_ID, PLAYBACK_PLANNED_SOURCE_ID)
+}
+
+internal fun syncPlannedRouteLayer(
+    style: Style,
+    plannedRoute: List<LatLng>,
+    accentHex: String,
+    isStandard3D: Boolean,
+) {
+    val plannedFc = buildPlaybackLineFeatureCollection(plannedRoute)
     upsertGeoJsonSource(style, PLAYBACK_PLANNED_SOURCE_ID, plannedFc)
     val existingPlanned = style.getLayerAs<LineLayer>(PLAYBACK_PLANNED_LAYER_ID)
     if (existingPlanned != null) {
@@ -71,8 +191,10 @@ internal fun syncMapboxPlaybackLayers(
             },
         )
     }
+}
 
-    val drawnFc = buildPlaybackLineFeatureCollection(overlay.drawnRoute)
+internal fun syncDrawnRouteLayer(style: Style, drawnRoute: List<LatLng>, accentHex: String, isStandard3D: Boolean) {
+    val drawnFc = buildPlaybackLineFeatureCollection(drawnRoute)
     upsertGeoJsonSource(style, PLAYBACK_DRAWN_SOURCE_ID, drawnFc)
     val existingDrawn = style.getLayerAs<LineLayer>(PLAYBACK_DRAWN_LAYER_ID)
     if (existingDrawn != null) {
@@ -90,8 +212,16 @@ internal fun syncMapboxPlaybackLayers(
             },
         )
     }
+}
 
-    val stopsFc = buildPlaybackStopsFeatureCollection(overlay.stopDots)
+internal fun syncStopDotsLayer(
+    style: Style,
+    stopDots: List<PlaybackStopDot>,
+    accentHex: String,
+    paperHex: String,
+    isStandard3D: Boolean,
+) {
+    val stopsFc = buildPlaybackStopsFeatureCollection(stopDots)
     upsertGeoJsonSource(style, PLAYBACK_STOPS_SOURCE_ID, stopsFc)
     val circleColorExpr = Expression.match {
         get("state")

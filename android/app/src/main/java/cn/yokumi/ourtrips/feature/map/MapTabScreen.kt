@@ -90,10 +90,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
+internal val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
 
 private val MAP_OVERLAY_PADDING = 14.dp
 private val MAP_FLOATING_BUTTON_SIZE = 40.dp
@@ -231,8 +233,10 @@ internal fun MapTabScreen(
         }
     }
 
-    val playbackOverlay by playbackOverlayFlow.collectAsStateWithLifecycle()
-    val isPlaybackActive = playbackOverlay != null
+    val isPlaybackActiveFlow = remember(playbackOverlayFlow) {
+        playbackOverlayFlow.map { it != null }.distinctUntilChanged()
+    }
+    val isPlaybackActive by isPlaybackActiveFlow.collectAsStateWithLifecycle(initialValue = false)
 
     val (locationController, launchLocationPermission) = rememberMapLocationController()
     DisposableEffect(locationController) {
@@ -296,7 +300,7 @@ internal fun MapTabScreen(
                 bottomChromeInset = bottomDockInset,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
-                playbackOverlay = playbackOverlay,
+                playbackOverlayFlow = playbackOverlayFlow,
                 screenshotRequestRevision = screenshotRequestRevision,
                 onScreenshotCaptured = { bitmap -> shareCapturedMap(rawBitmap = bitmap, isMapbox = true) },
             )
@@ -326,7 +330,7 @@ internal fun MapTabScreen(
                 bottomControlsInset = controlsBottomInset + 96.dp,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
-                playbackOverlay = playbackOverlay,
+                playbackOverlayFlow = playbackOverlayFlow,
                 modifier = Modifier.drawWithContent {
                     vectorGraphicsLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(vectorGraphicsLayer)

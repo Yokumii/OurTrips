@@ -400,4 +400,44 @@ class TripPlaybackControllerTest {
 
         controller.stop()
     }
+
+    @Test
+    fun `driving frames reuse plannedRoute, stopDots and activeStopLabel references until arrival`() = runTest {
+        val controller = createController()
+        val snapshot = PlaybackPlanBuilderTest.samplePlaybackSnapshot()
+
+        assertTrue(controller.load(snapshot.trips.first(), snapshot, listOf(2026)))
+        val initialPlanned = controller.mapOverlay.value!!.plannedRoute
+
+        // 跳到 Stop(2) 开启进站动画
+        val stop2Slide = controller.uiState.value!!.slides.indexOf(PlaybackSlide.Stop(2))
+        controller.jumpToSlide(stop2Slide, play = true, animateArrival = true)
+        val frame0 = controller.mapOverlay.value!!
+        assertSame(initialPlanned, frame0.plannedRoute)
+
+        // 连续推进多帧行驶动画，plannedRoute / stopDots / activeStopLabel 均应复用同一对象引用
+        advanceTimeBy(33L)
+        runCurrent()
+        val frame1 = controller.mapOverlay.value!!
+        assertSame(initialPlanned, frame1.plannedRoute)
+        assertSame(frame0.stopDots, frame1.stopDots)
+        assertSame(frame0.activeStopLabel, frame1.activeStopLabel)
+
+        advanceTimeBy(66L)
+        runCurrent()
+        val frame2 = controller.mapOverlay.value!!
+        assertSame(initialPlanned, frame2.plannedRoute)
+        assertSame(frame0.stopDots, frame2.stopDots)
+        assertSame(frame0.activeStopLabel, frame2.activeStopLabel)
+
+        // 推进至进站完成，stopDots 更新为到达态（产生新列表），plannedRoute 与 activeStopLabel 仍稳定
+        advanceTimeBy(2_500L)
+        runCurrent()
+        val arrived = controller.mapOverlay.value!!
+        assertSame(initialPlanned, arrived.plannedRoute)
+        assertSame(frame0.activeStopLabel, arrived.activeStopLabel)
+        assertTrue(arrived.stopDots !== frame0.stopDots)
+
+        controller.stop()
+    }
 }

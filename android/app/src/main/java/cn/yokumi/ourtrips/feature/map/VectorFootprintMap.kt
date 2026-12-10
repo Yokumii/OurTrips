@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.yokumi.ourtrips.core.designsystem.YearPaletteDefaultColor
 import cn.yokumi.ourtrips.core.designsystem.parseHexColor
 import cn.yokumi.ourtrips.core.geo.CityBoundary
@@ -59,6 +60,10 @@ import cn.yokumi.ourtrips.core.ui.tripColor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** 手势缩放边界与统一 dp 度量常数。 */
 private const val DOUBLE_TAP_SCALE_JUMP = 2.2f
@@ -105,12 +110,16 @@ internal fun VectorFootprintMap(
     bottomControlsInset: Dp = DEFAULT_BOTTOM_CONTROLS_INSET,
     isPickingCoordinate: Boolean = false,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
-    playbackOverlay: PlaybackMapOverlay? = null,
+    playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
 ) {
+    val isPlaybackActiveFlow = remember(playbackOverlayFlow) {
+        playbackOverlayFlow.map { it != null }.distinctUntilChanged()
+    }
+    val isPlaybackActive by isPlaybackActiveFlow.collectAsStateWithLifecycle(initialValue = false)
+
     val latestIsPicking by rememberUpdatedState(isPickingCoordinate)
     val latestOnPickCoordinate by rememberUpdatedState(onPickCoordinate)
-    val latestHasPlayback by rememberUpdatedState(playbackOverlay != null)
-    val latestPlaybackOverlay by rememberUpdatedState(playbackOverlay)
+    val latestHasPlayback by rememberUpdatedState(isPlaybackActive)
     var transform by remember { mutableStateOf(MapTransform()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var lastScale by remember { mutableFloatStateOf(1f) }
@@ -143,43 +152,47 @@ internal fun VectorFootprintMap(
         lastOffset = Offset(transform.offsetX, transform.offsetY)
     }
 
-    // 统一响应回放相机事件：切页/模式切换恢复自动跟随并执行长缓动，行驶跟拍尊重用户手动拖拽；
-    // 单一协程作用域保证新事件自动取消前一个过渡动画，消除并发写 transform 的竞态。
-    LaunchedEffect(playbackOverlay?.cameraEvent?.revision, canvasSize) {
-        val overlay = latestPlaybackOverlay ?: return@LaunchedEffect
+    // 统一响应回放相机事件：直接消费高频流并按 revision 去重，避免触发 VectorFootprintMap 重组；
+    // collectLatest 保证新相机事件自动取消前一个过渡动画，消除并发写 transform 的竞态。
+    LaunchedEffect(playbackOverlayFlow, canvasSize) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        val animationSpec = when (overlay.cameraEvent.transition) {
-            PlaybackCameraTransition.SLIDE_CHANGE -> {
-                playbackCameraReleased = false
-                tween<Float>(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing)
-            }
+        playbackOverlayFlow
+            .distinctUntilChanged { old, new -> old?.cameraEvent?.revision == new?.cameraEvent?.revision }
+            .collectLatest { overlay ->
+                if (overlay == null) return@collectLatest
+                val animationSpec = when (overlay.cameraEvent.transition) {
+                    PlaybackCameraTransition.SLIDE_CHANGE -> {
+                        playbackCameraReleased = false
+                        tween<Float>(durationMillis = PLAYBACK_SLIDE_ANIM_MS, easing = FastOutSlowInEasing)
+                    }
 
-            PlaybackCameraTransition.FOLLOW_TICK -> {
-                if (playbackCameraReleased) return@LaunchedEffect
-                tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
+                    PlaybackCameraTransition.FOLLOW_TICK -> {
+                        if (playbackCameraReleased) return@collectLatest
+                        tween<Float>(durationMillis = PLAYBACK_FOLLOW_ANIM_MS, easing = LinearEasing)
+                    }
+                }
+                val start = transform
+                val target = MapProjection.playbackTransform(
+                    overlay = overlay,
+                    bounds = bounds,
+                    width = canvasSize.width.toFloat(),
+                    height = canvasSize.height.toFloat(),
+                    currentScale = start.scale,
+                    topPadPx = with(density) { PLAYBACK_TOP_PAD.toPx() },
+                    bottomPadPx = with(density) { overlay.bottomInsetHintDp.dp.toPx() },
+                    viewportPadding = viewportPadding,
+                )
+                animate(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = animationSpec,
+                ) { progress, _ ->
+                    if (playbackCameraReleased) return@animate
+                    transform = lerpTransform(start, target, progress)
+                    lastScale = transform.scale
+                    lastOffset = Offset(transform.offsetX, transform.offsetY)
+                }
             }
-        }
-        val start = transform
-        val target = MapProjection.playbackTransform(
-            overlay = overlay,
-            bounds = bounds,
-            width = canvasSize.width.toFloat(),
-            height = canvasSize.height.toFloat(),
-            currentScale = start.scale,
-            topPadPx = with(density) { PLAYBACK_TOP_PAD.toPx() },
-            bottomPadPx = with(density) { overlay.bottomInsetHintDp.dp.toPx() },
-            viewportPadding = viewportPadding,
-        )
-        animate(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = animationSpec,
-        ) { progress, _ ->
-            if (playbackCameraReleased) return@animate
-            transform = lerpTransform(start, target, progress)
-            lastScale = transform.scale
-            lastOffset = Offset(transform.offsetX, transform.offsetY)
-        }
     }
 
     val fogWeightsEffective = if (showFog) fogWeights else emptyMap()
@@ -307,18 +320,7 @@ internal fun VectorFootprintMap(
                 unlitFill = unlitFill,
                 outlineColor = borderColor,
             )
-            if (playbackOverlay != null) {
-                drawPlaybackOverlay(
-                    overlay = playbackOverlay,
-                    bounds = bounds,
-                    width = size.width,
-                    height = size.height,
-                    transform = transform,
-                    canvasPaddingPx = canvasPaddingPx,
-                    surfaceColor = labelBackground,
-                    plannedDashEffect = playbackPlannedDashEffect,
-                )
-            } else {
+            if (!isPlaybackActive) {
                 drawRoutes(
                     trips = visibleTrips,
                     allYears = availableYears,
@@ -350,14 +352,58 @@ internal fun VectorFootprintMap(
             }
         }
 
+        // 独立回放前景层：隔离 30fps 高频绘制（规划/已行进折线、站点圆点与移动徽标），
+        // 避免每帧重新投影并重绘底层全国城市多边形。
+        if (isPlaybackActive) {
+            VectorPlaybackForegroundLayer(
+                playbackOverlayFlow = playbackOverlayFlow,
+                bounds = bounds,
+                canvasSize = canvasSize,
+                transform = transform,
+                canvasPaddingPx = viewportPadding.canvasPx,
+                surfaceColor = labelBackground,
+                plannedDashEffect = playbackPlannedDashEffect,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VectorPlaybackForegroundLayer(
+    playbackOverlayFlow: StateFlow<PlaybackMapOverlay?>,
+    bounds: MapBounds,
+    canvasSize: IntSize,
+    transform: MapTransform,
+    canvasPaddingPx: Float,
+    surfaceColor: Color,
+    plannedDashEffect: PathEffect,
+) {
+    val playbackOverlay by playbackOverlayFlow.collectAsStateWithLifecycle()
+    val overlay = playbackOverlay ?: return
+    val density = LocalDensity.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.width <= 0 || size.height <= 0) return@Canvas
+            drawPlaybackOverlay(
+                overlay = overlay,
+                bounds = bounds,
+                width = size.width,
+                height = size.height,
+                transform = transform,
+                canvasPaddingPx = canvasPaddingPx,
+                surfaceColor = surfaceColor,
+                plannedDashEffect = plannedDashEffect,
+            )
+        }
+
         // 回放移动交通徽标与当前站悬浮地名胶囊（与 Mapbox 保持一致视觉）。
-        if (playbackOverlay != null && canvasSize.width > 0 && canvasSize.height > 0) {
-            val canvasPaddingPx = viewportPadding.canvasPx
+        if (canvasSize.width > 0 && canvasSize.height > 0) {
             val w = canvasSize.width.toFloat()
             val h = canvasSize.height.toFloat()
             val badgeHalfPx = with(density) { 14.dp.toPx() }
 
-            playbackOverlay.activeStopLabel?.let { label ->
+            overlay.activeStopLabel?.let { label ->
                 val pt = MapProjection.project(
                     bounds = bounds,
                     width = w,
@@ -384,7 +430,7 @@ internal fun VectorFootprintMap(
                 }
             }
 
-            playbackOverlay.activeTip?.let { tip ->
+            overlay.activeTip?.let { tip ->
                 val pt = MapProjection.project(
                     bounds = bounds,
                     width = w,
@@ -396,8 +442,8 @@ internal fun VectorFootprintMap(
                 )
                 if (pt.x > -60f && pt.x < w + 60f && pt.y > -60f && pt.y < h + 60f) {
                     PlaybackVehicleHeadBadge(
-                        mode = playbackOverlay.activeMode,
-                        colorHex = playbackOverlay.tripColorHex,
+                        mode = overlay.activeMode,
+                        colorHex = overlay.tripColorHex,
                         modifier = Modifier.offset {
                             IntOffset(
                                 x = (pt.x - badgeHalfPx).roundToInt(),
