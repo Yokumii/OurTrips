@@ -3,9 +3,11 @@ package cn.yokumi.ourtrips.core.di
 import cn.yokumi.ourtrips.core.data.preferences.DataStoreLastSpaceStore
 import cn.yokumi.ourtrips.core.data.preferences.DataStoreMapSettingsStore
 import cn.yokumi.ourtrips.core.data.preferences.DataStorePlaybackSettingsStore
+import cn.yokumi.ourtrips.core.data.preferences.DataStoreVideoExportSettingsStore
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
 import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
 import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettingsStore
+import cn.yokumi.ourtrips.core.data.preferences.VideoExportSettingsStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -27,4 +29,10 @@ abstract class PreferencesModule {
     @Binds
     @Singleton
     abstract fun bindPlaybackSettingsStore(implementation: DataStorePlaybackSettingsStore): PlaybackSettingsStore
+
+    @Binds
+    @Singleton
+    abstract fun bindVideoExportSettingsStore(
+        implementation: DataStoreVideoExportSettingsStore,
+    ): VideoExportSettingsStore
 }
