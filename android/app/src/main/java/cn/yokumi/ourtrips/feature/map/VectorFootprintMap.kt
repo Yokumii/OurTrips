@@ -23,12 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -242,6 +245,30 @@ internal fun VectorFootprintMap(
     val activePlaceIds = remember(places, moments, trips, selectedYear) {
         activePlaceIds(places, moments, trips, selectedYear)
     }
+    val cachedBasemap = remember(cities, fogWeightsEffective, maxWeight, bounds, canvasSize, viewportPadding.canvasPx) {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) {
+            null
+        } else {
+            buildCachedVectorBasemap(
+                cities = cities,
+                weights = fogWeightsEffective,
+                maxWeight = maxWeight,
+                bounds = bounds,
+                width = canvasSize.width.toFloat(),
+                height = canvasSize.height.toFloat(),
+                canvasPaddingPx = viewportPadding.canvasPx,
+            )
+        }
+    }
+
+    val latestTransform by rememberUpdatedState(transform)
+    val latestVisibleTrips by rememberUpdatedState(visibleTrips)
+    val latestVisiblePlaces by rememberUpdatedState(visiblePlaces)
+    val latestBounds by rememberUpdatedState(bounds)
+    val latestCanvasSize by rememberUpdatedState(canvasSize)
+    val latestViewportPadding by rememberUpdatedState(viewportPadding)
+    val latestOnSelectPlace by rememberUpdatedState(onSelectPlace)
+    val latestOnSelectTrip by rememberUpdatedState(onSelectTrip)
 
     Box(
         modifier = modifier
@@ -251,7 +278,8 @@ internal fun VectorFootprintMap(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(showRoutes, selectedYear, trips) {
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         if (latestHasPlayback) playbackCameraReleased = true
                         transform = MapTransform(
@@ -263,60 +291,65 @@ internal fun VectorFootprintMap(
                         lastOffset = Offset(transform.offsetX, transform.offsetY)
                     }
                 }
-                .pointerInput(visibleTrips, visiblePlaces, bounds, canvasSize, transform, viewportPadding) {
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { position ->
-                            if (canvasSize.width <= 0) return@detectTapGestures
+                            val currentSize = latestCanvasSize
+                            if (currentSize.width <= 0) return@detectTapGestures
+                            val currentBounds = latestBounds
+                            val currentTransform = latestTransform
+                            val currentPadding = latestViewportPadding
                             if (latestIsPicking) {
                                 val picked = MapProjection.unproject(
-                                    bounds = bounds,
-                                    width = canvasSize.width.toFloat(),
-                                    height = canvasSize.height.toFloat(),
-                                    transform = transform,
+                                    bounds = currentBounds,
+                                    width = currentSize.width.toFloat(),
+                                    height = currentSize.height.toFloat(),
+                                    transform = currentTransform,
                                     x = position.x,
                                     y = position.y,
-                                    paddingPx = viewportPadding.canvasPx,
+                                    paddingPx = currentPadding.canvasPx,
                                 )
                                 latestOnPickCoordinate?.invoke(picked)
                                 return@detectTapGestures
                             }
                             if (latestHasPlayback) return@detectTapGestures
                             val hitPlace = hitPlace(
-                                places = visiblePlaces,
-                                bounds = bounds,
-                                size = canvasSize,
-                                transform = transform,
+                                places = latestVisiblePlaces,
+                                bounds = currentBounds,
+                                size = currentSize,
+                                transform = currentTransform,
                                 density = density.density,
-                                canvasPaddingPx = viewportPadding.canvasPx,
+                                canvasPaddingPx = currentPadding.canvasPx,
                                 x = position.x,
                                 y = position.y,
                             )
                             if (hitPlace != null) {
-                                onSelectPlace(hitPlace)
+                                latestOnSelectPlace(hitPlace)
                                 return@detectTapGestures
                             }
                             val hitTrip = hitTripRoute(
-                                trips = visibleTrips,
-                                bounds = bounds,
-                                size = canvasSize,
-                                transform = transform,
+                                trips = latestVisibleTrips,
+                                bounds = currentBounds,
+                                size = currentSize,
+                                transform = currentTransform,
                                 density = density.density,
-                                canvasPaddingPx = viewportPadding.canvasPx,
+                                canvasPaddingPx = currentPadding.canvasPx,
                                 position = position,
                             )
-                            if (hitTrip != null) onSelectTrip(hitTrip)
+                            if (hitTrip != null) latestOnSelectTrip(hitTrip)
                         },
                         onDoubleTap = { _ ->
                             if (latestHasPlayback) playbackCameraReleased = true
-                            val targetScale = if (transform.scale > DOUBLE_TAP_SCALE_JUMP * 1.0f) {
+                            val currentTransform = latestTransform
+                            val targetScale = if (currentTransform.scale > DOUBLE_TAP_SCALE_JUMP * 1.0f) {
                                 1f
                             } else {
-                                (transform.scale * 2f).coerceAtMost(10f)
+                                (currentTransform.scale * 2f).coerceAtMost(10f)
                             }
                             transform = if (targetScale == 1f) {
                                 MapTransform()
                             } else {
-                                transform.copy(scale = targetScale)
+                                currentTransform.copy(scale = targetScale)
                             }
                             lastScale = transform.scale
                             lastOffset = Offset(transform.offsetX, transform.offsetY)
@@ -326,19 +359,14 @@ internal fun VectorFootprintMap(
         ) {
             if (size.width <= 0 || size.height <= 0) return@Canvas
             val canvasPaddingPx = viewportPadding.canvasPx
-            drawGraticule(bounds, size.width, size.height, transform, canvasPaddingPx, borderColor)
-            drawCities(
-                cities = cities,
-                weights = fogWeightsEffective,
-                maxWeight = maxWeight,
-                bounds = bounds,
-                width = size.width,
-                height = size.height,
-                transform = transform,
-                canvasPaddingPx = canvasPaddingPx,
-                unlitFill = unlitFill,
-                outlineColor = borderColor,
-            )
+            cachedBasemap?.let { basemap ->
+                drawCachedBasemap(
+                    basemap = basemap,
+                    transform = transform,
+                    unlitFill = unlitFill,
+                    outlineColor = borderColor,
+                )
+            }
             if (!isPlaybackActive) {
                 drawRoutes(
                     trips = visibleTrips,
@@ -664,101 +692,140 @@ private fun applyCameraTarget(
 
 // ---- 绘制 ----
 
-private fun DrawScope.drawGraticule(
-    bounds: MapBounds,
-    width: Float,
-    height: Float,
-    transform: MapTransform,
-    canvasPaddingPx: Float,
-    color: Color,
-) {
-    val path = Path()
-    for (lng in 70..140 step 10) {
-        val p1 = MapProjection.project(bounds, width, height, transform, lng.toDouble(), 15.0, canvasPaddingPx)
-        val p2 = MapProjection.project(bounds, width, height, transform, lng.toDouble(), 55.0, canvasPaddingPx)
-        path.moveTo(p1.x, p1.y)
-        path.lineTo(p2.x, p2.y)
-    }
-    for (lat in 15..55 step 10) {
-        val p1 = MapProjection.project(bounds, width, height, transform, 70.0, lat.toDouble(), canvasPaddingPx)
-        val p2 = MapProjection.project(bounds, width, height, transform, 140.0, lat.toDouble(), canvasPaddingPx)
-        path.moveTo(p1.x, p1.y)
-        path.lineTo(p2.x, p2.y)
-    }
-    drawPath(path, color = color.copy(alpha = 0.45f), style = Stroke(width = 0.6.dp.toPx()))
-}
+private data class CachedCityPath(
+    val path: Path,
+    val baseLeft: Float,
+    val baseTop: Float,
+    val baseRight: Float,
+    val baseBottom: Float,
+    val litAlpha: Float?,
+)
 
-private fun DrawScope.drawCities(
+private data class CachedVectorBasemap(val graticulePath: Path, val cities: List<CachedCityPath>)
+
+/**
+ * 预投影经纬网格与 370 城多边形路径至基准屏幕坐标系，并预计算各城基准包围盒：
+ * 绘制期先做 O(1) 视口包围盒裁剪（放大时跳过 90%+ 屏外城市，避免 Skia 重复三角剖分），
+ * 再通过 `withTransform` 做纯矩阵变换，零地理投影计算、零每帧 `Path` 分配。
+ */
+private fun buildCachedVectorBasemap(
     cities: List<CityBoundary>,
     weights: Map<String, Int>,
     maxWeight: Int,
     bounds: MapBounds,
     width: Float,
     height: Float,
-    transform: MapTransform,
     canvasPaddingPx: Float,
-    unlitFill: Color,
-    outlineColor: Color,
-) {
-    val litBlue = YearPaletteDefaultColor
-    val cullMargin = CITY_CULL_MARGIN.toPx()
-    val litStrokeWidth = 0.8.dp.toPx()
-    val unlitStrokeWidth = 0.6.dp.toPx()
-    for (city in cities) {
-        val topLeft = MapProjection.project(bounds, width, height, transform, city.west, city.north, canvasPaddingPx)
-        val bottomRight = MapProjection.project(
-            bounds,
-            width,
-            height,
-            transform,
-            city.east,
-            city.south,
-            canvasPaddingPx,
-        )
-        if (bottomRight.x < -cullMargin || topLeft.x > width + cullMargin ||
-            bottomRight.y < -cullMargin || topLeft.y > height + cullMargin
-        ) {
-            continue
-        }
+): CachedVectorBasemap {
+    val graticulePath = Path()
+    for (lng in 70..140 step 10) {
+        val p1 = MapProjection.baseProject(bounds, width, height, lng.toDouble(), 15.0, canvasPaddingPx)
+        val p2 = MapProjection.baseProject(bounds, width, height, lng.toDouble(), 55.0, canvasPaddingPx)
+        graticulePath.moveTo(p1.x, p1.y)
+        graticulePath.lineTo(p2.x, p2.y)
+    }
+    for (lat in 15..55 step 10) {
+        val p1 = MapProjection.baseProject(bounds, width, height, 70.0, lat.toDouble(), canvasPaddingPx)
+        val p2 = MapProjection.baseProject(bounds, width, height, 140.0, lat.toDouble(), canvasPaddingPx)
+        graticulePath.moveTo(p1.x, p1.y)
+        graticulePath.lineTo(p2.x, p2.y)
+    }
 
-        val path = Path()
+    val cachedCities = ArrayList<CachedCityPath>(cities.size)
+    for (city in cities) {
+        val topLeft = MapProjection.baseProject(bounds, width, height, city.west, city.north, canvasPaddingPx)
+        val bottomRight = MapProjection.baseProject(bounds, width, height, city.east, city.south, canvasPaddingPx)
+        val cityPath = Path()
         for (polygon in city.polygons) {
             for (ring in polygon) {
                 if (ring.size < 3) continue
-                val first = MapProjection.project(
-                    bounds,
-                    width,
-                    height,
-                    transform,
-                    ring[0].first,
-                    ring[0].second,
-                    canvasPaddingPx,
+                val first = MapProjection.baseProject(
+                    bounds = bounds,
+                    width = width,
+                    height = height,
+                    lng = ring[0].first,
+                    lat = ring[0].second,
+                    paddingPx = canvasPaddingPx,
                 )
-                path.moveTo(first.x, first.y)
+                cityPath.moveTo(first.x, first.y)
                 for (i in 1 until ring.size) {
-                    val point = MapProjection.project(
-                        bounds,
-                        width,
-                        height,
-                        transform,
-                        ring[i].first,
-                        ring[i].second,
-                        canvasPaddingPx,
+                    val point = MapProjection.baseProject(
+                        bounds = bounds,
+                        width = width,
+                        height = height,
+                        lng = ring[i].first,
+                        lat = ring[i].second,
+                        paddingPx = canvasPaddingPx,
                     )
-                    path.lineTo(point.x, point.y)
+                    cityPath.lineTo(point.x, point.y)
                 }
-                path.close()
+                cityPath.close()
             }
         }
-
         val weight = weights[city.id] ?: 0
-        if (weight > 0) {
-            val intensity = FogOfWar.fogIntensity(weight, maxWeight)
-            drawPath(path, color = litBlue.copy(alpha = intensity.toFloat()))
-            drawPath(path, color = litBlue.copy(alpha = 0.45f), style = Stroke(width = litStrokeWidth))
-        } else {
-            drawPath(path, color = unlitFill)
-            drawPath(path, color = outlineColor, style = Stroke(width = unlitStrokeWidth))
+        val litAlpha = if (weight > 0) FogOfWar.fogIntensity(weight, maxWeight).toFloat() else null
+        cachedCities.add(
+            CachedCityPath(
+                path = cityPath,
+                baseLeft = topLeft.x,
+                baseTop = topLeft.y,
+                baseRight = bottomRight.x,
+                baseBottom = bottomRight.y,
+                litAlpha = litAlpha,
+            ),
+        )
+    }
+
+    return CachedVectorBasemap(
+        graticulePath = graticulePath,
+        cities = cachedCities,
+    )
+}
+
+private fun DrawScope.drawCachedBasemap(
+    basemap: CachedVectorBasemap,
+    transform: MapTransform,
+    unlitFill: Color,
+    outlineColor: Color,
+) {
+    val width = size.width
+    val height = size.height
+    val cx = width / 2f
+    val cy = height / 2f
+    val scale = transform.scale
+    val offsetX = transform.offsetX
+    val offsetY = transform.offsetY
+    val invScale = 1f / scale.coerceAtLeast(0.01f)
+    val cullMargin = CITY_CULL_MARGIN.toPx()
+    val litBlue = YearPaletteDefaultColor
+    val graticuleStroke = Stroke(width = 0.6.dp.toPx() * invScale)
+    val unlitStroke = Stroke(width = 0.6.dp.toPx() * invScale)
+    val litStroke = Stroke(width = 0.8.dp.toPx() * invScale)
+
+    withTransform({
+        translate(left = cx + offsetX, top = cy + offsetY)
+        scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+        translate(left = -cx, top = -cy)
+    }) {
+        drawPath(basemap.graticulePath, color = outlineColor.copy(alpha = 0.45f), style = graticuleStroke)
+        for (city in basemap.cities) {
+            val screenLeft = (city.baseLeft - cx) * scale + cx + offsetX
+            val screenRight = (city.baseRight - cx) * scale + cx + offsetX
+            val screenTop = (city.baseTop - cy) * scale + cy + offsetY
+            val screenBottom = (city.baseBottom - cy) * scale + cy + offsetY
+            if (screenRight < -cullMargin || screenLeft > width + cullMargin ||
+                screenBottom < -cullMargin || screenTop > height + cullMargin
+            ) {
+                continue
+            }
+            val alpha = city.litAlpha
+            if (alpha != null) {
+                drawPath(city.path, color = litBlue.copy(alpha = alpha))
+                drawPath(city.path, color = litBlue.copy(alpha = 0.45f), style = litStroke)
+            } else {
+                drawPath(city.path, color = unlitFill)
+                drawPath(city.path, color = outlineColor, style = unlitStroke)
+            }
         }
     }
 }
