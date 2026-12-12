@@ -45,7 +45,6 @@ import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
-import cn.yokumi.ourtrips.core.model.PlaybackCameraTransition
 import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
@@ -70,7 +69,6 @@ import com.mapbox.maps.ViewAnnotationAnchorConfig
 import com.mapbox.maps.extension.compose.ComposeMapInitOptions
 import com.mapbox.maps.extension.compose.MapEffect
 import com.mapbox.maps.extension.compose.MapboxMap
-import com.mapbox.maps.extension.compose.MapboxMapComposable
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.annotation.ViewAnnotation
 import com.mapbox.maps.extension.compose.style.MapStyle
@@ -109,7 +107,6 @@ import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -125,9 +122,6 @@ private const val LIGHT_TICK_INTERVAL_MS = 60_000L
 private const val PITCH_EASE_DURATION_MS = 450L
 private const val CAMERA_EASE_DURATION_MS = 650L
 private const val PLACE_CAMERA_EASE_DURATION_MS = 600L
-private const val PLAYBACK_SLIDE_CAMERA_DURATION_MS = 650L
-private const val PLAYBACK_FOLLOW_CAMERA_DURATION_MS = 250L
-private const val PLAYBACK_LABEL_OFFSET_DP = 16.0
 private const val FIRST_FRAME_FADE_OUT_MS = 220
 private const val FIRST_FRAME_FALLBACK_TIMEOUT_MS = 2_500L
 
@@ -380,72 +374,24 @@ internal fun MapboxTravelMap(
         )
     }
 
-    // 统一响应回放相机事件与实测底部留白：直接收集高频流并按 revision/留白阈值去重，避免触发 MapboxTravelMap 整树重组；
-    // 切页/模式切换强制恢复自动跟随并执行长缓动，行驶跟拍与卡片高度微调则尊重用户手动拖拽。
-    LaunchedEffect(playbackOverlayFlow, playbackBottomInsetDpFlow, mapViewRef, mapSize) {
-        if (mapViewRef == null || mapSize.width <= 0 || mapSize.height <= 0) return@LaunchedEffect
-        var lastAppliedRevision: Int? = null
-        var lastAppliedInsetDp: Float? = null
-        combine(playbackOverlayFlow, playbackBottomInsetDpFlow) { overlay, insetDp ->
-            overlay to insetDp
-        }.collect { (overlay, insetDp) ->
-            if (overlay == null) {
-                lastAppliedRevision = null
-                lastAppliedInsetDp = null
-                return@collect
-            }
-            val event = overlay.cameraEvent
-            val revisionChanged = event.revision != lastAppliedRevision
-            val insetChanged = lastAppliedInsetDp == null || abs(insetDp - lastAppliedInsetDp!!) >= 2f
-            if (!revisionChanged && !insetChanged) return@collect
-            val durationMs = if (revisionChanged) {
-                when (event.transition) {
-                    PlaybackCameraTransition.SLIDE_CHANGE -> {
-                        playbackCameraReleased = false
-                        PLAYBACK_SLIDE_CAMERA_DURATION_MS
-                    }
+    MapboxPlaybackCameraEffect(
+        playbackOverlayFlow = playbackOverlayFlow,
+        playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
+        mapViewRef = mapViewRef,
+        mapSize = mapSize,
+        isCameraReleased = { playbackCameraReleased },
+        onResetCameraReleased = { playbackCameraReleased = false },
+        pitchForZoom = latestSettings::targetPitch,
+        onApplyCamera = { spec, durationMs -> applyCamera(spec = spec, animated = true, durationMs = durationMs) },
+    )
 
-                    PlaybackCameraTransition.FOLLOW_TICK -> {
-                        if (playbackCameraReleased) return@collect
-                        PLAYBACK_FOLLOW_CAMERA_DURATION_MS
-                    }
-                }
-            } else {
-                if (playbackCameraReleased) return@collect
-                PLAYBACK_FOLLOW_CAMERA_DURATION_MS
-            }
-            lastAppliedRevision = event.revision
-            lastAppliedInsetDp = insetDp
-            val spec = MapboxCameraMath.playbackCamera(
-                overlay = overlay,
-                widthDp = with(density) { mapSize.width.toDp().value.toDouble() },
-                heightDp = with(density) { mapSize.height.toDp().value.toDouble() },
-                bottomInsetDp = insetDp.toDouble(),
-                pitchForZoom = latestSettings::targetPitch,
-            )
-            applyCamera(spec = spec, animated = true, durationMs = durationMs)
-        }
-    }
-
-    // 增量同步逐站回放图层（规划虚线 / 已行进实线 / 三态站点圆点）：
-    // 直接在协程中消费高频帧并通过引用追踪器短路静态图层，避免每帧重组或全量重传 GeoJSON。
-    val playbackLayerTracker = remember { MapboxPlaybackLayerTracker() }
-    LaunchedEffect(playbackOverlayFlow, mapViewRef, styleReadyRevision, isMapDark, settings.style) {
-        val mapView = mapViewRef ?: return@LaunchedEffect
-        val isStandard3D = settings.style.isStandard3D
-        playbackOverlayFlow.collect { overlay ->
-            mapView.mapboxMap.getStyle { style ->
-                syncMapboxPlaybackLayers(
-                    style = style,
-                    styleRevision = styleReadyRevision,
-                    overlay = overlay,
-                    isMapDark = isMapDark,
-                    isStandard3D = isStandard3D,
-                    tracker = playbackLayerTracker,
-                )
-            }
-        }
-    }
+    MapboxPlaybackLayersEffect(
+        playbackOverlayFlow = playbackOverlayFlow,
+        mapViewRef = mapViewRef,
+        styleReadyRevision = styleReadyRevision,
+        isMapDark = isMapDark,
+        isStandard3D = settings.style.isStandard3D,
+    )
 
     // 切换自动倾斜开关或底图样式时重置手动俯仰标记并调整俯仰角。
     LaunchedEffect(settings.autoTilt, settings.style) {
@@ -698,8 +644,7 @@ internal fun MapboxTravelMap(
                 }
 
                 if (isPlaybackActive) {
-                    MapboxPlaybackVehicleAnnotation(playbackOverlayFlow = playbackOverlayFlow)
-                    MapboxPlaybackLabelAnnotation(
+                    MapboxPlaybackAnnotations(
                         playbackOverlayFlow = playbackOverlayFlow,
                         isMapDark = isMapDark,
                     )
@@ -756,85 +701,6 @@ internal fun MapboxTravelMap(
                         .fillMaxSize()
                         .background(canvasBackground),
                 )
-            }
-        }
-    }
-}
-
-private data class PlaybackVehicleHeadState(val tip: LatLng, val mode: RouteMode, val colorHex: String)
-
-@Suppress("COMPOSE_APPLIER_CALL_MISMATCH")
-@Composable
-@MapboxMapComposable
-private fun MapboxPlaybackVehicleAnnotation(playbackOverlayFlow: StateFlow<PlaybackMapOverlay?>) {
-    val headStateFlow = remember(playbackOverlayFlow) {
-        playbackOverlayFlow
-            .map { overlay ->
-                val tip = overlay?.activeTip ?: return@map null
-                PlaybackVehicleHeadState(
-                    tip = tip,
-                    mode = overlay.activeMode,
-                    colorHex = overlay.tripColorHex,
-                )
-            }
-            .distinctUntilChanged()
-    }
-    val headState by headStateFlow.collectAsStateWithLifecycle(initialValue = null)
-    val head = headState ?: return
-
-    key("playback-tip") {
-        ViewAnnotation(
-            options = viewAnnotationOptions {
-                geometry(Point.fromLngLat(head.tip.longitude, head.tip.latitude))
-                allowOverlap(true)
-                allowOverlapWithPuck(true)
-                variableAnchors(
-                    listOf(
-                        ViewAnnotationAnchorConfig.Builder()
-                            .anchor(ViewAnnotationAnchor.CENTER)
-                            .build(),
-                    ),
-                )
-            },
-        ) {
-            PlaybackVehicleHeadBadge(
-                mode = head.mode,
-                colorHex = head.colorHex,
-            )
-        }
-    }
-}
-
-@Suppress("COMPOSE_APPLIER_CALL_MISMATCH")
-@Composable
-@MapboxMapComposable
-private fun MapboxPlaybackLabelAnnotation(playbackOverlayFlow: StateFlow<PlaybackMapOverlay?>, isMapDark: Boolean) {
-    val density = LocalDensity.current
-    val labelFlow = remember(playbackOverlayFlow) {
-        playbackOverlayFlow.map { it?.activeStopLabel }.distinctUntilChanged()
-    }
-    val label by labelFlow.collectAsStateWithLifecycle(initialValue = null)
-    val currentLabel = label ?: return
-
-    key("playback-label") {
-        val offsetPx = PLAYBACK_LABEL_OFFSET_DP * density.density
-        ViewAnnotation(
-            options = viewAnnotationOptions {
-                geometry(Point.fromLngLat(currentLabel.coordinate.longitude, currentLabel.coordinate.latitude))
-                allowOverlap(true)
-                allowOverlapWithPuck(true)
-                variableAnchors(
-                    listOf(
-                        ViewAnnotationAnchorConfig.Builder()
-                            .anchor(ViewAnnotationAnchor.BOTTOM)
-                            .offsetY(offsetPx)
-                            .build(),
-                    ),
-                )
-            },
-        ) {
-            OurTripsTheme(darkTheme = isMapDark) {
-                PlaybackPlaceLabelPill(text = currentLabel.text)
             }
         }
     }

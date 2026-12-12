@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,11 +33,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -46,6 +49,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -394,6 +399,109 @@ internal fun PlaybackStopCostRow(cost: CostInfo, modifier: Modifier = Modifier) 
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 回顾总结页共用的统计网格（标准卡片紧凑态与沉浸放映宽敞态共用）。 */
+@Composable
+internal fun PlaybackSummaryStatsGrid(
+    stats: List<PlaybackSummaryStat>,
+    columns: Int,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (stats.isEmpty() || columns <= 0) return
+    val colors = OurTripsThemeDefaults.colors
+    val rows = remember(stats, columns) { stats.chunked(columns) }
+    val gridSpacing = if (compact) 6.dp else 8.dp
+    val cellSpacing = if (compact) 1.dp else 2.dp
+    val cornerRadius = if (compact) 10.dp else 12.dp
+    val horizontalPadding = if (compact) 10.dp else 12.dp
+    val verticalPadding = if (compact) 7.dp else 9.dp
+    val valueStyle = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(
+        fontFamily = FontFamily.Monospace,
+        fontFeatureSettings = "tnum",
+    )
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp)
+    } else {
+        MaterialTheme.typography.labelSmall
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(gridSpacing),
+        modifier = modifier,
+    ) {
+        for (row in rows) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(gridSpacing),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                for (stat in row) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(cellSpacing),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(cornerRadius))
+                            .background(colors.inlineFill)
+                            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                    ) {
+                        Text(
+                            text = stat.value,
+                            style = valueStyle,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = playbackStatLabel(stat.kind),
+                            style = labelStyle,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                repeat(columns - row.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** 回放顶部与沉浸控制坞共用的毛玻璃圆形操作按钮。 */
+@Composable
+internal fun GlassCircleActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val colors = OurTripsThemeDefaults.colors
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = colors.glass,
+        border = BorderStroke(1.dp, colors.glassBorder),
+        shadowElevation = 8.dp,
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .size(38.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(17.dp),
             )
         }
     }

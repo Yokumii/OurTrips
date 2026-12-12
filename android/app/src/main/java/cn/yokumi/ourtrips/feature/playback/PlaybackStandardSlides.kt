@@ -413,10 +413,8 @@ internal fun StopSlideContent(
 
 @Composable
 internal fun SummarySlideContent(state: TripPlaybackUiState, tripAccent: Color, onReplay: () -> Unit) {
-    val colors = OurTripsThemeDefaults.colors
     val stats = state.summaryStats
     val columns = if (stats.size <= 4) 2 else 3
-    val rows = remember(stats, columns) { stats.chunked(columns) }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -472,46 +470,11 @@ internal fun SummarySlideContent(state: TripPlaybackUiState, tripAccent: Color, 
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in rows) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    for (stat in row) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.inlineFill)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = stat.value,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = playbackStatLabel(stat.kind),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    repeat(columns - row.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        PlaybackSummaryStatsGrid(
+            stats = stats,
+            columns = columns,
+            compact = true,
+        )
 
         val covers = state.covers.take(3)
         if (covers.isNotEmpty()) {
