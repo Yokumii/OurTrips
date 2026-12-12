@@ -1,10 +1,8 @@
 package cn.yokumi.ourtrips.feature.playback
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,15 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -62,8 +61,7 @@ import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.text.DateText
-
-private const val PHOTO_SWIPE_THRESHOLD_PX = 72f
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 internal fun IntroSlideContent(state: TripPlaybackUiState, tripAccent: Color) {
@@ -198,7 +196,6 @@ internal fun StopSlideContent(
     photoIndex: Int,
     isOrganization: Boolean,
     onSelectPhoto: (Int) -> Unit,
-    onStepPhoto: (Int) -> Unit,
     onOpenLightbox: (List<MediaDTO>, Int) -> Unit,
     onOpenCalendarDate: (String) -> Unit,
 ) {
@@ -263,24 +260,28 @@ internal fun StopSlideContent(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(colors.inlineFill, CircleShape)
                     .semantics { contentDescription = calendarDesc }
                     .clickable(role = Role.Button) { onOpenCalendarDate(stop.dateKey) },
             ) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarMonth,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp),
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(colors.inlineFill, CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
         }
 
         if (images.isNotEmpty()) {
-            val activeMedia = images[safePhotoIdx]
-            var dragAccumulated by remember(stop.id, safePhotoIdx) { mutableFloatStateOf(0f) }
             val heroHeight = if (images.size > 1) 164.dp else 182.dp
             val heroShape = RoundedCornerShape(13.dp)
 
@@ -289,36 +290,60 @@ internal fun StopSlideContent(
                     .fillMaxWidth()
                     .height(heroHeight)
                     .clip(heroShape)
-                    .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), heroShape)
-                    .clickable { onOpenLightbox(images, safePhotoIdx) }
-                    .pointerInput(stop.id, images.size, safePhotoIdx) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragAccumulated = 0f },
-                            onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
-                            onDragEnd = {
-                                if (dragAccumulated < -PHOTO_SWIPE_THRESHOLD_PX) {
-                                    onStepPhoto(1)
-                                } else if (dragAccumulated > PHOTO_SWIPE_THRESHOLD_PX) {
-                                    onStepPhoto(-1)
-                                }
-                                dragAccumulated = 0f
-                            },
-                            onDragCancel = { dragAccumulated = 0f },
-                        )
-                    },
+                    .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), heroShape),
             ) {
-                Crossfade(targetState = activeMedia, label = "playbackHeroPhoto") { media ->
+                if (images.size == 1) {
+                    val onlyMedia = images.first()
                     AuthenticatedMediaImage(
-                        path = media.url,
-                        fallbackPath = media.thumbUrl,
-                        mimeTypeHint = media.mimeType,
+                        path = onlyMedia.url,
+                        fallbackPath = onlyMedia.thumbUrl,
+                        mimeTypeHint = onlyMedia.mimeType,
                         contentScale = ContentScale.Crop,
                         maxDecodePx = 1280,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable { onOpenLightbox(images, 0) },
                     )
-                }
+                } else {
+                    key(stop.id, images.size) {
+                        val pagerState = rememberPagerState(initialPage = safePhotoIdx) { images.size }
+                        val latestPhotoIdx by rememberUpdatedState(safePhotoIdx)
+                        val latestOnSelectPhoto by rememberUpdatedState(onSelectPhoto)
 
-                if (images.size > 1) {
+                        LaunchedEffect(safePhotoIdx) {
+                            if (pagerState.currentPage != safePhotoIdx && !pagerState.isScrollInProgress) {
+                                pagerState.animateScrollToPage(safePhotoIdx)
+                            }
+                        }
+                        LaunchedEffect(pagerState) {
+                            snapshotFlow { pagerState.settledPage }
+                                .distinctUntilChanged()
+                                .collect { page ->
+                                    if (page != latestPhotoIdx) {
+                                        latestOnSelectPhoto(page)
+                                    }
+                                }
+                        }
+
+                        HorizontalPager(
+                            state = pagerState,
+                            key = { page -> images[page].id },
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            val media = images[page]
+                            AuthenticatedMediaImage(
+                                path = media.url,
+                                fallbackPath = media.thumbUrl,
+                                mimeTypeHint = media.mimeType,
+                                contentScale = ContentScale.Crop,
+                                maxDecodePx = 1280,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { onOpenLightbox(images, page) },
+                            )
+                        }
+                    }
+
                     Text(
                         text = "${safePhotoIdx + 1} / ${images.size}",
                         style = MaterialTheme.typography.labelSmall.copy(

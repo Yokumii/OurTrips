@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +49,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +61,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -97,9 +101,10 @@ internal fun PlaybackStageOverlay(
     val background = MaterialTheme.colorScheme.background
     val density = LocalDensity.current
     val locale = currentPlatformLocale()
+    val latestIsPlaying by rememberUpdatedState(state.isPlaying)
+    val latestActions by rememberUpdatedState(actions)
     var controlsVisible by remember { mutableStateOf(true) }
     var wakeSignal by remember { mutableIntStateOf(0) }
-    var dragAccumulated by remember { mutableFloatStateOf(0f) }
     var cardHeightDp by remember { mutableFloatStateOf(0f) }
     var dockHeightDp by remember { mutableFloatStateOf(0f) }
 
@@ -127,6 +132,37 @@ internal fun PlaybackStageOverlay(
         delay(STAGE_CONTROLS_IDLE_MS.milliseconds)
         controlsVisible = false
     }
+
+    // 仅挂载于下半屏卡片与底部控制区，完整保留上半屏底层地图的拖拽与缩放交互；
+    // 使用稳定 key `Unit` 配合 `rememberUpdatedState`，避免切页或暂停时重建手势协程。
+    val stageGestureModifier = Modifier
+        .pointerInput(Unit) {
+            detectTapGestures {
+                if (controlsVisible && latestIsPlaying) {
+                    controlsVisible = false
+                } else {
+                    wakeControls()
+                }
+            }
+        }
+        .pointerInput(Unit) {
+            var dragAccumulated = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragAccumulated = 0f },
+                onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
+                onDragEnd = {
+                    if (dragAccumulated < -STAGE_SWIPE_THRESHOLD_PX) {
+                        wakeControls()
+                        latestActions.onNextSlide()
+                    } else if (dragAccumulated > STAGE_SWIPE_THRESHOLD_PX) {
+                        wakeControls()
+                        latestActions.onPreviousSlide()
+                    }
+                    dragAccumulated = 0f
+                },
+                onDragCancel = { dragAccumulated = 0f },
+            )
+        }
 
     Box(
         modifier = modifier
@@ -161,38 +197,6 @@ internal fun PlaybackStageOverlay(
                     ),
             )
         }
-
-        // 全屏点击唤醒/隐藏控制栏 + 左右滑动切页
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(state.isPlaying) {
-                    detectTapGestures {
-                        if (controlsVisible && state.isPlaying) {
-                            controlsVisible = false
-                        } else {
-                            wakeControls()
-                        }
-                    }
-                }
-                .pointerInput(state.slideIndex, state.slides.size) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccumulated = 0f },
-                        onHorizontalDrag = { _, dragAmount -> dragAccumulated += dragAmount },
-                        onDragEnd = {
-                            if (dragAccumulated < -STAGE_SWIPE_THRESHOLD_PX) {
-                                wakeControls()
-                                actions.onNextSlide()
-                            } else if (dragAccumulated > STAGE_SWIPE_THRESHOLD_PX) {
-                                wakeControls()
-                                actions.onPreviousSlide()
-                            }
-                            dragAccumulated = 0f
-                        },
-                        onDragCancel = { dragAccumulated = 0f },
-                    )
-                },
-        )
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -268,65 +272,72 @@ internal fun PlaybackStageOverlay(
                 Spacer(Modifier.weight(1f))
             }
 
-            // 中下部主放映卡片
-            AnimatedContent(
-                targetState = state.currentSlide,
-                transitionSpec = {
-                    (fadeIn() + scaleIn(initialScale = 0.94f) + slideInVertically { it / 6 }) togetherWith
-                        (fadeOut() + scaleOut(targetScale = 0.96f) + slideOutVertically { -it / 8 })
-                },
-                contentKey = { it?.id ?: "stage-none" },
-                label = "playbackStageCard",
+            // 中下部主放映卡片（仅下半屏响应点击唤醒/隐藏控制栏与左右滑切页）
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .onSizeChanged { size ->
-                        cardHeightDp = with(density) { size.height.toDp().value }
-                    }
-                    .padding(horizontal = 22.dp),
-            ) { slide ->
-                when (slide) {
-                    PlaybackSlide.Intro -> StageIntroCard(state = state)
-
-                    is PlaybackSlide.Stop -> {
-                        val stop = state.stops.getOrNull(slide.stopIndex)
-                        if (stop != null) {
-                            StagePolaroidCard(
-                                stop = stop,
-                                stopIdx = slide.stopIndex,
-                                photoIndex = state.photoIndex,
-                                tripAccent = tripAccent,
-                                onOpenLightbox = onOpenLightbox,
-                            )
+                    .fillMaxWidth()
+                    .then(stageGestureModifier)
+                    .padding(bottom = if (state.currentStop != null) 20.dp else 0.dp),
+            ) {
+                AnimatedContent(
+                    targetState = state.currentSlide,
+                    transitionSpec = {
+                        (fadeIn() + scaleIn(initialScale = 0.94f) + slideInVertically { it / 6 }) togetherWith
+                            (fadeOut() + scaleOut(targetScale = 0.96f) + slideOutVertically { -it / 8 })
+                    },
+                    contentKey = { it?.id ?: "stage-none" },
+                    label = "playbackStageCard",
+                    modifier = Modifier
+                        .onSizeChanged { size ->
+                            cardHeightDp = with(density) { size.height.toDp().value }
                         }
+                        .padding(horizontal = 22.dp),
+                ) { slide ->
+                    when (slide) {
+                        PlaybackSlide.Intro -> StageIntroCard(state = state)
+
+                        is PlaybackSlide.Stop -> {
+                            val stop = state.stops.getOrNull(slide.stopIndex)
+                            if (stop != null) {
+                                StagePolaroidCard(
+                                    stop = stop,
+                                    stopIdx = slide.stopIndex,
+                                    photoIndex = state.photoIndex,
+                                    tripAccent = tripAccent,
+                                    onOpenLightbox = onOpenLightbox,
+                                )
+                            }
+                        }
+
+                        PlaybackSlide.Summary -> StageSummaryCard(
+                            state = state,
+                            tripAccent = tripAccent,
+                            onReplay = actions.onReplay,
+                            onBackToCard = { actions.onSetStagePresentation(false) },
+                        )
+
+                        is PlaybackSlide.Day, null -> Unit
                     }
-
-                    PlaybackSlide.Summary -> StageSummaryCard(
-                        state = state,
-                        tripAccent = tripAccent,
-                        onReplay = actions.onReplay,
-                        onBackToCard = { actions.onSetStagePresentation(false) },
-                    )
-
-                    is PlaybackSlide.Day, null -> Unit
                 }
             }
 
-            if (state.currentStop != null) {
-                Spacer(Modifier.height(20.dp))
-            } else {
+            if (state.currentStop == null) {
                 Spacer(Modifier.weight(1f))
             }
 
             // 底部自动隐藏玻璃控制坞 + 分段进度条
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(stageGestureModifier)
                     .onSizeChanged { size ->
                         dockHeightDp = with(density) { size.height.toDp().value }
                     }
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 AnimatedVisibility(
                     visible = controlsVisible || !state.isPlaying,
@@ -370,7 +381,7 @@ private fun StageControlsDock(
     val colors = OurTripsThemeDefaults.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         GlassCircleActionButton(
             icon = Icons.Filled.ChevronLeft,
@@ -383,23 +394,28 @@ private fun StageControlsDock(
         )
 
         val playDesc = stringResource(if (state.isPlaying) R.string.playback_pause else R.string.playback_play)
-        EditorialPrimaryButton(
-            onClick = {
-                onWake()
-                actions.onTogglePlayPause()
-            },
-            shape = CircleShape,
-            height = 38.dp,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier
-                .width(46.dp)
-                .semantics { contentDescription = playDesc },
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.height(44.dp),
         ) {
-            Icon(
-                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
+            EditorialPrimaryButton(
+                onClick = {
+                    onWake()
+                    actions.onTogglePlayPause()
+                },
+                shape = CircleShape,
+                height = 38.dp,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier
+                    .width(46.dp)
+                    .semantics { contentDescription = playDesc },
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
 
         GlassCircleActionButton(
@@ -413,35 +429,43 @@ private fun StageControlsDock(
         )
 
         val speedDesc = stringResource(R.string.playback_speed_cycle)
-        Surface(
-            onClick = {
-                onWake()
-                actions.onCycleSpeed()
-            },
-            shape = CircleShape,
-            color = colors.glass,
-            border = BorderStroke(1.dp, colors.glassBorder),
-            shadowElevation = 8.dp,
-            tonalElevation = 0.dp,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .height(38.dp)
-                .widthIn(min = 40.dp)
-                .semantics { contentDescription = speedDesc },
+                .height(44.dp)
+                .widthIn(min = 44.dp)
+                .clip(CircleShape)
+                .semantics { contentDescription = speedDesc }
+                .clickable(role = Role.Button) {
+                    onWake()
+                    actions.onCycleSpeed()
+                },
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(horizontal = 8.dp),
+            Surface(
+                shape = CircleShape,
+                color = colors.glass,
+                border = BorderStroke(1.dp, colors.glassBorder),
+                shadowElevation = 8.dp,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .height(38.dp)
+                    .widthIn(min = 40.dp),
             ) {
-                Text(
-                    text = state.speedLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        text = state.speedLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 

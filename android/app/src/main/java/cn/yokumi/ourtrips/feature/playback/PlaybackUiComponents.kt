@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.feature.playback
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -45,10 +46,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -72,11 +73,7 @@ import kotlin.math.roundToInt
 
 /** 获取当前 Compose 配置对应的平台 Locale（兼容 API 24+）。 */
 @Composable
-internal fun currentPlatformLocale(): Locale {
-    val configuration = LocalConfiguration.current
-    val locales = configuration.locales
-    return if (!locales.isEmpty) locales[0] else LocalLocale.current.platformLocale
-}
+internal fun currentPlatformLocale(): Locale = LocalLocale.current.platformLocale
 
 /** 格式化时钟中的日期与时间段（`5 月 2 日 14:30` / `May 2 14:30`）。 */
 internal fun formatClockDateTime(clock: PlaybackClock, locale: Locale): String {
@@ -336,59 +333,64 @@ internal fun PlaybackStopCostRow(cost: CostInfo, modifier: Modifier = Modifier) 
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
             .background(colors.inlineFill)
             .padding(horizontal = 9.dp, vertical = 6.dp),
     ) {
-        Icon(
-            imageVector = if (isFood) Icons.Outlined.Restaurant else Icons.AutoMirrored.Outlined.ReceiptLong,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
-            modifier = Modifier.size(13.dp),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        cost.verdict?.let { verdict ->
-            val verdictColor = when (verdict) {
-                CostVerdict.GOOD -> colors.good
-                CostVerdict.OK -> colors.warn
-                CostVerdict.BAD -> colors.danger
-            }
-            val labelRes = when (cost.kind) {
-                CostKind.FOOD -> when (verdict) {
-                    CostVerdict.GOOD -> R.string.verdict_food_good
-                    CostVerdict.OK -> R.string.verdict_food_ok
-                    CostVerdict.BAD -> R.string.verdict_food_bad
-                }
-
-                CostKind.GENERAL -> when (verdict) {
-                    CostVerdict.GOOD -> R.string.verdict_general_good
-                    CostVerdict.OK -> R.string.verdict_general_ok
-                    CostVerdict.BAD -> R.string.verdict_general_bad
-                }
-            }
-            Text(
-                text = stringResource(labelRes),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = verdictColor,
-                maxLines = 1,
-                modifier = Modifier
-                    .background(verdictColor.copy(alpha = 0.12f), CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = if (isFood) Icons.Outlined.Restaurant else Icons.AutoMirrored.Outlined.ReceiptLong,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(13.dp),
             )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            cost.verdict?.let { verdict ->
+                val verdictColor = when (verdict) {
+                    CostVerdict.GOOD -> colors.good
+                    CostVerdict.OK -> colors.warn
+                    CostVerdict.BAD -> colors.danger
+                }
+                val labelRes = when (cost.kind) {
+                    CostKind.FOOD -> when (verdict) {
+                        CostVerdict.GOOD -> R.string.verdict_food_good
+                        CostVerdict.OK -> R.string.verdict_food_ok
+                        CostVerdict.BAD -> R.string.verdict_food_bad
+                    }
+
+                    CostKind.GENERAL -> when (verdict) {
+                        CostVerdict.GOOD -> R.string.verdict_general_good
+                        CostVerdict.OK -> R.string.verdict_general_ok
+                        CostVerdict.BAD -> R.string.verdict_general_bad
+                    }
+                }
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = verdictColor,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(verdictColor.copy(alpha = 0.12f), CircleShape)
+                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         cost.amount?.takeIf { it > 0.0 }?.let { amount ->
             Text(
                 text = CurrencyText.formatCurrency(amount, cost.currency),
@@ -472,7 +474,7 @@ internal fun PlaybackSummaryStatsGrid(
     }
 }
 
-/** 回放顶部与沉浸控制坞共用的毛玻璃圆形操作按钮。 */
+/** 回放顶部与沉浸控制坞共用的毛玻璃圆形操作按钮（外层保障 44dp 触控热区，视觉保持 38dp）。 */
 @Composable
 internal fun GlassCircleActionButton(
     icon: ImageVector,
@@ -483,26 +485,32 @@ internal fun GlassCircleActionButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val colors = OurTripsThemeDefaults.colors
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = colors.glass,
-        border = BorderStroke(1.dp, colors.glassBorder),
-        shadowElevation = 8.dp,
-        tonalElevation = 0.dp,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(38.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .semantics { this.contentDescription = contentDescription },
+            .size(44.dp)
+            .clip(CircleShape)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(17.dp),
-            )
+        Surface(
+            shape = CircleShape,
+            color = colors.glass,
+            border = BorderStroke(1.dp, colors.glassBorder),
+            shadowElevation = 8.dp,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .size(38.dp)
+                .alpha(if (enabled) 1f else 0.4f),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,11 +48,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.EditorialDropdownMenu
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
-import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 
 @Composable
 internal fun CollapsedMiniBar(
@@ -84,17 +85,18 @@ internal fun CollapsedMiniBar(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { actions.onSetCardCollapsed(false) },
+                        .clickable { actions.onSetCardCollapsed(false) }
+                        .padding(vertical = 6.dp),
                 ) {
                     Text(
                         text = state.trip.title,
@@ -115,47 +117,65 @@ internal fun CollapsedMiniBar(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EditorialSecondaryButton(
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val prevEnabled = state.slideIndex > 0
+                    val prevDesc = stringResource(R.string.playback_prev_stop)
+                    CompactCircleTouchButton(
+                        visualSize = 32.dp,
+                        contentDescription = prevDesc,
+                        enabled = prevEnabled,
                         onClick = actions.onPreviousSlide,
-                        enabled = state.slideIndex > 0,
-                        shape = CircleShape,
-                        height = 32.dp,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.width(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.ChevronLeft,
-                            contentDescription = stringResource(R.string.playback_prev_stop),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(16.dp),
                         )
                     }
-                    EditorialPrimaryButton(
-                        onClick = actions.onTogglePlayPause,
-                        shape = CircleShape,
-                        height = 32.dp,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.width(36.dp),
+
+                    val playDesc = stringResource(
+                        if (state.isPlaying) R.string.playback_pause else R.string.playback_play,
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .semantics { contentDescription = playDesc }
+                            .clickable(role = Role.Button, onClick = actions.onTogglePlayPause),
                     ) {
-                        Icon(
-                            imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(
-                                if (state.isPlaying) R.string.playback_pause else R.string.playback_play,
-                            ),
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(32.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     }
-                    EditorialSecondaryButton(
+
+                    val nextEnabled = state.slideIndex < state.slides.lastIndex
+                    val nextDesc = stringResource(R.string.playback_next_stop)
+                    CompactCircleTouchButton(
+                        visualSize = 32.dp,
+                        contentDescription = nextDesc,
+                        enabled = nextEnabled,
                         onClick = actions.onNextSlide,
-                        enabled = state.slideIndex < state.slides.lastIndex,
-                        shape = CircleShape,
-                        height = 32.dp,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.width(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = stringResource(R.string.playback_next_stop),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -177,25 +197,17 @@ internal fun FooterControlDock(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         // 左侧播放传输按钮组（上一站 / 播放暂停 / 下一站，长按上/下一站展开按天与首尾跳转菜单）
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 val prevEnabled = state.slideIndex > 0
                 val prevDesc = stringResource(R.string.playback_prev_stop)
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    tonalElevation = 0.dp,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
-                        .alpha(if (prevEnabled) 1f else 0.45f)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .semantics { contentDescription = prevDesc }
                         .combinedClickable(
@@ -206,13 +218,23 @@ internal fun FooterControlDock(
                         )
                         .testTag("playback.prevButton"),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronLeft,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .alpha(if (prevEnabled) 1f else 0.45f),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.ChevronLeft,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
                 EditorialDropdownMenu(
@@ -265,14 +287,10 @@ internal fun FooterControlDock(
             Box {
                 val nextEnabled = state.slideIndex < state.slides.lastIndex
                 val nextDesc = stringResource(R.string.playback_next_stop)
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    tonalElevation = 0.dp,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
-                        .alpha(if (nextEnabled) 1f else 0.45f)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .semantics { contentDescription = nextDesc }
                         .combinedClickable(
@@ -283,13 +301,23 @@ internal fun FooterControlDock(
                         )
                         .testTag("playback.nextButton"),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .alpha(if (nextEnabled) 1f else 0.45f),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
                 EditorialDropdownMenu(
@@ -317,30 +345,43 @@ internal fun FooterControlDock(
         Spacer(Modifier.weight(1f))
 
         // 右侧体验按钮组：倍速 + 3D 飞越视角（仅 Mapbox Standard 3D 可见）+ 沉浸放映
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             val speedDesc = stringResource(R.string.playback_speed_cycle)
-            EditorialSecondaryButton(
-                onClick = actions.onCycleSpeed,
-                shape = CircleShape,
-                height = 32.dp,
-                contentPadding = PaddingValues(horizontal = 9.dp),
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .widthIn(min = 38.dp)
+                    .height(44.dp)
+                    .widthIn(min = 44.dp)
+                    .clip(CircleShape)
                     .semantics { contentDescription = speedDesc }
+                    .clickable(role = Role.Button, onClick = actions.onCycleSpeed)
                     .testTag("playback.speedButton"),
             ) {
-                Text(
-                    text = state.speedLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .widthIn(min = 38.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 9.dp),
+                    ) {
+                        Text(
+                            text = state.speedLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
 
             if (supports3DFlyover) {
@@ -349,44 +390,72 @@ internal fun FooterControlDock(
                 val bgColor = if (state.isFlyover) scheme.primary else scheme.surface
                 val fgColor = if (state.isFlyover) scheme.onPrimary else scheme.onSurface
                 val borderColor = if (state.isFlyover) scheme.primary else scheme.outline
-                Surface(
+                CompactCircleTouchButton(
+                    visualSize = 32.dp,
+                    contentDescription = flyoverDesc,
+                    containerColor = bgColor,
+                    borderColor = borderColor,
                     onClick = actions.onToggleFlyover,
-                    shape = CircleShape,
-                    color = bgColor,
-                    border = BorderStroke(1.dp, borderColor),
-                    tonalElevation = 0.dp,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .semantics { contentDescription = flyoverDesc }
-                        .testTag("playback.flyoverButton"),
+                    modifier = Modifier.testTag("playback.flyoverButton"),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (state.isFlyover) Icons.Filled.Landscape else Icons.Outlined.Landscape,
-                            contentDescription = null,
-                            tint = fgColor,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (state.isFlyover) Icons.Filled.Landscape else Icons.Outlined.Landscape,
+                        contentDescription = null,
+                        tint = fgColor,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
 
             val stageDesc = stringResource(R.string.playback_stage_enter)
-            EditorialSecondaryButton(
+            CompactCircleTouchButton(
+                visualSize = 32.dp,
+                contentDescription = stageDesc,
                 onClick = { actions.onSetStagePresentation(true) },
-                shape = CircleShape,
-                height = 32.dp,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier
-                    .width(32.dp)
-                    .semantics { contentDescription = stageDesc }
-                    .testTag("playback.stageButton"),
+                modifier = Modifier.testTag("playback.stageButton"),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Slideshow,
                     contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp),
                 )
+            }
+        }
+    }
+}
+
+/** 保持精致视觉圆钮尺寸的同时，在外层补齐 44dp 最小触控热区。 */
+@Composable
+private fun CompactCircleTouchButton(
+    visualSize: Dp,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = MaterialTheme.colorScheme.outline,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .size(visualSize)
+                .alpha(if (enabled) 1f else 0.45f),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                content()
             }
         }
     }

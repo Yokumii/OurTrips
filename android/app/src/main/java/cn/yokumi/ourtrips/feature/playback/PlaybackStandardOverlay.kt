@@ -136,92 +136,94 @@ private fun StandardTopBar(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Surface(
-            shape = CircleShape,
-            color = colors.glass,
-            border = BorderStroke(1.dp, colors.glassBorder),
-            shadowElevation = 8.dp,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .height(38.dp)
-                .testTag("playback.liveClockPill"),
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = Modifier.padding(start = 6.dp, end = 12.dp),
+            Surface(
+                shape = CircleShape,
+                color = colors.glass,
+                border = BorderStroke(1.dp, colors.glassBorder),
+                shadowElevation = 8.dp,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .height(38.dp)
+                    .testTag("playback.liveClockPill"),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(tripAccent.copy(alpha = 0.18f), CircleShape),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.padding(start = 6.dp, end = 12.dp),
                 ) {
-                    Icon(
-                        imageVector = RouteModeUi.iconFor(state.activeMode),
-                        contentDescription = null,
-                        tint = tripAccent,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-
-                val clock = state.currentClock
-                if (clock != null) {
-                    Text(
-                        text = stringResource(R.string.playback_day_label, clock.day),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = formatClockDateTime(clock, locale),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                } else {
-                    Text(
-                        text = state.trip.title,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                val currentStop = state.currentStop
-                if (currentStop != null) {
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(3.dp)
-                            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f), CircleShape),
-                    )
-                    Text(
-                        text = currentStop.shortPlaceName ?: stringResource(R.string.playback_en_route),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+                            .size(24.dp)
+                            .background(tripAccent.copy(alpha = 0.18f), CircleShape),
+                    ) {
+                        Icon(
+                            imageVector = RouteModeUi.iconFor(state.activeMode),
+                            contentDescription = null,
+                            tint = tripAccent,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+
+                    val clock = state.currentClock
+                    if (clock != null) {
+                        Text(
+                            text = stringResource(R.string.playback_day_label, clock.day),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = formatClockDateTime(clock, locale),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    } else {
+                        Text(
+                            text = state.trip.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    val currentStop = state.currentStop
+                    if (currentStop != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(3.dp)
+                                .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f), CircleShape),
+                        )
+                        Text(
+                            text = currentStop.shortPlaceName ?: stringResource(R.string.playback_en_route),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.weight(1f))
 
         GlassCircleActionButton(
             icon = if (state.isCardCollapsed) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -298,7 +300,6 @@ private fun EditorialPlaybackCard(
                                 photoIndex = state.photoIndex,
                                 isOrganization = state.isOrganization,
                                 onSelectPhoto = actions.onSelectPhoto,
-                                onStepPhoto = actions.onStepPhoto,
                                 onOpenLightbox = onOpenLightbox,
                                 onOpenCalendarDate = onOpenCalendarDate,
                             )
@@ -321,7 +322,7 @@ private fun EditorialPlaybackCard(
                 state = state,
                 supports3DFlyover = supports3DFlyover,
                 actions = actions,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
     }
