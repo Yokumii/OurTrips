@@ -2,6 +2,8 @@ package cn.yokumi.ourtrips.feature.playback.export
 
 import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.os.Handler
+import android.os.Looper
 import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapStyleOption
@@ -66,7 +68,10 @@ internal class MapboxSnapshotterProvider(
     @Volatile
     private var isReleased = false
 
+    @Volatile
     private var snapshotter: Snapshotter? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override suspend fun prepare(initialCamera: VideoCamera): Boolean = withContext(Dispatchers.Main.immediate) {
         if (isCancelled || isReleased || token.isBlank()) return@withContext false
@@ -122,7 +127,8 @@ internal class MapboxSnapshotterProvider(
 
     override fun cancel() {
         isCancelled = true
-        snapshotter?.let { instance ->
+        val instance = snapshotter ?: return
+        runOnMainThread {
             runCatching { instance.cancel() }
         }
     }
@@ -136,8 +142,18 @@ internal class MapboxSnapshotterProvider(
     private fun releaseInternal() {
         val instance = snapshotter ?: return
         snapshotter = null
-        runCatching { instance.cancel() }
-        runCatching { instance.destroy() }
+        runOnMainThread {
+            runCatching { instance.cancel() }
+            runCatching { instance.destroy() }
+        }
+    }
+
+    private inline fun runOnMainThread(crossinline action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+        } else {
+            mainHandler.post { action() }
+        }
     }
 
     private fun resolvedStyleUri(): String {

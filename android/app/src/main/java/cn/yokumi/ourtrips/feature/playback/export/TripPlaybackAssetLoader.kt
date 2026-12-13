@@ -59,8 +59,8 @@ internal class SingleFrameTimestampIterator(private val timestampUs: Long) : Tim
  * 在后台协程中逐帧推进 [TripVideoFrameEvaluator]，调用 [BasemapFrameProvider] 与 [TripVideoFrameCompositor]
  * 合成帧画面，再通过 [SampleConsumer.queueInputBitmap] 携带精确微秒时间戳推送给 Media3 硬件编码管线。
  *
- * 注意：Media3 1.5+ 将 `queueInputBitmap` 传入的位图视作不可变并异步上传 GPU，
- * 因此采用 4 槽位环形缓冲，避免覆写正在被 GL 线程读取的上一帧像素。
+ * 注意：Media3 `BitmapTextureManager` 会在纹理上传完成后主动调用 `bitmap.recycle()` 接管位图生命周期，
+ * 因此每帧分配独立位图，并通过在途位图队列监测回收状态施加背压，避免复用已回收位图或内存暴涨。
  */
 @OptIn(UnstableApi::class)
 internal class TripPlaybackAssetLoader(
@@ -80,7 +80,7 @@ internal class TripPlaybackAssetLoader(
     private val renderedFrames = AtomicInteger(0)
 
     private val scope = CoroutineScope(SupervisorJob() + renderDispatcher)
-    private val ringBuffers = ArrayList<Bitmap>(RING_BUFFER_SIZE)
+    private val inFlightBitmaps = ArrayDeque<Bitmap>(MAX_IN_FLIGHT_BITMAPS)
 
     @Volatile
     private var released = false
@@ -96,7 +96,7 @@ internal class TripPlaybackAssetLoader(
         listener.onTrackCount(1)
 
         val inputFormat = Format.Builder()
-            .setSampleMimeType(MimeTypes.VIDEO_RAW)
+            .setSampleMimeType(MimeTypes.IMAGE_RAW)
             .setWidth(width)
             .setHeight(height)
             .setFrameRate(TripVideoPlan.FPS.toFloat())
@@ -140,10 +140,6 @@ internal class TripPlaybackAssetLoader(
         val isExternalBasemap = basemapProvider.tier == BasemapTier.MAPBOX_3D_SNAPSHOT
         val fallbackBackdrop = if (isExternalBasemap) null else basemapProvider
 
-        repeat(RING_BUFFER_SIZE) {
-            ringBuffers.add(createBitmap(width, height, Bitmap.Config.ARGB_8888))
-        }
-
         for (frameIdx in 0 until totalFrames) {
             scope.coroutineContext.ensureActive()
             if (released) return
@@ -177,8 +173,11 @@ internal class TripPlaybackAssetLoader(
             scope.coroutineContext.ensureActive()
             if (released) return
 
-            val targetBitmap = ringBuffers[frameIdx % RING_BUFFER_SIZE]
-            val canvas = Canvas(targetBitmap)
+            waitForInFlightSlot()
+            if (released) return
+
+            val frameBitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(frameBitmap)
             compositor.drawFrame(
                 canvas = canvas,
                 prepared = prepared,
@@ -187,11 +186,16 @@ internal class TripPlaybackAssetLoader(
             )
 
             val shouldPreview = frameIdx == 0 || frameIdx % PREVIEW_STRIDE == 0 || frameIdx == totalFrames - 1
-            val previewBitmap = if (shouldPreview) createPreviewThumbnail(targetBitmap) else null
+            val previewBitmap = if (shouldPreview) createPreviewThumbnail(frameBitmap) else null
 
             val ptsUs = SingleFrameTimestampIterator.frameTimestampUs(frameIdx)
-            val queued = queueBitmapWithBackpressure(consumer, targetBitmap, ptsUs)
-            if (!queued || released) return
+            val queued = queueBitmapWithBackpressure(consumer, frameBitmap, ptsUs)
+            if (!queued) {
+                if (!frameBitmap.isRecycled) frameBitmap.recycle()
+                return
+            }
+            inFlightBitmaps.addLast(frameBitmap)
+            if (released) return
 
             val doneCount = frameIdx + 1
             renderedFrames.set(doneCount)
@@ -202,6 +206,23 @@ internal class TripPlaybackAssetLoader(
 
         if (!released) {
             consumer.signalEndOfVideoInput()
+        }
+    }
+
+    private suspend fun waitForInFlightSlot() {
+        var waitedMs = 0L
+        while (!released) {
+            scope.coroutineContext.ensureActive()
+            while (inFlightBitmaps.isNotEmpty() && inFlightBitmaps.first().isRecycled) {
+                inFlightBitmaps.removeFirst()
+            }
+            if (inFlightBitmaps.size < MAX_IN_FLIGHT_BITMAPS) return
+            if (waitedMs >= MAX_IN_FLIGHT_WAIT_MS) {
+                inFlightBitmaps.removeFirst()
+                return
+            }
+            delay(BACKPRESSURE_DELAY_MS.milliseconds)
+            waitedMs += BACKPRESSURE_DELAY_MS
         }
     }
 
@@ -238,7 +259,7 @@ internal class TripPlaybackAssetLoader(
         basemapProvider.cancel()
         lastExternalFrame?.recycle()
         lastExternalFrame = null
-        ringBuffers.clear()
+        inFlightBitmaps.clear()
     }
 
     internal class Factory(
@@ -268,7 +289,8 @@ internal class TripPlaybackAssetLoader(
     }
 
     private companion object {
-        const val RING_BUFFER_SIZE: Int = 4
+        const val MAX_IN_FLIGHT_BITMAPS: Int = 4
+        const val MAX_IN_FLIGHT_WAIT_MS: Long = 1_000L
         const val PREVIEW_STRIDE: Int = 12
         const val PROGRESS_STRIDE: Int = 6
         const val PREVIEW_MAX_WIDTH_PX: Int = 360

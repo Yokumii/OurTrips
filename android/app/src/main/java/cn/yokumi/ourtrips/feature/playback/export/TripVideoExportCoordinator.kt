@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.feature.playback.export
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.MediaItem
@@ -144,6 +145,11 @@ internal class Media3TransformerEncoderRunner(
                         exportResult: ExportResult,
                         exportException: ExportException,
                     ) {
+                        Log.e(
+                            TAG,
+                            "Media3 video export failed (errorCode=${exportException.errorCodeName})",
+                            exportException,
+                        )
                         if (cont.isActive) {
                             cont.resumeWithException(
                                 TripVideoExportException.EncodingFailed(
@@ -178,6 +184,7 @@ internal class Media3TransformerEncoderRunner(
     }
 
     private companion object {
+        const val TAG: String = "TripVideoExport"
         const val VIDEO_BITRATE_BPS: Int = 10_000_000
     }
 }
@@ -271,7 +278,7 @@ class TripVideoExportCoordinator private constructor(
                     ),
                 )
             }
-        } catch (cancelled: CancellationException) {
+        } catch (_: CancellationException) {
             throw TripVideoExportException.Cancelled()
         }
         currentCoroutineContext().ensureActive()
@@ -280,7 +287,7 @@ class TripVideoExportCoordinator private constructor(
         onProgress(TripVideoExportProgress(phase = TripVideoExportPhase.PreparingMap, fraction = 0.15))
         val basemapProvider = try {
             basemapPreparer(request, plan, darkCanvas, initialCamera)
-        } catch (cancelled: CancellationException) {
+        } catch (_: CancellationException) {
             throw TripVideoExportException.Cancelled()
         }
 
@@ -341,7 +348,7 @@ class TripVideoExportCoordinator private constructor(
                 basemapTier = basemapProvider.tier,
                 used3DFlyover = request.config.flyover,
             )
-        } catch (cancelled: CancellationException) {
+        } catch (_: CancellationException) {
             runCatching { outputFile.delete() }
             throw TripVideoExportException.Cancelled()
         } catch (e: TripVideoExportException) {
