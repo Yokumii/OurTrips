@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
+import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.InitialAvatar
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.geo.GeoMath
@@ -300,6 +302,7 @@ internal fun MapTripDetailSheetContent(
     currentUserId: String = "",
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
 ) {
     val trip = detail.trip
     LazyColumn(
@@ -347,30 +350,78 @@ internal fun MapTripDetailSheetContent(
                     )
                 }
 
-                EditorialPrimaryButton(
-                    onClick = { onOpenFullTrip(trip.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .testTag("map.tripDetail.openFull"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Route,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.map_trip_open_full),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
+                if (detail.moments.isNotEmpty() && onStartPlayback != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    ) {
+                        EditorialPrimaryButton(
+                            onClick = { onStartPlayback(trip.id, null) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("map.tripDetail.playback"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.playback_entry_button),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        EditorialSecondaryButton(
+                            onClick = { onOpenFullTrip(trip.id) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("map.tripDetail.openFull"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Route,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.map_trip_open_full),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    EditorialPrimaryButton(
+                        onClick = { onOpenFullTrip(trip.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .testTag("map.tripDetail.openFull"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Route,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.map_trip_open_full),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -476,6 +527,7 @@ internal fun MapTripDetailSheetContent(
                     canModify = canModify,
                     onEdit = onEditMoment?.let { edit -> { edit(moment) } },
                     onDelete = onDeleteMoment?.let { delete -> { delete(moment.id) } },
+                    onPlayFromHere = onStartPlayback?.let { start -> { start(trip.id, moment.id) } },
                 )
             }
         }
@@ -644,6 +696,7 @@ private fun MapSheetMomentCard(
     canModify: Boolean = false,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onPlayFromHere: (() -> Unit)? = null,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     Surface(
@@ -691,6 +744,16 @@ private fun MapSheetMomentCard(
                     maxLines = 1,
                 )
                 Spacer(Modifier.weight(1f))
+                if (onPlayFromHere != null) {
+                    IconButton(onClick = onPlayFromHere, modifier = Modifier.size(26.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.playback_play_from_here),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 if (canModify && onEdit != null) {
                     IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
                         Icon(

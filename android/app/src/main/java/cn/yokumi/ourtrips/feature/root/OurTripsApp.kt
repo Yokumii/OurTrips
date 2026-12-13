@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -38,8 +39,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.designsystem.isSystemReducedMotion
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
+import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
@@ -48,6 +51,9 @@ import cn.yokumi.ourtrips.feature.editor.SpaceSettingsActions
 import cn.yokumi.ourtrips.feature.editor.TripEditorActions
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
+import cn.yokumi.ourtrips.feature.playback.PlaybackUiActions
+import cn.yokumi.ourtrips.feature.playback.TripPlaybackViewModel
+import cn.yokumi.ourtrips.feature.playback.export.TripVideoExportSheet
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
@@ -115,7 +121,9 @@ internal fun OurTripsRoot(
     mainShellContent: @Composable () -> Unit = {
         val shellViewModel: AppShellViewModel = hiltViewModel()
         val mapViewModel: MapViewModel = hiltViewModel()
+        val playbackViewModel: TripPlaybackViewModel = hiltViewModel()
         val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
+        val isPlaybackActive by playbackViewModel.isActive.collectAsStateWithLifecycle()
         val spaceSettingsState by shellViewModel.spaceSettings.state.collectAsStateWithLifecycle()
         val isSeedingDemo by shellViewModel.spaceSettings.isSeedingDemo.collectAsStateWithLifecycle()
         val billEditorState by shellViewModel.tripsAndBills.billEditor.collectAsStateWithLifecycle()
@@ -181,7 +189,10 @@ internal fun OurTripsRoot(
             onAcceptInvite = shellViewModel::acceptInvite,
             onEnterExistingSpace = shellViewModel::enterExistingSpace,
             lightbox = shellState.lightbox,
-            onDismissLightbox = shellViewModel::dismissLightbox,
+            onDismissLightbox = {
+                shellViewModel.dismissLightbox()
+                playbackViewModel.resumeAfterLightboxIfNeeded()
+            },
             spaceSettings = spaceSettingsState,
             spaceSettingsActions = spaceSettingsActions,
             billEditor = billEditorState,
@@ -205,10 +216,51 @@ internal fun OurTripsRoot(
             },
             onCancelPickCoordinate = shellViewModel.moments::cancelMapCoordinatePick,
             onOpenTripEditor = shellViewModel.tripsAndBills::openTripEditor,
+            onStartPlayback = { tripId, startMomentId ->
+                mapViewModel.setYear(null)
+                playbackViewModel.start(
+                    tripId = tripId,
+                    startMomentId = startMomentId,
+                )
+            },
             isSyncingRoutes = isSyncingRoutes,
             onSyncRoutes = shellViewModel.tripsAndBills::syncRoutes,
             isSeedingDemo = isSeedingDemo,
             onSeedDemo = { shellViewModel.spaceSettings.seedDemo(dismissSettingsOnSuccess = false) },
+        )
+        var exportingVideoTrip by remember { mutableStateOf<TripDTO?>(null) }
+        val playbackActions = remember(playbackViewModel) {
+            PlaybackUiActions(
+                onTogglePlayPause = playbackViewModel::togglePlayPause,
+                onReplay = playbackViewModel::replay,
+                onNextSlide = playbackViewModel::nextSlide,
+                onPreviousSlide = playbackViewModel::previousSlide,
+                onStepDay = playbackViewModel::stepDay,
+                onJumpToSlide = playbackViewModel::jumpToSlide,
+                onSelectPhoto = playbackViewModel::selectPhoto,
+                onStepPhoto = playbackViewModel::stepPhoto,
+                onCycleSpeed = playbackViewModel::cycleSpeed,
+                onToggleFlyover = playbackViewModel::toggleFlyover,
+                onSetStagePresentation = playbackViewModel::setStagePresentation,
+                onSetCardCollapsed = playbackViewModel::setCardCollapsed,
+                onPauseForBackground = playbackViewModel::pauseForBackground,
+                onExportVideo = {
+                    val currentTrip = playbackViewModel.uiState.value?.trip
+                    if (currentTrip != null) {
+                        playbackViewModel.pauseForBackground()
+                        exportingVideoTrip = currentTrip
+                    }
+                },
+                onClose = playbackViewModel::stop,
+            )
+        }
+        val playbackBindings = ShellPlaybackBindings(
+            isActive = isPlaybackActive,
+            overlayFlow = playbackViewModel.mapOverlay,
+            uiStateFlow = playbackViewModel.uiState,
+            slideProgressFlow = playbackViewModel.slideProgress,
+            actions = playbackActions,
+            onPauseForLightbox = playbackViewModel::pauseForLightbox,
         )
         MainShell(
             session = sessionState,
@@ -219,6 +271,7 @@ internal fun OurTripsRoot(
             mapTab = mapTab,
             modals = modals,
             actions = contentActions,
+            playback = playbackBindings,
             isPickingCoordinate = isPickingCoordinate,
             reviewTabContent = { currentSpace, onOpenTrip, onOpenCalendarDate, onRefresh ->
                 val reviewViewModel: ReviewViewModel = hiltViewModel()
@@ -232,6 +285,21 @@ internal fun OurTripsRoot(
                 )
             },
         )
+        val exportTrip = exportingVideoTrip
+        val exportSnapshot = spaceState.snapshot
+        if (exportTrip != null && exportSnapshot != null) {
+            val systemDark = isSystemInDarkTheme()
+            val isMapDark = mapTab.settings.isMapDark(systemDark = systemDark)
+            TripVideoExportSheet(
+                trip = exportTrip,
+                snapshot = exportSnapshot,
+                availableYears = SnapshotIndexes.availableYears(exportSnapshot),
+                mapSettings = mapTab.settings,
+                isMapDark = isMapDark,
+                onDismiss = { exportingVideoTrip = null },
+                onShowMessage = mapViewModel::showMessage,
+            )
+        }
     },
 ) {
     val navController = rememberNavController()

@@ -4,6 +4,9 @@ import cn.yokumi.ourtrips.core.config.ServerConfig
 import cn.yokumi.ourtrips.core.data.preferences.LastSpaceStore
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.MapSettingsStore
+import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettings
+import cn.yokumi.ourtrips.core.data.preferences.PlaybackSettingsStore
+import cn.yokumi.ourtrips.core.media.MediaPreloader
 import cn.yokumi.ourtrips.core.model.AcceptInviteResponse
 import cn.yokumi.ourtrips.core.model.AuthMeResponse
 import cn.yokumi.ourtrips.core.model.AuthSessionResponse
@@ -110,6 +113,36 @@ class FakeMapSettingsStore(initial: MapSettings = MapSettings.Default) : MapSett
 
     override suspend fun reset() {
         _settings.value = MapSettings.Default
+    }
+}
+
+/** 内存里的回放偏好设置替身。 */
+class FakePlaybackSettingsStore(
+    initial: PlaybackSettings = PlaybackSettings.Default,
+    private val onEnsureLoaded: (suspend () -> PlaybackSettings?)? = null,
+) : PlaybackSettingsStore {
+    private val _settings = MutableStateFlow(initial)
+    override val settings: StateFlow<PlaybackSettings> = _settings.asStateFlow()
+
+    override suspend fun ensureLoaded() {
+        val loaded = onEnsureLoaded?.invoke() ?: return
+        _settings.value = loaded.copy(speed = PlaybackSettings.normalizeSpeed(loaded.speed))
+    }
+
+    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
+        _settings.update { current ->
+            val next = transform(current)
+            next.copy(speed = PlaybackSettings.normalizeSpeed(next.speed))
+        }
+    }
+}
+
+/** 记录预热路径的媒体预加载替身。 */
+class FakeMediaPreloader : MediaPreloader {
+    val preloadedPaths = mutableListOf<String>()
+
+    override suspend fun preload(path: String, mimeTypeHint: String?) {
+        preloadedPaths += path
     }
 }
 

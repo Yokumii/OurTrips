@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withScale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.yokumi.ourtrips.core.data.preferences.MapLightOption
 import cn.yokumi.ourtrips.core.data.preferences.MapProjectionOption
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
@@ -44,9 +45,12 @@ import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
 import cn.yokumi.ourtrips.core.model.PlaceDTO
+import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.RouteMode
 import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.ui.tripColorHex
+import com.mapbox.android.gestures.MoveGestureDetector
+import com.mapbox.android.gestures.RotateGestureDetector
 import com.mapbox.android.gestures.ShoveGestureDetector
 import com.mapbox.android.gestures.StandardScaleGestureDetector
 import com.mapbox.bindgen.Value
@@ -90,6 +94,8 @@ import com.mapbox.maps.extension.style.sources.getSourceAs
 import com.mapbox.maps.plugin.animation.MapAnimationOptions
 import com.mapbox.maps.plugin.animation.easeTo
 import com.mapbox.maps.plugin.attribution.attribution
+import com.mapbox.maps.plugin.gestures.OnMoveListener
+import com.mapbox.maps.plugin.gestures.OnRotateListener
 import com.mapbox.maps.plugin.gestures.OnScaleListener
 import com.mapbox.maps.plugin.gestures.OnShoveListener
 import com.mapbox.maps.plugin.gestures.gestures
@@ -97,8 +103,12 @@ import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.viewannotation.geometry
 import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 private const val FOG_SOURCE_ID = "ourtrips-fog"
 private const val FOG_LAYER_ID = "ourtrips-fog"
@@ -150,6 +160,8 @@ internal fun MapboxTravelMap(
     bottomChromeInset: Dp = 0.dp,
     isPickingCoordinate: Boolean = false,
     onPickCoordinate: ((LatLng) -> Unit)? = null,
+    playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
+    playbackBottomInsetDpFlow: StateFlow<Float> = DefaultPlaybackBottomInsetFlow,
     screenshotRequestRevision: Int = 0,
     onScreenshotCaptured: ((Bitmap?) -> Unit)? = null,
 ) {
@@ -159,10 +171,16 @@ internal fun MapboxTravelMap(
         MapboxOptions.accessToken = mapboxToken
     }
 
+    val isPlaybackActiveFlow = remember(playbackOverlayFlow) {
+        playbackOverlayFlow.map { it != null }.distinctUntilChanged()
+    }
+    val isPlaybackActive by isPlaybackActiveFlow.collectAsStateWithLifecycle(initialValue = false)
+
     val systemDark = isSystemInDarkTheme()
     val latestIsPicking by rememberUpdatedState(isPickingCoordinate)
     val latestOnPickCoordinate by rememberUpdatedState(onPickCoordinate)
     val latestOnScreenshotCaptured by rememberUpdatedState(onScreenshotCaptured)
+    val latestHasPlayback by rememberUpdatedState(isPlaybackActive)
     var clockHour by remember { mutableIntStateOf(MapSettings.currentHourOfDay()) }
     LaunchedEffect(settings.light == MapLightOption.TIME) {
         if (settings.light != MapLightOption.TIME) return@LaunchedEffect
@@ -232,17 +250,22 @@ internal fun MapboxTravelMap(
         }
     }
 
-    val routeFeatureCollection = remember(visibleTrips, selectedTripId, availableYears) {
-        buildRouteFeatureCollection(
-            visibleTrips = visibleTrips,
-            focusedTripId = selectedTripId,
-            availableYears = availableYears,
-        )
+    val routeFeatureCollection = remember(visibleTrips, selectedTripId, availableYears, isPlaybackActive) {
+        if (isPlaybackActive) {
+            FeatureCollection.fromFeatures(emptyList())
+        } else {
+            buildRouteFeatureCollection(
+                visibleTrips = visibleTrips,
+                focusedTripId = selectedTripId,
+                availableYears = availableYears,
+            )
+        }
     }
 
     val density = LocalDensity.current
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     var pitchedByHand by remember { mutableStateOf(false) }
+    var playbackCameraReleased by remember { mutableStateOf(false) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var styleReadyRevision by remember { mutableIntStateOf(0) }
     var isFirstFrameReady by remember { mutableStateOf(false) }
@@ -287,7 +310,7 @@ internal fun MapboxTravelMap(
         val map = mapView?.mapboxMap ?: return
         val state = map.cameraState
         val targetPitch = latestSettings.targetPitch(state.zoom)
-        if (kotlin.math.abs(state.pitch - targetPitch) <= 0.5) return
+        if (abs(state.pitch - targetPitch) <= 0.5) return
         map.easeTo(
             CameraOptions.Builder().pitch(targetPitch).build(),
             MapAnimationOptions.mapAnimationOptions { duration(PITCH_EASE_DURATION_MS) },
@@ -337,7 +360,7 @@ internal fun MapboxTravelMap(
     // 响应外部相机指令（聚焦地点 / 适配旅程范围 / 定位当前位置 / 回到初始视图）。
     LaunchedEffect(cameraRequest?.revision) {
         val request = cameraRequest ?: return@LaunchedEffect
-        if (request.revision <= 0 || mapViewRef == null) return@LaunchedEffect
+        if (request.revision <= 0 || mapViewRef == null || latestHasPlayback) return@LaunchedEffect
         if (request.target is MapCameraTarget.FitAll) {
             pitchedByHand = false
         }
@@ -350,6 +373,25 @@ internal fun MapboxTravelMap(
             onApply = { spec, durationMs -> applyCamera(spec, animated = true, durationMs = durationMs) },
         )
     }
+
+    MapboxPlaybackCameraEffect(
+        playbackOverlayFlow = playbackOverlayFlow,
+        playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
+        mapViewRef = mapViewRef,
+        mapSize = mapSize,
+        isCameraReleased = { playbackCameraReleased },
+        onResetCameraReleased = { playbackCameraReleased = false },
+        pitchForZoom = latestSettings::targetPitch,
+        onApplyCamera = { spec, durationMs -> applyCamera(spec = spec, animated = true, durationMs = durationMs) },
+    )
+
+    MapboxPlaybackLayersEffect(
+        playbackOverlayFlow = playbackOverlayFlow,
+        mapViewRef = mapViewRef,
+        styleReadyRevision = styleReadyRevision,
+        isMapDark = isMapDark,
+        isStandard3D = settings.style.isStandard3D,
+    )
 
     // 切换自动倾斜开关或底图样式时重置手动俯仰标记并调整俯仰角。
     LaunchedEffect(settings.autoTilt, settings.style) {
@@ -396,30 +438,59 @@ internal fun MapboxTravelMap(
         val shoveListener = object : OnShoveListener {
             override fun onShoveBegin(detector: ShoveGestureDetector) {
                 pitchedByHand = true
+                if (latestHasPlayback) playbackCameraReleased = true
             }
 
             override fun onShove(detector: ShoveGestureDetector) = Unit
 
             override fun onShoveEnd(detector: ShoveGestureDetector) = Unit
         }
+        val moveListener = object : OnMoveListener {
+            override fun onMoveBegin(detector: MoveGestureDetector) {
+                if (latestHasPlayback) playbackCameraReleased = true
+            }
+
+            override fun onMove(detector: MoveGestureDetector): Boolean = false
+
+            override fun onMoveEnd(detector: MoveGestureDetector) = Unit
+        }
+        val rotateListener = object : OnRotateListener {
+            override fun onRotateBegin(detector: RotateGestureDetector) {
+                if (latestHasPlayback) playbackCameraReleased = true
+            }
+
+            override fun onRotate(detector: RotateGestureDetector) = Unit
+
+            override fun onRotateEnd(detector: RotateGestureDetector) = Unit
+        }
         val scaleListener = object : OnScaleListener {
-            override fun onScaleBegin(detector: StandardScaleGestureDetector) = Unit
+            override fun onScaleBegin(detector: StandardScaleGestureDetector) {
+                if (latestHasPlayback) playbackCameraReleased = true
+            }
 
             override fun onScale(detector: StandardScaleGestureDetector) = Unit
 
             override fun onScaleEnd(detector: StandardScaleGestureDetector) {
-                if (!latestPitchedByHand && latestSettings.style.isStandard3D && latestSettings.autoTilt) {
+                if (!latestPitchedByHand &&
+                    !latestHasPlayback &&
+                    latestSettings.style.isStandard3D &&
+                    latestSettings.autoTilt
+                ) {
                     easePitchForCurrentZoom(mapView)
                 }
             }
         }
         mapView.gestures.addOnShoveListener(shoveListener)
+        mapView.gestures.addOnMoveListener(moveListener)
+        mapView.gestures.addOnRotateListener(rotateListener)
         mapView.gestures.addOnScaleListener(scaleListener)
         onDispose {
             styleLoadedCancelable.cancel()
             mapLoadedCancelable.cancel()
             frameFinishedCancelable.cancel()
             mapView.gestures.removeOnShoveListener(shoveListener)
+            mapView.gestures.removeOnMoveListener(moveListener)
+            mapView.gestures.removeOnRotateListener(rotateListener)
             mapView.gestures.removeOnScaleListener(scaleListener)
         }
     }
@@ -472,6 +543,7 @@ internal fun MapboxTravelMap(
                         )
                         return@MapboxMap true
                     }
+                    if (latestHasPlayback) return@MapboxMap false
                     val mapView = mapViewRef ?: return@MapboxMap false
                     val pixel = mapView.mapboxMap.pixelForCoordinate(point)
                     mapView.mapboxMap.queryRenderedFeatures(
@@ -549,13 +621,14 @@ internal fun MapboxTravelMap(
                     }
                 }
 
-                // 同步用户 2D 定位蓝点（按需开启）。
-                MapEffect(showUserLocationPuck) { mapView ->
+                // 同步用户 2D 定位蓝点（按需开启，回放期间隐藏）。
+                val effectiveShowPuck = showUserLocationPuck && !isPlaybackActive
+                MapEffect(effectiveShowPuck) { mapView ->
                     mapView.location.updateSettings {
-                        enabled = showUserLocationPuck
-                        pulsingEnabled = showUserLocationPuck
+                        enabled = effectiveShowPuck
+                        pulsingEnabled = effectiveShowPuck
                         puckBearingEnabled = true
-                        if (showUserLocationPuck) {
+                        if (effectiveShowPuck) {
                             locationPuck = createDefault2DPuck(withBearing = true)
                         }
                     }
@@ -570,41 +643,48 @@ internal fun MapboxTravelMap(
                     }
                 }
 
-                // 渲染地点标记（照片相框 / 分类圆标 + 年份色点 + 记录数徽章 + 名称标签）。
-                for (place in visiblePlaces) {
-                    key(place.id) {
-                        val isDimmed = selectedYear != null && place.id !in activePlaceIds
-                        val accentColor = placeYearColor(
-                            placeId = place.id,
-                            moments = moments,
-                            trips = trips,
-                            allYears = availableYears,
-                            selectedYear = selectedYear,
-                        )
-                        ViewAnnotation(
-                            options = viewAnnotationOptions {
-                                geometry(Point.fromLngLat(place.longitude, place.latitude))
-                                allowOverlap(true)
-                                allowOverlapWithPuck(true)
-                                variableAnchors(
-                                    listOf(
-                                        ViewAnnotationAnchorConfig.Builder()
-                                            .anchor(ViewAnnotationAnchor.BOTTOM)
-                                            .build(),
-                                    ),
-                                )
-                            },
-                        ) {
-                            OurTripsTheme(darkTheme = isMapDark) {
-                                PlacePin(
-                                    place = place,
-                                    coverMedia = coverMediaByPlace[place.id],
-                                    momentCount = momentCountByPlace[place.id] ?: 0,
-                                    accentColor = accentColor,
-                                    isSelected = selectedPlaceId == place.id,
-                                    isDimmed = isDimmed,
-                                    onClick = { onSelectPlace(place.id) },
-                                )
+                if (isPlaybackActive) {
+                    MapboxPlaybackAnnotations(
+                        playbackOverlayFlow = playbackOverlayFlow,
+                        isMapDark = isMapDark,
+                    )
+                } else {
+                    // 渲染地点标记（照片相框 / 分类圆标 + 年份色点 + 记录数徽章 + 名称标签）。
+                    for (place in visiblePlaces) {
+                        key(place.id) {
+                            val isDimmed = selectedYear != null && place.id !in activePlaceIds
+                            val accentColor = placeYearColor(
+                                placeId = place.id,
+                                moments = moments,
+                                trips = trips,
+                                allYears = availableYears,
+                                selectedYear = selectedYear,
+                            )
+                            ViewAnnotation(
+                                options = viewAnnotationOptions {
+                                    geometry(Point.fromLngLat(place.longitude, place.latitude))
+                                    allowOverlap(true)
+                                    allowOverlapWithPuck(true)
+                                    variableAnchors(
+                                        listOf(
+                                            ViewAnnotationAnchorConfig.Builder()
+                                                .anchor(ViewAnnotationAnchor.BOTTOM)
+                                                .build(),
+                                        ),
+                                    )
+                                },
+                            ) {
+                                OurTripsTheme(darkTheme = isMapDark) {
+                                    PlacePin(
+                                        place = place,
+                                        coverMedia = coverMediaByPlace[place.id],
+                                        momentCount = momentCountByPlace[place.id] ?: 0,
+                                        accentColor = accentColor,
+                                        isSelected = selectedPlaceId == place.id,
+                                        isDimmed = isDimmed,
+                                        onClick = { onSelectPlace(place.id) },
+                                    )
+                                }
                             }
                         }
                     }

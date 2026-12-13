@@ -11,9 +11,11 @@ import cn.yokumi.ourtrips.core.data.cache.SnapshotCache
 import cn.yokumi.ourtrips.core.media.AndroidPhotoUploadPreparer
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaCacheSeeder
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaLoader
+import cn.yokumi.ourtrips.core.media.AuthenticatedMediaPreloader
 import cn.yokumi.ourtrips.core.media.AvatarCacheDirectory
 import cn.yokumi.ourtrips.core.media.MediaCacheDirectory
 import cn.yokumi.ourtrips.core.media.MediaCacheSeeder
+import cn.yokumi.ourtrips.core.media.MediaPreloader
 import cn.yokumi.ourtrips.core.media.PhotoUploadPreparer
 import cn.yokumi.ourtrips.core.network.OurTripsJson
 import dagger.Module
@@ -82,4 +84,9 @@ object AppModule {
     @Singleton
     fun provideMediaCacheSeeder(loader: AuthenticatedMediaLoader): MediaCacheSeeder =
         AuthenticatedMediaCacheSeeder(loader = loader)
+
+    @Provides
+    @Singleton
+    fun provideMediaPreloader(loader: AuthenticatedMediaLoader): MediaPreloader =
+        AuthenticatedMediaPreloader(loader = loader)
 }

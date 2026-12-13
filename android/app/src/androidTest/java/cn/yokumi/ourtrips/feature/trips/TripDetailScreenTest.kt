@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -213,5 +214,38 @@ class TripDetailScreenTest {
         composeRule.onNodeWithText(context.getString(R.string.bill_delete_confirm_title)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.bill_delete_confirm)).performClick()
         composeRule.runOnIdle { assertEquals("bill_1", deletedBillId) }
+    }
+
+    @Test
+    fun playbackButtonsTriggerTripAndMomentPlaybackCallbacks() {
+        val snapshot = sampleSnapshot(role = SpaceRole.OWNER)
+        val calls = mutableListOf<Pair<String, String?>>()
+
+        composeRule.setContent {
+            OurTripsTheme {
+                TripDetailScreen(
+                    space = ActiveSpaceState(slug = snapshot.space.slug, snapshot = snapshot),
+                    indexes = SnapshotIndexes(snapshot),
+                    tripId = "trp_1",
+                    onBack = {},
+                    onStartPlayback = { tripId, startMomentId ->
+                        calls += tripId to startMomentId
+                    },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("tripDetail.playbackButton").performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.playback_play_from_here)).performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    "trp_1" to null,
+                    "trp_1" to "mom_1",
+                ),
+                calls,
+            )
+        }
     }
 }

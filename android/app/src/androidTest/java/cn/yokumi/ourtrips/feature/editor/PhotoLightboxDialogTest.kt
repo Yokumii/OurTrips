@@ -2,6 +2,7 @@ package cn.yokumi.ourtrips.feature.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,8 +76,10 @@ class PhotoLightboxDialogTest {
     @Test
     fun tappingBlankBackdropDismissesLightbox() {
         var dismissed = false
+        var doubleTapTimeoutMillis = 0L
 
         composeRule.setContent {
+            doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 OurTripsTheme {
                     PhotoLightboxDialog(
@@ -89,6 +92,8 @@ class PhotoLightboxDialogTest {
         }
 
         composeRule.onNodeWithTag("lightbox.page.med_0").performClick()
+        // detectTapGestures 同时注册了 onDoubleTap，需推进时钟超过双击超时窗口才会触发 onTap。
+        composeRule.mainClock.advanceTimeBy(doubleTapTimeoutMillis + 100L)
         composeRule.runOnIdle { assertTrue(dismissed) }
     }
 }

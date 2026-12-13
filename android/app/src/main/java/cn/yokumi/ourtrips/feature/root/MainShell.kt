@@ -75,6 +75,7 @@ import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.LocalFloatingChromeInsets
 import cn.yokumi.ourtrips.core.designsystem.OurTripsTheme
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
+import cn.yokumi.ourtrips.core.model.DEFAULT_PLAYBACK_BOTTOM_INSET_DP
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -83,10 +84,12 @@ import cn.yokumi.ourtrips.feature.calendar.CalendarTabScreen
 import cn.yokumi.ourtrips.feature.editor.SpaceSettingsTab
 import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapTabScreen
+import cn.yokumi.ourtrips.feature.playback.TripPlaybackOverlay
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.trips.TripDetailScreen
 import cn.yokumi.ourtrips.feature.trips.TripsTabScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private val FLOATING_TOP_BAR_CLEARANCE = 56.dp
 private val FLOATING_BOTTOM_DOCK_HEIGHT = 58.dp
@@ -147,6 +150,7 @@ internal fun MainShell(
     modifier: Modifier = Modifier,
     modals: ShellModalBindings = ShellModalBindings(),
     actions: ShellContentActions = ShellContentActions(),
+    playback: ShellPlaybackBindings = ShellPlaybackBindings(),
     isPickingCoordinate: Boolean = false,
     reviewTabContent: @Composable (
         space: ActiveSpaceState,
@@ -171,6 +175,7 @@ internal fun MainShell(
     // 快照不变时复用同一份查找表，供各 Tab 读取。
     val indexes = space.snapshot?.let { snapshot -> remember(snapshot) { SnapshotIndexes(snapshot) } }
     var calendarFocusRequest by remember { mutableStateOf<CalendarFocusRequest?>(null) }
+    val playbackBottomInsetDpFlow = remember { MutableStateFlow(DEFAULT_PLAYBACK_BOTTOM_INSET_DP) }
 
     val systemDark = isSystemInDarkTheme()
     val hasMapboxToken = space.snapshot?.effectiveMapboxToken?.trim()?.isNotEmpty() == true
@@ -185,6 +190,19 @@ internal fun MainShell(
         if (isPickingCoordinate) {
             navController.navigateToTab(MapTabRoute)
             navController.popBackStack(MapHomeRoute, inclusive = false)
+        }
+    }
+
+    LaunchedEffect(playback.isActive) {
+        if (playback.isActive) {
+            val activeTab = mainTabs.firstOrNull { navController.currentDestination.inTab(it.route) }
+            if (activeTab != null && activeTab.route != MapTabRoute) {
+                navController.popBackStack(activeTab.homeRoute, inclusive = false)
+            }
+            navController.navigateToTab(MapTabRoute)
+            navController.popBackStack(MapHomeRoute, inclusive = false)
+        } else {
+            playbackBottomInsetDpFlow.value = DEFAULT_PLAYBACK_BOTTOM_INSET_DP
         }
     }
 
@@ -233,6 +251,9 @@ internal fun MainShell(
                     onDeletePlace = actions.onDeletePlace,
                     onEditMoment = actions.onEditMoment,
                     onDeleteMoment = actions.onDeleteMoment,
+                    playbackOverlayFlow = playback.overlayFlow,
+                    playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
+                    onStartPlayback = actions.onStartPlayback,
                 )
             }
         }
@@ -271,6 +292,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -315,6 +337,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -362,6 +385,7 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
@@ -403,14 +427,40 @@ internal fun MainShell(
                             onEditMoment = actions.onEditMoment,
                             onDeleteMoment = actions.onDeleteMoment,
                             onEditTrip = actions.onOpenTripEditor,
+                            onStartPlayback = actions.onStartPlayback,
                         )
                     }
                 }
             }
         }
 
+        // 逐站回放覆盖层（位于地图画布上方、全局模态下方；回放期间隐藏常规悬浮顶/底栏）。
+        if (playback.isActive && isMapHome) {
+            TripPlaybackOverlay(
+                uiStateFlow = playback.uiStateFlow,
+                slideProgressFlow = playback.slideProgressFlow,
+                isMapCanvasDark = isMapCanvasDark,
+                supports3DFlyover = hasMapboxToken && mapTab.settings.style.isStandard3D,
+                actions = playback.actions,
+                onOpenLightbox = { media, index ->
+                    playback.onPauseForLightbox()
+                    actions.onOpenLightbox(media, index)
+                },
+                onOpenCalendarDate = { dateKey ->
+                    playback.actions.onClose()
+                    openCalendarDate(dateKey)
+                },
+                onBottomInsetMeasured = { heightDp ->
+                    if (heightDp > 0f) {
+                        playbackBottomInsetDpFlow.value = heightDp
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         // 地图首页：悬浮玻璃顶栏（空间切换胶囊 + 用户头像）直接浮在全出血地图上方。
-        if (isTopLevel && isMapHome) {
+        if (isTopLevel && isMapHome && !playback.isActive) {
             OurTripsTheme(darkTheme = floatingChromeDark) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +528,7 @@ internal fun MainShell(
         }
 
         // 悬浮玻璃胶囊底栏（对齐 iOS 26 悬浮 TabView 与 DESIGN.md 悬浮玻璃规范）。
-        if (isTopLevel) {
+        if (isTopLevel && !playback.isActive) {
             OurTripsTheme(darkTheme = floatingChromeDark) {
                 EditorialBottomTabBar(
                     currentDestination = currentDestination,

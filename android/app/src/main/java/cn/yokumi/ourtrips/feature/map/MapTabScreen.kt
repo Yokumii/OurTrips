@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
@@ -76,8 +77,10 @@ import cn.yokumi.ourtrips.core.geo.FogOfWarResult
 import cn.yokumi.ourtrips.core.geo.GeoMath
 import cn.yokumi.ourtrips.core.geo.LatLng
 import cn.yokumi.ourtrips.core.media.ShareImageHelper
+import cn.yokumi.ourtrips.core.model.DEFAULT_PLAYBACK_BOTTOM_INSET_DP
 import cn.yokumi.ourtrips.core.model.MediaDTO
 import cn.yokumi.ourtrips.core.model.MomentDTO
+import cn.yokumi.ourtrips.core.model.PlaybackMapOverlay
 import cn.yokumi.ourtrips.core.model.SpaceType
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SnapshotIndexes
@@ -86,8 +89,15 @@ import cn.yokumi.ourtrips.feature.root.SpaceTabShell
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal val EmptyPlaybackOverlayFlow: StateFlow<PlaybackMapOverlay?> = MutableStateFlow(null)
+internal val DefaultPlaybackBottomInsetFlow: StateFlow<Float> = MutableStateFlow(DEFAULT_PLAYBACK_BOTTOM_INSET_DP)
 
 private val MAP_OVERLAY_PADDING = 14.dp
 private val MAP_FLOATING_BUTTON_SIZE = 40.dp
@@ -121,6 +131,9 @@ internal fun MapTabScreen(
     onDeletePlace: ((String) -> Unit)? = null,
     onEditMoment: ((MomentDTO) -> Unit)? = null,
     onDeleteMoment: ((String) -> Unit)? = null,
+    playbackOverlayFlow: StateFlow<PlaybackMapOverlay?> = EmptyPlaybackOverlayFlow,
+    playbackBottomInsetDpFlow: StateFlow<Float> = DefaultPlaybackBottomInsetFlow,
+    onStartPlayback: ((tripId: String, startMomentId: String?) -> Unit)? = null,
 ) {
     val snapshot = space.snapshot
     if (snapshot == null) {
@@ -223,9 +236,22 @@ internal fun MapTabScreen(
         }
     }
 
+    val isPlaybackActiveFlow = remember(playbackOverlayFlow) {
+        playbackOverlayFlow.map { it != null }.distinctUntilChanged()
+    }
+    val isPlaybackActive by isPlaybackActiveFlow.collectAsStateWithLifecycle(initialValue = false)
+
     val (locationController, launchLocationPermission) = rememberMapLocationController()
     DisposableEffect(locationController) {
         onDispose { locationController.cancel() }
+    }
+
+    LaunchedEffect(isPlaybackActive) {
+        if (isPlaybackActive) {
+            selectedPlaceId = null
+            selectedTripId = null
+            showSettingsSheet = false
+        }
     }
 
     LaunchedEffect(selectedPlaceId) {
@@ -277,6 +303,8 @@ internal fun MapTabScreen(
                 bottomChromeInset = bottomDockInset,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
+                playbackOverlayFlow = playbackOverlayFlow,
+                playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
                 screenshotRequestRevision = screenshotRequestRevision,
                 onScreenshotCaptured = { bitmap -> shareCapturedMap(rawBitmap = bitmap, isMapbox = true) },
             )
@@ -306,6 +334,8 @@ internal fun MapTabScreen(
                 bottomControlsInset = controlsBottomInset + 96.dp,
                 isPickingCoordinate = isPickingCoordinate,
                 onPickCoordinate = onPickCoordinate,
+                playbackOverlayFlow = playbackOverlayFlow,
+                playbackBottomInsetDpFlow = playbackBottomInsetDpFlow,
                 modifier = Modifier.drawWithContent {
                     vectorGraphicsLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(vectorGraphicsLayer)
@@ -314,8 +344,8 @@ internal fun MapTabScreen(
         }
 
         // 地图悬浮控件随底图深浅自适应对比度（对齐 iOS `.environment(\.colorScheme, isMapCanvasDark)`）。
-        // 切至其他 Tab 时挂起覆盖层与弹窗，仅保活底层地图画布，避免语义泄漏或弹窗覆盖其他页面。
-        if (isActive) {
+        // 切至其他 Tab 或回放激活时挂起常规覆盖层与弹窗，仅保活底层地图画布。
+        if (isActive && !isPlaybackActive) {
             OurTripsTheme(darkTheme = isMapCanvasDark) {
                 val colors = OurTripsThemeDefaults.colors
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -499,7 +529,9 @@ internal fun MapTabScreen(
         }
         val isOrganization = snapshot.space.type == SpaceType.ORGANIZATION
         val isAdmin = snapshot.space.isAdmin
-        if (isActive && indexes != null && !isPickingCoordinate && (activePlace != null || activeTrip != null)) {
+        if (isActive && !isPlaybackActive && indexes != null && !isPickingCoordinate &&
+            (activePlace != null || activeTrip != null)
+        ) {
             val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             EditorialModalBottomSheet(
                 onDismissRequest = {
@@ -566,13 +598,19 @@ internal fun MapTabScreen(
                         currentUserId = currentUserId,
                         onEditMoment = onEditMoment,
                         onDeleteMoment = onDeleteMoment,
+                        onStartPlayback = onStartPlayback?.let { start ->
+                            { tripId, startMomentId ->
+                                selectedTripId = null
+                                start(tripId, startMomentId)
+                            }
+                        },
                     )
                 }
             }
         }
 
         // 地图设置底部抽屉（完整对齐 iOS `MapSettingsSheet`）。
-        if (isActive && showSettingsSheet) {
+        if (isActive && !isPlaybackActive && showSettingsSheet) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             EditorialModalBottomSheet(
                 onDismissRequest = { showSettingsSheet = false },
