@@ -575,7 +575,7 @@
     <string name="video_export_phase_media">Preloading trip photos (%1$d/%2$d)…</string>
     <string name="video_export_phase_data">Preparing trip data…</string>
     <string name="video_export_phase_map">Preparing high-res basemap…</string>
-    <string name="video_export_phase_rendering">Rendering playback video (%1$d%%)…</string>
+    <string name="video_export_phase_rendering">Rendering playback video (%1$d/%2$d frames)…</string>
     <string name="video_export_phase_finishing">Muxing MP4 video…</string>
     <string name="video_export_rendering_default">Generating playback video…</string>
     <string name="video_export_rendering_hint">Hardware-encoded locally with no extra traffic. Keep the app in foreground.</string>

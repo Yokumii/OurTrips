@@ -136,8 +136,15 @@ class TripVideoExportViewModel @Inject constructor(
                     ),
                     onProgress = { progress ->
                         _uiState.update { current ->
-                            if (current.stage is TripVideoExportStage.Rendering) {
-                                current.copy(stage = TripVideoExportStage.Rendering(progress))
+                            val existingStage = current.stage
+                            if (existingStage is TripVideoExportStage.Rendering) {
+                                val retainedPreview = progress.previewBitmap
+                                    ?: existingStage.progress.previewBitmap
+                                current.copy(
+                                    stage = TripVideoExportStage.Rendering(
+                                        progress.copy(previewBitmap = retainedPreview),
+                                    ),
+                                )
                             } else {
                                 current
                             }
@@ -203,7 +210,7 @@ class TripVideoExportViewModel @Inject constructor(
         onSaved: () -> Unit,
     ) {
         val result = (_uiState.value.stage as? TripVideoExportStage.Completed)?.result ?: return
-        if (_uiState.value.isSavingToGallery) return
+        if (_uiState.value.isSavingToGallery || _uiState.value.savedToGallery) return
         _uiState.update { it.copy(isSavingToGallery = true, errorMessage = null) }
 
         viewModelScope.launch {

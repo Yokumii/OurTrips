@@ -575,7 +575,7 @@
     <string name="video_export_phase_media">正在预加载旅程照片（%1$d/%2$d）…</string>
     <string name="video_export_phase_data">正在准备旅程数据…</string>
     <string name="video_export_phase_map">正在准备高清地图底图…</string>
-    <string name="video_export_phase_rendering">正在渲染回放视频（%1$d%%）…</string>
+    <string name="video_export_phase_rendering">正在渲染回放视频（%1$d/%2$d 帧）…</string>
     <string name="video_export_phase_finishing">正在封装 MP4 视频…</string>
     <string name="video_export_rendering_default">正在生成回放视频…</string>
     <string name="video_export_rendering_hint">全程本地硬件编码，不消耗额外流量，请保持应用在前台</string>

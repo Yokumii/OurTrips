@@ -18,6 +18,7 @@ import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.MapSnapshotOptions
 import com.mapbox.maps.Size
 import com.mapbox.maps.SnapshotOverlay
+import com.mapbox.maps.SnapshotOverlayOptions
 import com.mapbox.maps.SnapshotStyleListener
 import com.mapbox.maps.Snapshotter
 import com.mapbox.maps.Style
@@ -88,7 +89,12 @@ internal class MapboxSnapshotterProvider(
             .pixelRatio(PIXEL_RATIO)
             .build()
 
-        val instance = runCatching { Snapshotter(context, options) }.getOrNull() ?: return@withContext false
+        val overlayOptions = SnapshotOverlayOptions(
+            showLogo = false,
+            showAttributes = false,
+        )
+        val instance = runCatching { Snapshotter(context, options, overlayOptions) }.getOrNull()
+            ?: return@withContext false
         snapshotter = instance
 
         val styleLoaded = loadStyleWithTimeout(instance, STYLE_LOAD_TIMEOUT_MS)

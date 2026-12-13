@@ -27,10 +27,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,7 +65,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,7 +75,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,17 +105,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.data.preferences.MapSettings
 import cn.yokumi.ourtrips.core.data.preferences.VideoExportAspectRatio
 import cn.yokumi.ourtrips.core.designsystem.BrandIcon
 import cn.yokumi.ourtrips.core.designsystem.BrandIconStyle
+import cn.yokumi.ourtrips.core.designsystem.EditorialModalBottomSheet
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.EditorialSwitch
@@ -122,6 +134,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * 暖纸编辑风旅程回放视频导出底部抽屉（对齐 iOS `TripVideoExportSheet`）：
@@ -191,15 +204,39 @@ internal fun TripVideoExportSheet(
         tripColor(trip = trip, allYears = availableYears)
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    val isExporting = uiState.stage is TripVideoExportStage.Rendering
+    val latestIsExporting by rememberUpdatedState(isExporting)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target -> !(target == SheetValue.Hidden && latestIsExporting) },
+    )
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val finishDismiss: () -> Unit = {
+        viewModel.cleanupAndReset()
+        onDismiss()
+    }
+    val dismissSmoothly: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true
+            scope.launch {
+                runCatching { sheetState.hide() }
+            }.invokeOnCompletion {
+                finishDismiss()
+            }
+        }
+    }
+
+    EditorialModalBottomSheet(
         onDismissRequest = {
-            viewModel.cleanupAndReset()
-            onDismiss()
+            if (!latestIsExporting && !isDismissing) {
+                isDismissing = true
+                finishDismiss()
+            }
         },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isExporting),
     ) {
         TripVideoExportSheetContent(
             trip = trip,
@@ -224,10 +261,7 @@ internal fun TripVideoExportSheet(
                 )
             },
             onCancelExport = viewModel::cancelExport,
-            onDismiss = {
-                viewModel.cleanupAndReset()
-                onDismiss()
-            },
+            onDismiss = dismissSmoothly,
             onSaveToGallery = {
                 viewModel.saveToGallery(
                     context = context,
@@ -282,10 +316,15 @@ internal fun TripVideoExportSheetContent(
         }
     }
 
+    val scrollState = rememberScrollState()
+    LaunchedEffect(uiState.stage::class) {
+        scrollState.scrollTo(0)
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 18.dp)
             .padding(bottom = 28.dp)
             .testTag("videoExport.sheet"),
@@ -407,7 +446,9 @@ private fun SetupStageContent(
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
         ) {
             for (ratio in VideoExportAspectRatio.entries) {
                 val selected = config.aspectRatio == ratio
@@ -435,6 +476,7 @@ private fun SetupStageContent(
                     tonalElevation = 0.dp,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(role = Role.RadioButton) {
                             onUpdateConfig { it.copy(aspectRatio = ratio) }
@@ -447,7 +489,9 @@ private fun SetupStageContent(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(26.dp),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -977,6 +1021,7 @@ private fun RenderingStageContent(
     onCancelExport: () -> Unit,
 ) {
     val frac = progress.fraction.coerceIn(0.02, 1.0).toFloat()
+    val animatedFrac by animateFloatAsState(targetValue = frac, label = "exportProgress")
     val pct = (frac * 100f).roundToInt()
     val isPortrait = config.aspectRatio.isPortrait
     val previewMaxW = if (isPortrait) 196.dp else 312.dp
@@ -1050,7 +1095,7 @@ private fun RenderingStageContent(
             }
 
             LinearProgressIndicator(
-                progress = { frac },
+                progress = { animatedFrac },
                 color = tripAccent,
                 trackColor = colors.inlineFill,
                 modifier = Modifier
@@ -1098,27 +1143,48 @@ private fun CompletedStageContent(
 ) {
     val context = LocalContext.current
     val isPortrait = result.height > result.width
-    val playerHeight = if (isPortrait) 360.dp else 210.dp
+    val videoAspectRatio = remember(result.width, result.height) {
+        if (result.width > 0 && result.height > 0) {
+            result.width.toFloat() / result.height.toFloat()
+        } else if (isPortrait) {
+            9f / 16f
+        } else {
+            16f / 9f
+        }
+    }
     val fileSizeText = remember(result.fileSizeBytes, context) {
         Formatter.formatShortFileSize(context, result.fileSizeBytes)
     }
 
-    // 纯 Compose Media3 ExoPlayer + PlayerSurface 静音循环预览
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Black,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 14.dp,
-        tonalElevation = 0.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(playerHeight)
-            .testTag("videoExport.resultPreview"),
+    // 纯 Compose Media3 ExoPlayer + PlayerSurface（TextureView）按真实视频比例静音循环预览
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        LoopingVideoPreviewSurface(
-            videoFile = result.outputFile,
-            modifier = Modifier.fillMaxSize(),
-        )
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.Black,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = 14.dp,
+            tonalElevation = 0.dp,
+            modifier = (
+                if (isPortrait) {
+                    Modifier
+                        .height(360.dp)
+                        .aspectRatio(videoAspectRatio, matchHeightConstraintsFirst = true)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(videoAspectRatio)
+                }
+                )
+                .testTag("videoExport.resultPreview"),
+        ) {
+            LoopingVideoPreviewSurface(
+                videoFile = result.outputFile,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 
     Row(
@@ -1152,7 +1218,7 @@ private fun CompletedStageContent(
     ) {
         EditorialPrimaryButton(
             onClick = onSaveToGallery,
-            enabled = !isSavingToGallery,
+            enabled = !isSavingToGallery && !savedToGallery,
             shape = RoundedCornerShape(14.dp),
             height = 46.dp,
             modifier = Modifier
@@ -1328,11 +1394,24 @@ private fun LoopingVideoPreviewSurface(videoFile: File, modifier: Modifier = Mod
             prepare()
         }
     }
-    DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer.release() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(exoPlayer, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> exoPlayer.pause()
+                Lifecycle.Event.ON_RESUME -> exoPlayer.play()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            exoPlayer.release()
+        }
     }
     PlayerSurface(
         player = exoPlayer,
+        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         modifier = modifier,
     )
 }
@@ -1348,12 +1427,9 @@ private fun phaseLabel(phase: TripVideoExportPhase): String = when (phase) {
     TripVideoExportPhase.PreparingMap -> stringResource(R.string.video_export_phase_map)
 
     is TripVideoExportPhase.Rendering -> {
-        val pct = if (phase.totalFrames > 0) {
-            (phase.frame.toDouble() / phase.totalFrames.toDouble() * 100.0).roundToInt()
-        } else {
-            0
-        }
-        stringResource(R.string.video_export_phase_rendering, pct)
+        val total = phase.totalFrames.coerceAtLeast(1)
+        val current = phase.frame.coerceIn(0, total)
+        stringResource(R.string.video_export_phase_rendering, current, total)
     }
 
     TripVideoExportPhase.Finishing -> stringResource(R.string.video_export_phase_finishing)

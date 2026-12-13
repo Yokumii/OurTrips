@@ -312,6 +312,7 @@ class TripVideoExportCoordinator private constructor(
             )
 
             // 3. 逐帧渲染并交由 Media3 Transformer 硬件编码封装
+            var lastPreviewBitmap: Bitmap? = null
             encoderRunner.encode(
                 plan = plan,
                 config = request.config,
@@ -322,17 +323,26 @@ class TripVideoExportCoordinator private constructor(
                 basemapProvider = basemapProvider,
                 outputFile = outputFile,
             ) { frame, totalFrames, previewBitmap ->
+                if (previewBitmap != null && !previewBitmap.isRecycled) {
+                    lastPreviewBitmap = previewBitmap
+                }
                 val frac = 0.16 + 0.80 * (frame.toDouble() / totalFrames.coerceAtLeast(1).toDouble())
                 onProgress(
                     TripVideoExportProgress(
                         phase = TripVideoExportPhase.Rendering(frame = frame, totalFrames = totalFrames),
                         fraction = frac,
-                        previewBitmap = previewBitmap,
+                        previewBitmap = lastPreviewBitmap,
                     ),
                 )
             }
 
-            onProgress(TripVideoExportProgress(phase = TripVideoExportPhase.Finishing, fraction = 1.0))
+            onProgress(
+                TripVideoExportProgress(
+                    phase = TripVideoExportPhase.Finishing,
+                    fraction = 1.0,
+                    previewBitmap = lastPreviewBitmap,
+                ),
+            )
 
             val fileSize = withContext(ioDispatcher) {
                 if (outputFile.isFile) outputFile.length() else 0L
