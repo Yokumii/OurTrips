@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Slideshow
@@ -405,6 +406,21 @@ internal fun FooterControlDock(
                         modifier = Modifier.size(16.dp),
                     )
                 }
+            }
+
+            val exportDesc = stringResource(R.string.video_export_entry)
+            CompactCircleTouchButton(
+                visualSize = 32.dp,
+                contentDescription = exportDesc,
+                onClick = actions.onExportVideo,
+                modifier = Modifier.testTag("playback.exportVideoButton"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Movie,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp),
+                )
             }
 
             val stageDesc = stringResource(R.string.playback_stage_enter)

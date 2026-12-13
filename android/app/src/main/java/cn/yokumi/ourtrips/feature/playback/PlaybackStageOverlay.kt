@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Landscape
@@ -315,6 +316,7 @@ internal fun PlaybackStageOverlay(
                             tripAccent = tripAccent,
                             onReplay = actions.onReplay,
                             onBackToCard = { actions.onSetStagePresentation(false) },
+                            onExportVideo = actions.onExportVideo,
                         )
 
                         is PlaybackSlide.Day, null -> Unit
@@ -480,6 +482,16 @@ private fun StageControlsDock(
                 },
             )
         }
+
+        GlassCircleActionButton(
+            icon = Icons.Filled.Movie,
+            contentDescription = stringResource(R.string.video_export_entry),
+            onClick = {
+                onWake()
+                actions.onExportVideo()
+            },
+            modifier = Modifier.testTag("playback.stageExportVideoButton"),
+        )
 
         GlassCircleActionButton(
             icon = Icons.Filled.Close,

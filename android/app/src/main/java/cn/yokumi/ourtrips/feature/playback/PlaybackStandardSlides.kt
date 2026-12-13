@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.yokumi.ourtrips.R
 import cn.yokumi.ourtrips.core.designsystem.EditorialPrimaryButton
+import cn.yokumi.ourtrips.core.designsystem.EditorialSecondaryButton
 import cn.yokumi.ourtrips.core.designsystem.OurTripsThemeDefaults
 import cn.yokumi.ourtrips.core.media.AuthenticatedMediaImage
 import cn.yokumi.ourtrips.core.model.MediaDTO
@@ -437,7 +439,12 @@ internal fun StopSlideContent(
 }
 
 @Composable
-internal fun SummarySlideContent(state: TripPlaybackUiState, tripAccent: Color, onReplay: () -> Unit) {
+internal fun SummarySlideContent(
+    state: TripPlaybackUiState,
+    tripAccent: Color,
+    onReplay: () -> Unit,
+    onExportVideo: () -> Unit = {},
+) {
     val stats = state.summaryStats
     val columns = if (stats.size <= 4) 2 else 3
 
@@ -473,25 +480,48 @@ internal fun SummarySlideContent(state: TripPlaybackUiState, tripAccent: Color, 
                 )
             }
 
-            EditorialPrimaryButton(
-                onClick = onReplay,
-                shape = CircleShape,
-                height = 34.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.testTag("playback.replayButton"),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Replay,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.playback_replay_full),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                EditorialSecondaryButton(
+                    onClick = onExportVideo,
+                    shape = CircleShape,
+                    height = 34.dp,
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.testTag("playback.summaryExportVideoButton"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Movie,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.video_export_entry),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+
+                EditorialPrimaryButton(
+                    onClick = onReplay,
+                    shape = CircleShape,
+                    height = 34.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.testTag("playback.replayButton"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Replay,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.playback_replay_full),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 

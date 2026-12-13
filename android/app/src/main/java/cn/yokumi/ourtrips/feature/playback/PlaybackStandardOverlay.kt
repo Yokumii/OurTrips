@@ -310,6 +310,7 @@ private fun EditorialPlaybackCard(
                         state = state,
                         tripAccent = tripAccent,
                         onReplay = actions.onReplay,
+                        onExportVideo = actions.onExportVideo,
                     )
 
                     null -> Unit

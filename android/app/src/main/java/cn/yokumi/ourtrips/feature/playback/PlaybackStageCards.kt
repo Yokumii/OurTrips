@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Icon
@@ -224,6 +225,7 @@ internal fun StageSummaryCard(
     tripAccent: Color,
     onReplay: () -> Unit,
     onBackToCard: () -> Unit,
+    onExportVideo: () -> Unit = {},
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -297,6 +299,25 @@ internal fun StageSummaryCard(
                         fontWeight = FontWeight.Medium,
                     )
                 }
+            }
+
+            EditorialSecondaryButton(
+                onClick = onExportVideo,
+                shape = CircleShape,
+                height = 38.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Movie,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.video_export_entry),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }

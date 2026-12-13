@@ -226,4 +226,32 @@ class TripPlaybackOverlayTest {
         composeRule.onNodeWithTag("playback.exitStageButton").performClick()
         composeRule.onNodeWithTag("playback.card").assertIsDisplayed()
     }
+
+    @Test
+    fun exportVideoButtonsTriggerCallbackInStandardAndStageModes() {
+        var exportClicks = 0
+        var uiState by mutableStateOf(sampleUiState(slideIndex = 0, isPresentingStage = false, isPlaying = false))
+
+        composeRule.setContent {
+            TripPlaybackOverlayContent(
+                state = uiState,
+                isMapCanvasDark = false,
+                supports3DFlyover = true,
+                actions = PlaybackUiActions(
+                    onExportVideo = { exportClicks += 1 },
+                    onSetStagePresentation = { uiState = uiState.copy(isPresentingStage = it) },
+                ),
+                onOpenLightbox = { _, _ -> },
+                onOpenCalendarDate = {},
+            )
+        }
+
+        composeRule.onNodeWithTag("playback.exportVideoButton").performClick()
+        composeRule.onNodeWithTag("playback.stageButton").performClick()
+        composeRule.onNodeWithTag("playback.stageExportVideoButton").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(2, exportClicks)
+        }
+    }
 }

@@ -148,5 +148,6 @@ data class PlaybackUiActions(
     val onSetStagePresentation: (Boolean) -> Unit = {},
     val onSetCardCollapsed: (Boolean) -> Unit = {},
     val onPauseForBackground: () -> Unit = {},
+    val onExportVideo: () -> Unit = {},
     val onClose: () -> Unit = {},
 )

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -38,8 +39,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cn.yokumi.ourtrips.core.common.AppMessage
 import cn.yokumi.ourtrips.core.designsystem.isSystemReducedMotion
+import cn.yokumi.ourtrips.core.model.TripDTO
 import cn.yokumi.ourtrips.core.state.ActiveSpaceState
 import cn.yokumi.ourtrips.core.state.SessionState
+import cn.yokumi.ourtrips.core.state.SnapshotIndexes
 import cn.yokumi.ourtrips.feature.auth.AuthScreen
 import cn.yokumi.ourtrips.feature.auth.AuthViewModel
 import cn.yokumi.ourtrips.feature.editor.BillEditorActions
@@ -50,6 +53,7 @@ import cn.yokumi.ourtrips.feature.map.MapTabBindings
 import cn.yokumi.ourtrips.feature.map.MapViewModel
 import cn.yokumi.ourtrips.feature.playback.PlaybackUiActions
 import cn.yokumi.ourtrips.feature.playback.TripPlaybackViewModel
+import cn.yokumi.ourtrips.feature.playback.export.TripVideoExportSheet
 import cn.yokumi.ourtrips.feature.review.ReviewTabBindings
 import cn.yokumi.ourtrips.feature.review.ReviewTabScreen
 import cn.yokumi.ourtrips.feature.review.ReviewViewModel
@@ -224,6 +228,7 @@ internal fun OurTripsRoot(
             isSeedingDemo = isSeedingDemo,
             onSeedDemo = { shellViewModel.spaceSettings.seedDemo(dismissSettingsOnSuccess = false) },
         )
+        var exportingVideoTrip by remember { mutableStateOf<TripDTO?>(null) }
         val playbackActions = remember(playbackViewModel) {
             PlaybackUiActions(
                 onTogglePlayPause = playbackViewModel::togglePlayPause,
@@ -239,6 +244,13 @@ internal fun OurTripsRoot(
                 onSetStagePresentation = playbackViewModel::setStagePresentation,
                 onSetCardCollapsed = playbackViewModel::setCardCollapsed,
                 onPauseForBackground = playbackViewModel::pauseForBackground,
+                onExportVideo = {
+                    val currentTrip = playbackViewModel.uiState.value?.trip
+                    if (currentTrip != null) {
+                        playbackViewModel.pauseForBackground()
+                        exportingVideoTrip = currentTrip
+                    }
+                },
                 onClose = playbackViewModel::stop,
             )
         }
@@ -273,6 +285,21 @@ internal fun OurTripsRoot(
                 )
             },
         )
+        val exportTrip = exportingVideoTrip
+        val exportSnapshot = spaceState.snapshot
+        if (exportTrip != null && exportSnapshot != null) {
+            val systemDark = isSystemInDarkTheme()
+            val isMapDark = mapTab.settings.isMapDark(systemDark = systemDark)
+            TripVideoExportSheet(
+                trip = exportTrip,
+                snapshot = exportSnapshot,
+                availableYears = SnapshotIndexes.availableYears(exportSnapshot),
+                mapSettings = mapTab.settings,
+                isMapDark = isMapDark,
+                onDismiss = { exportingVideoTrip = null },
+                onShowMessage = mapViewModel::showMessage,
+            )
+        }
     },
 ) {
     val navController = rememberNavController()
