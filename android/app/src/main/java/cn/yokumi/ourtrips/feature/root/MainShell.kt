@@ -195,6 +195,10 @@ internal fun MainShell(
 
     LaunchedEffect(playback.isActive) {
         if (playback.isActive) {
+            val activeTab = mainTabs.firstOrNull { navController.currentDestination.inTab(it.route) }
+            if (activeTab != null && activeTab.route != MapTabRoute) {
+                navController.popBackStack(activeTab.homeRoute, inclusive = false)
+            }
             navController.navigateToTab(MapTabRoute)
             navController.popBackStack(MapHomeRoute, inclusive = false)
         } else {
