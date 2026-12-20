@@ -80,11 +80,13 @@ internal class TripPlaybackAssetLoader(
     private val renderedFrames = AtomicInteger(0)
 
     private val scope = CoroutineScope(SupervisorJob() + renderDispatcher)
+    private val inFlightLock = Any()
     private val inFlightBitmaps = ArrayDeque<Bitmap>(MAX_IN_FLIGHT_BITMAPS)
 
     @Volatile
     private var released = false
 
+    private val externalFrameLock = Any()
     private var lastExternalFrame: ExternalMapFrame? = null
 
     override fun start() {
@@ -129,6 +131,8 @@ internal class TripPlaybackAssetLoader(
                         ),
                     )
                 }
+            } finally {
+                recycleLastExternalFrame()
             }
         }
     }
@@ -147,7 +151,7 @@ internal class TripPlaybackAssetLoader(
             val timeSec = frameIdx.toDouble() / TripVideoPlan.FPS.toDouble()
             val prepared = evaluator.advanceFrame(timeSec = timeSec, frameIndex = frameIdx)
 
-            val externalMap = if (isExternalBasemap) {
+            if (isExternalBasemap) {
                 val rendered = basemapProvider.renderFrame(
                     BasemapFrameRequest(
                         camera = prepared.camera,
@@ -158,16 +162,20 @@ internal class TripPlaybackAssetLoader(
                         activePlaceLabel = prepared.state.activePlaceLabel?.first,
                     ),
                 )
-                if (rendered != null) {
-                    val old = lastExternalFrame
-                    lastExternalFrame = rendered
-                    old?.recycle()
-                    rendered
-                } else {
-                    lastExternalFrame
+                val stillActive = synchronized(externalFrameLock) {
+                    if (released) {
+                        rendered?.recycle()
+                        false
+                    } else {
+                        if (rendered != null) {
+                            val old = lastExternalFrame
+                            lastExternalFrame = rendered
+                            old?.recycle()
+                        }
+                        true
+                    }
                 }
-            } else {
-                null
+                if (!stillActive) return
             }
 
             scope.coroutineContext.ensureActive()
@@ -178,12 +186,23 @@ internal class TripPlaybackAssetLoader(
 
             val frameBitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(frameBitmap)
-            compositor.drawFrame(
-                canvas = canvas,
-                prepared = prepared,
-                externalMap = externalMap,
-                fallbackBackdrop = fallbackBackdrop,
-            )
+            val drewFrame = synchronized(externalFrameLock) {
+                if (released) {
+                    false
+                } else {
+                    compositor.drawFrame(
+                        canvas = canvas,
+                        prepared = prepared,
+                        externalMap = if (isExternalBasemap) lastExternalFrame else null,
+                        fallbackBackdrop = fallbackBackdrop,
+                    )
+                    true
+                }
+            }
+            if (!drewFrame || released) {
+                if (!frameBitmap.isRecycled) frameBitmap.recycle()
+                return
+            }
 
             val shouldPreview = frameIdx == 0 || frameIdx % PREVIEW_STRIDE == 0 || frameIdx == totalFrames - 1
             val previewBitmap = if (shouldPreview) createPreviewThumbnail(frameBitmap) else null
@@ -194,7 +213,11 @@ internal class TripPlaybackAssetLoader(
                 if (!frameBitmap.isRecycled) frameBitmap.recycle()
                 return
             }
-            inFlightBitmaps.addLast(frameBitmap)
+            synchronized(inFlightLock) {
+                if (!released) {
+                    inFlightBitmaps.addLast(frameBitmap)
+                }
+            }
             if (released) return
 
             val doneCount = frameIdx + 1
@@ -213,14 +236,22 @@ internal class TripPlaybackAssetLoader(
         var waitedMs = 0L
         while (!released) {
             scope.coroutineContext.ensureActive()
-            while (inFlightBitmaps.isNotEmpty() && inFlightBitmaps.first().isRecycled) {
-                inFlightBitmaps.removeFirst()
+            val slotAvailable = synchronized(inFlightLock) {
+                while (inFlightBitmaps.isNotEmpty() && inFlightBitmaps.first().isRecycled) {
+                    inFlightBitmaps.removeFirst()
+                }
+                when {
+                    inFlightBitmaps.size < MAX_IN_FLIGHT_BITMAPS -> true
+
+                    waitedMs >= MAX_IN_FLIGHT_WAIT_MS -> {
+                        inFlightBitmaps.removeFirst()
+                        true
+                    }
+
+                    else -> false
+                }
             }
-            if (inFlightBitmaps.size < MAX_IN_FLIGHT_BITMAPS) return
-            if (waitedMs >= MAX_IN_FLIGHT_WAIT_MS) {
-                inFlightBitmaps.removeFirst()
-                return
-            }
+            if (slotAvailable) return
             delay(BACKPRESSURE_DELAY_MS.milliseconds)
             waitedMs += BACKPRESSURE_DELAY_MS
         }
@@ -257,9 +288,17 @@ internal class TripPlaybackAssetLoader(
         released = true
         scope.cancel()
         basemapProvider.cancel()
-        lastExternalFrame?.recycle()
-        lastExternalFrame = null
-        inFlightBitmaps.clear()
+        recycleLastExternalFrame()
+        synchronized(inFlightLock) {
+            inFlightBitmaps.clear()
+        }
+    }
+
+    private fun recycleLastExternalFrame() {
+        synchronized(externalFrameLock) {
+            lastExternalFrame?.recycle()
+            lastExternalFrame = null
+        }
     }
 
     internal class Factory(

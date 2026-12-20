@@ -89,6 +89,7 @@ internal class MapboxSnapshotterProvider(
             .pixelRatio(PIXEL_RATIO)
             .build()
 
+        // 关闭 Snapshotter 默认角落水印，统一由 TripVideoFrameCompositor 在安全区外侧绘制归属文案。
         val overlayOptions = SnapshotOverlayOptions(
             showLogo = false,
             showAttributes = false,

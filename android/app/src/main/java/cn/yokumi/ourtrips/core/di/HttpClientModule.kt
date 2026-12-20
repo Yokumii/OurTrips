@@ -33,12 +33,16 @@ object HttpClientModule {
                 level = LogLevel.INFO
                 logger = object : Logger {
                     override fun log(message: String) {
-                        Log.d(HTTP_LOG_TAG, message)
+                        Log.d(HTTP_LOG_TAG, redactSensitiveQueryParams(message))
                     }
                 }
             }
         }
     }
 
+    internal fun redactSensitiveQueryParams(message: String): String =
+        message.replace(ACCESS_TOKEN_QUERY_REGEX, "$1REDACTED")
+
+    private val ACCESS_TOKEN_QUERY_REGEX = Regex("""([?&]access_token=)[^&\s#]+""", RegexOption.IGNORE_CASE)
     private const val HTTP_LOG_TAG = "OurTripsHttp"
 }

@@ -98,6 +98,7 @@ internal class Media3TransformerEncoderRunner(
                 safeRect = evaluator.safeRect,
                 assets = assets,
                 labels = labels,
+                basemapTier = basemapProvider.tier,
             )
             val assetLoaderFactory = TripPlaybackAssetLoader.Factory(
                 plan = plan,

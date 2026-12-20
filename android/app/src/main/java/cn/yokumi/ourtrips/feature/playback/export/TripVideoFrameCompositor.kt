@@ -46,6 +46,7 @@ internal class TripVideoFrameCompositor(
     private val safeRect: CanvasRect,
     private val assets: TripVideoExportAssets,
     private val labels: TripVideoRenderLabels,
+    private val basemapTier: BasemapTier = BasemapTier.VECTOR_FOOTPRINT,
 ) {
     private val width: Float = config.aspectRatio.width.toFloat()
     private val height: Float = config.aspectRatio.height.toFloat()
@@ -165,13 +166,16 @@ internal class TripVideoFrameCompositor(
             is PlaybackSlide.Day -> Unit
         }
 
-        // 6. 底部 Story 分段进度条
+        // 6. 底部 Story 分段进度条与 Mapbox 归属水印
         val segFrac = (elapsed / max(0.01, segment.durationSec)).coerceIn(0.0, 1.0).toFloat()
         drawSegmentedProgressBar(
             canvas = canvas,
             activeSegmentIndex = prepared.segmentIndex,
             segmentFraction = segFrac,
         )
+        if (shouldShowMapboxAttribution(basemapTier)) {
+            drawMapboxAttribution(canvas)
+        }
     }
 
     private fun drawBackdropLayer(
@@ -835,6 +839,17 @@ internal class TripVideoFrameCompositor(
         }
     }
 
+    private fun drawMapboxAttribution(canvas: Canvas) {
+        val attrPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = withAlpha(inkTertiaryColor, 200)
+            textSize = 18f
+            typeface = Typeface.DEFAULT
+            textAlign = Paint.Align.RIGHT
+        }
+        val baseline = min(height - 16f, safeRect.bottom.toFloat() + 26f)
+        canvas.drawText(MAPBOX_ATTRIBUTION, safeRect.right.toFloat(), baseline, attrPaint)
+    }
+
     private fun drawCardSurface(canvas: Canvas, rect: RectF, cornerRadius: Float) {
         fillPaint.color = withAlpha(AndroidColor.BLACK, if (isDark) 82 else 28)
         tempRectF.set(rect.left, rect.top + 10f, rect.right, rect.bottom + 14f)
@@ -903,4 +918,16 @@ internal class TripVideoFrameCompositor(
         AndroidColor.green(color),
         AndroidColor.blue(color),
     )
+
+    companion object {
+        const val MAPBOX_ATTRIBUTION: String = "© Mapbox © OpenStreetMap"
+
+        fun shouldShowMapboxAttribution(tier: BasemapTier): Boolean = when (tier) {
+            BasemapTier.MAPBOX_3D_SNAPSHOT,
+            BasemapTier.MAPBOX_RASTER_TILES,
+            -> true
+
+            BasemapTier.VECTOR_FOOTPRINT -> false
+        }
+    }
 }
