@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.11](https://github.com/Yokumii/OurTrips/compare/v0.1.10...v0.1.11) (2026-12-20)
+
+
+### Features
+
+* **android:** playback & video export ([#10](https://github.com/Yokumii/OurTrips/issues/10)) ([2589dc5](https://github.com/Yokumii/OurTrips/commit/2589dc54a0451a3e4dd17719336d3e933d6ecf06))
+
+
+### Bug Fixes
+
+* **android:** harden export cancel, attribution, and debug logs ([#13](https://github.com/Yokumii/OurTrips/issues/13)) ([96c1e2c](https://github.com/Yokumii/OurTrips/commit/96c1e2ca235ef798e2cacba8e3d1cf8c7b6aa28b))
+
 ## [0.1.10](https://github.com/Yokumii/OurTrips/compare/v0.1.9...v0.1.10) (2026-12-06)
 
 
